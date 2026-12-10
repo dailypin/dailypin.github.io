@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Daily pin</title>
+<meta name="claude:search" content="A daily motion-controlled nearest-the-pin golf challenge. Everyone gets the same distance and wind each day, picks a club and swings their phone once; signed-in players are ranked on a shared daily leaderboard. Includes practice swings on random pins. Also known as a daily golf challenge or Wordle-style golf.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm caddie, big numbers, one shot a day
+   IDEA: a yardage book page with today's date stamped on it
+   PICTURE: the distance number, then a small green with the field's shots
+   COLOUR+TYPE: deep fairway green, white figures, flag red and gold accents; Archivo Black + Archivo
+   LAYOUT: one column: date, number, action, then leaderboard */
+:root{color-scheme:dark;--bg:#0d2a1a;--ink:#f3fff6;--dim:#a6c9b1;--chip:#17402a;--line:#2b6141;--gold:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.4 Archivo,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));-webkit-user-select:none;user-select:none}
+button{font:800 16px Archivo,sans-serif;min-height:52px;border-radius:14px;border:0;cursor:pointer;color:var(--ink);background:var(--chip);width:100%}
+button.main{background:#fff;color:#0d2a1a}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px solid var(--line);background:#0a2014;color:#fff;width:100%;-webkit-user-select:text;user-select:text}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="config.js?v=2"></script>
+</head><body>
+<style>
+#top{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:14px;font-weight:600;gap:8px}
+#top b{color:var(--ink)}
+#acct{background:none;min-height:36px;width:auto;padding:0;color:var(--dim);font-weight:600;font-size:14px;text-decoration:underline}
+#big{font:clamp(64px,26vw,120px)/1 'Archivo Black',sans-serif;margin:16px 0 4px;letter-spacing:-.02em}
+#big small{font-size:.35em;color:var(--dim);margin-left:6px}
+#sub{color:var(--dim);font-size:17px;min-height:24px}
+#panel{margin-top:20px;display:flex;flex-direction:column;gap:10px}
+#panel p{margin:0;color:var(--dim)}
+.clubs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.clubs button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:6px}
+.clubs button small{font-weight:400;color:var(--dim);font-size:13px}
+#msg{font:26px/1.1 'Archivo Black',sans-serif;text-align:center}
+.ring{width:150px;height:150px;align-self:center}
+.green{width:min(280px,76vw);aspect-ratio:1;align-self:center}
+h2{font:22px/1.1 'Archivo Black',sans-serif;margin:18px 0 4px}
+table{width:100%;border-collapse:collapse}td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td:first-child{width:2.2em;color:var(--dim);text-align:left}td.n{text-align:left;overflow:hidden;text-overflow:ellipsis;max-width:0;width:100%}
+tr.me td{color:var(--gold);font-weight:800}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}.tabs button{min-height:44px;font-size:15px}.tabs button.on{background:#fff;color:#0d2a1a}
+.rank{font:20px/1.2 'Archivo Black',sans-serif;color:var(--ink)!important;text-align:center;margin:8px 0!important}.rank b{color:var(--gold)}
+.note{font-size:13px;color:var(--dim)}
+.warn{background:#3a2a10;color:#ffe2a6;border-radius:12px;padding:10px 12px;font-size:14px}
+</style>
+<div id="top"><span>Daily pin · <b id="date"></b></span><button id="acct"></button></div>
+<div id="big">—</div><div id="sub"></div>
+<div id="panel"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CLUBS=[['Driver',210],['3 wood',190],['5 iron',160],['6 iron',150],['7 iron',140],['8 iron',130],['9 iron',120],['PW',105],['GW',90],['SW',75],['LW',55]];
+const C=window.DAILY_CONFIG||{},online=C.url&&!/PASTE/.test(C.url)&&window.supabase;
+const sb=online?supabase.createClient(C.url,C.anonKey):null;
+/* today's course: same for everyone, from the UTC date */
+const DAY=new Date().toISOString().slice(0,10);
+const rngFrom=str=>{let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}};
+function course(seed){const r=rngFrom(seed);return{pin:Math.round(55+r()*165),wind:[(r()*2-1)*6,(r()*2-1)*6]}}
+const TODAY=course('pin-'+DAY);
+$('date').textContent=new Date(DAY+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short'});
+/* state */
+let YD=(()=>{try{return localStorage.getItem('dp_units')=='yd'}catch(e){return false}})(),tab='today';
+const U=(m,dp=0)=>`${(YD?m*1.0936:m).toFixed(dp)} ${YD?'yd':'m'}`,US=()=>YD?'yd':'m';
+let user=null,profile=null,mine=null,practice=false,cur=TODAY,phase='idle',steady=0,armT=0,sw=null,club=0,pending=null,token=null;
+const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSset=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+/* sensors */
+let lin=0,motOK=false,grav=null;
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
+ if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
+ lin=Math.hypot(...L);if(phase=='swing'){const rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);if(!sw.t&&lin>12)sw.t=performance.now();if(sw.t){sw.peak=Math.max(sw.peak,lin);if(rr&&rr.alpha!=null)sw.yaw+=rr.alpha*dt}}});
+let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+const askMotion=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}beep(660,.04,.03)};
+/* helpers */
+const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d=[];if(Math.abs(h)>.4)d.push(h>0?'helping':'into you');if(Math.abs(c)>.4)d.push(c>0?'left to right':'right to left');return`Wind ${YD?(s*2.237).toFixed(0)+' mph':s.toFixed(0)+' m/s'} ${d.join(', ')}`};
+const suggest=c=>{let b=0,bd=1e9;CLUBS.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-c.pin);if(x<bd){bd=x;b=i}});return CLUBS[b][0]};
+const P=h=>{$('panel').innerHTML=h+(phase=='idle'?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()}};
+function header(){$('big').innerHTML=`${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small>`;$('sub').textContent=windTxt(cur.wind)+' · Caddie: '+suggest(cur);
+ $('acct').textContent=user?(profile?profile.name:'Account'):(online?'Sign in':'');$('acct').onclick=()=>user?accountView():signInView()}
+const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<1?'straight':`${U(Math.abs(s.side))} ${s.side>0?'right':'left'}`].join(', ');
+function green(shots,hl){const sc=v=>Math.max(-28,Math.min(28,v));return`<svg class="green" viewBox="-30 -30 60 60"><circle r="14" fill="#2f9a52"/><circle r="22" fill="none" stroke="#1d5c35" stroke-width=".5"/><circle r=".9" fill="#111"/><line x1="0" y1="0" x2="0" y2="-7" stroke="#fff" stroke-width=".4"/><path d="M0 -7 L4 -6 L0 -5Z" fill="#ff4250"/>${shots.map(s=>`<circle cx="${sc(+s.side||0).toFixed(1)}" cy="${sc(-(+s.long||0)).toFixed(1)}" r="${s===hl?1.5:.9}" fill="${s===hl?'#ffd23f':'#ffffff77'}"/>`).join('')}</svg>`}
+const untilNext=()=>{const n=new Date();const m=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n;const h=Math.floor(m/36e5),mi=Math.floor(m%36e5/6e4);return`${h}h ${mi}m`};
+/* views */
+async function home(){practice=false;cur=TODAY;phase='idle';header();
+ if(!online){P(`<div class="warn">Leaderboard isn't connected yet, so scores aren't saved. You can still play.</div><button class="main" id="go">Take today's shot</button><button id="pr">Practice on a random pin</button>`);$('go').onclick=()=>begin(false);$('pr').onclick=()=>begin(true);return}
+ if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score.</p><button class="main" id="si">Sign in to play</button><button id="pr">Practice on a random pin</button>${await boardHTML(false)}`);$('si').onclick=signInView;$('pr').onclick=()=>begin(true);return}
+ if(!profile){nameView();return}
+ if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);return}
+ if(mine&&mine.distance!=null){P(`<div id="msg">${U(+mine.distance,1)} from the pin</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);return}
+ P(`<p>You get <b>one</b> shot at today's pin. Practise first if you want.</p><button class="main" id="go">Take today's shot</button><button id="pr">Practice on a random pin</button>${await boardHTML(false)}`);
+ $('go').onclick=confirmShot;$('pr').onclick=()=>begin(true)}
+function confirmShot(){P(`<div id="msg">One and done</div><p style="text-align:center">Once you tap Start, this is your shot for today. Leaving, reloading or losing signal from here uses it up with no score.</p><button class="main" id="ok">Start my shot</button><button id="bk">Not yet</button>`);$('bk').onclick=home;
+ $('ok').onclick=async()=>{$('ok').disabled=true;await askMotion();await new Promise(r=>setTimeout(r,700));if(!motOK){P(`<div class="warn">This page isn't getting your phone's motion sensors, so your shot hasn't started. Open it in Safari or Chrome on your phone and allow motion access.</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}const {data,error}=await sb.rpc('start_shot');if(error){await loadMine();if(/already/.test(error.message)){home();return}P(`<div class="warn">Couldn't start: ${esc(error.message)}</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}token=data;begin(false)}}
+const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
+const monday=()=>{const d=new Date(DAY+'T00:00:00Z'),w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-w);return d.toISOString().slice(0,10)};
+async function boardHTML(showAll){if(!online)return'';
+ if(!showAll){const {count}=await sb.from('scores').select('id',{count:'exact',head:true}).eq('day',DAY).not('distance','is',null);
+  return`<h2>Leaderboard</h2><p class="note">${count?`${count} player${count>1?'s have':' has'} played today. Take your shot to see the board and where you rank.`:'No shots yet today. Be first.'}</p>`}
+ return`<h2>Leaderboard</h2><div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div><div id="board">${await boardBody()}</div>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==tab));$('board').innerHTML='<p class="note">Loading…</p>';$('board').innerHTML=await boardBody()});
+async function boardBody(){const meId=user&&user.id;
+ if(tab=='today'){const {data,error}=await sb.from('scores').select('distance,club,long,side,user_id,profiles(name)').eq('day',DAY).not('distance','is',null).order('distance',{ascending:true}).limit(500);
+  if(error)return`<p class="note">Couldn't load the leaderboard.</p>`;if(!data.length)return`<p class="note">No finished shots yet today.</p>`;
+  const i=data.findIndex(r=>r.user_id==meId),me=data[i];
+  return`${me?`<p class="rank">You're <b>${ord(i+1)}</b> of ${data.length} today</p>`:''}${green(data,me)}<table>${data.map((r,k)=>`<tr class="${r.user_id==meId?'me':''}"><td>${k+1}</td><td class="n">${esc(r.profiles?.name||'?')}</td><td>${esc(r.club||'')}</td><td><b>${U(+r.distance,1)}</b></td></tr>`).join('')}</table>`}
+ let q=sb.from('scores').select('distance,day,user_id,profiles(name)').not('distance','is',null).order('day',{ascending:false}).limit(5000);if(tab=='week')q=q.gte('day',monday());
+ const {data,error}=await q;if(error)return`<p class="note">Couldn't load the leaderboard.</p>`;if(!data.length)return`<p class="note">No shots yet.</p>`;
+ const best={},pl={};for(const r of data){if(!best[r.day]||+r.distance<+best[r.day].distance)best[r.day]=r;const o=pl[r.user_id]||(pl[r.user_id]={name:r.profiles?.name||'?',n:0,sum:0,best:1e9,wins:0,id:r.user_id});o.n++;o.sum+=+r.distance;o.best=Math.min(o.best,+r.distance)}
+ for(const d in best)pl[best[d].user_id].wins++;
+ const rows=Object.values(pl).map(o=>({...o,avg:o.sum/o.n}));
+ if(tab=='week')rows.sort((a,b)=>b.n-a.n||a.avg-b.avg);else rows.sort((a,b)=>b.wins-a.wins||a.avg-b.avg);
+ const i=rows.findIndex(r=>r.id==meId);
+ const head=tab=='week'?`<p class="note">Since Monday. Most days played first, then lowest average.</p>`:`<p class="note">Most daily wins, then lowest average.</p>`;
+ return`${i>=0?`<p class="rank">You're <b>${ord(i+1)}</b> of ${rows.length} ${tab=='week'?'this week':'all time'}</p>`:''}${head}<table><tr><td></td><td class="n" style="color:var(--dim)">Player</td><td style="color:var(--dim)">${tab=='week'?'Days':'Wins'}</td><td style="color:var(--dim)">Avg</td></tr>${rows.slice(0,100).map((r,k)=>`<tr class="${r.id==meId?'me':''}"><td>${k+1}</td><td class="n">${esc(r.name)}</td><td>${tab=='week'?r.n:r.wins}</td><td><b>${U(r.avg,1)}</b></td></tr>`).join('')}</table>`}
+const uMail=u=>u.toLowerCase()+'@players.dailypin.invalid';
+function signInView(){phase='idle';P(`<p>Pick a username and password. Your username is your name on the leaderboard.</p><input id="un2" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="Username"><input id="pw" type="password" autocomplete="current-password" placeholder="Password (8+ characters)"><button class="main" id="si">Sign in</button><button id="su">Create account</button><button id="bk" style="background:none">Back</button><p id="st" class="note"></p>`);
+ $('bk').onclick=home;const go=async up=>{const un=$('un2').value.trim(),pw=$('pw').value;
+  if(!/^[A-Za-z0-9_]{3,20}$/.test(un)){$('st').textContent='Username: 3 to 20 letters, numbers or _';return}if(pw.length<8){$('st').textContent='Password needs at least 8 characters.';return}
+  $('si').disabled=$('su').disabled=true;$('st').textContent=up?'Creating account…':'Signing in…';
+  if(up){const {data:taken}=await sb.from('profiles').select('id').ilike('name',un).maybeSingle();if(taken){$('si').disabled=$('su').disabled=false;$('st').textContent='That username is taken.';return}}
+  const to=new Promise(r=>setTimeout(()=>r({data:{},error:{message:'No reply from the server. Reload the page and try again.'}}),12000));
+  const {data,error}=await Promise.race([up?sb.auth.signUp({email:uMail(un),password:pw}):sb.auth.signInWithPassword({email:uMail(un),password:pw}),to]);$('si').disabled=$('su').disabled=false;
+  if(error){$('st').textContent=/already registered|already exists/i.test(error.message)?'That username is taken. If it is yours, tap Sign in.':/invalid login/i.test(error.message)?'Wrong username or password. New here? Tap Create account.':error.message;return}
+  if(!data.session){$('st').textContent='Account made but Supabase is still asking for email confirmation. It needs switching off.';return}
+  if(up){const r=await sb.from('profiles').upsert({id:data.session.user.id,name:un});if(r.error){$('st').textContent=r.error.message;return}}
+  await loadUser(data.session);home()};
+ $('si').onclick=()=>go(false);$('su').onclick=()=>go(true)}
+function nameView(){P(`<p>Pick the name everyone sees on the leaderboard.</p><input id="nm" maxlength="20" placeholder="Your name"><button class="main" id="sv">Save</button><p id="st" class="note"></p>`);
+ $('sv').onclick=async()=>{const n=$('nm').value.trim();if(n.length<2){$('st').textContent='At least 2 characters.';return}
+  const {data,error}=await sb.from('profiles').upsert({id:user.id,name:n}).select().single();if(error){$('st').textContent=/duplicate|unique/i.test(error.message)?'That name is taken.':error.message;return}profile=data;home()}}
+function accountView(){P(`<p>Signed in as <b>${esc(profile?.name||'')}</b></p><button id="so">Sign out</button><button class="main" id="bk">Back</button><p id="st" class="note"></p>`);
+ $('bk').onclick=home;$('so').onclick=async()=>{await sb.auth.signOut();user=profile=mine=null;home()};
+ }
+/* playing */
+async function begin(pr){practice=pr;cur=pr?course('p'+Math.random()):TODAY;header();await askMotion();
+ P(`<p>${pr?'Practice: this shot won\'t be saved.':'Today\'s shot. Pick your club.'}</p><div class="clubs">${CLUBS.map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>${pr?'<button id="bk">Back</button>':''}`);
+ document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));if(pr)$('bk').onclick=home;
+ setTimeout(()=>{if(!motOK)P(`<div class="warn">This page isn't getting your phone's motion sensors. Open it in Safari or Chrome on your phone and allow motion access.${pr?'':' Today\'s shot is already used, sorry.'}</div><button class="main" id="bk">Back</button>`)||($('bk').onclick=()=>{token=null;home()})},900)}
+function address(i){club=i;phase='address';steady=0;P(`<div id="msg">${CLUBS[i][0]}</div><p style="text-align:center">Grip the phone like a club and hold still.</p><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>`)}
+async function shoot(){phase='result';const[cn,cd]=CLUBS[club],w=cur.wind,p=Math.max(0,(sw.peak-12)/26),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
+ const carry=cd*Math.pow(eff,.9)*(1+w[0]*.012)*(1+(Math.random()*2-1)*.03),face=Math.max(-12,Math.min(12,sw.yaw*.06+(Math.random()*2-1)*(2+over*10)));
+ const side=Math.sin(face*Math.PI/180)*carry+w[1]*carry/40,long=carry-cur.pin,d=Math.hypot(long,side),s={distance:d,club:cn,carry,long,side};
+ beep(220,.15,.25);buzz(40);$('big').innerHTML=d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)}`;
+ const verdict=d<.6?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';
+ if(practice||!online){P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${green([s],s)}<button class="main" id="ag">${practice?'Another practice shot':'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>begin(practice);$('bk').onclick=home;return}
+ P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p><p class="note" style="text-align:center">Posting your score…</p>`);
+ pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+long.toFixed(1),p_side:+side.toFixed(1)};await post()}
+async function post(){P(`<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);const to=new Promise(r=>setTimeout(()=>r({error:{message:'no reply from the server'}}),12000));const {data,error}=await Promise.race([sb.rpc('submit_shot',pending),to]);
+ if(error&&!/used|expired/.test(error.message)){P(`<div class="warn">Couldn't post your score: ${esc(error.message)}. Don't leave this page.</div><button class="main" id="rt">Try again</button>`);$('rt').onclick=post;return}
+ token=null;pending=null;if(data)mine=data;else await loadMine();home()}
+async function loadMine(){if(!user){mine=null;return}const {data}=await sb.from('scores').select('*').eq('user_id',user.id).eq('day',DAY).maybeSingle();mine=data}
+async function loadUser(session){user=session?.user||null;profile=null;mine=null;if(user){const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=data;await loadMine()}}
+/* loop */
+let pt=performance.now();
+function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
+ if(phase=='address'){steady=lin<1?steady+dt:Math.max(0,steady-dt*2);const a=$('arc');if(a)a.style.strokeDashoffset=276.5*(1-Math.min(1,steady/1.2));
+  if(steady>1.2){phase='swing';armT=now;sw={t:0,peak:0,yaw:0};$('msg').textContent='Swing!';if(a)a.style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
+ else if(phase=='swing'){if(sw.t&&now-sw.t>300)shoot();else if(now-armT>6000){phase='address';steady=0;$('msg').textContent='Too slow. Hold still again';const a=$('arc');if(a)a.style.stroke='#fff'}}
+ requestAnimationFrame(loop)}
+(async()=>{header();requestAnimationFrame(loop);
+ if(online){let session=null;try{const {data}=await sb.auth.getSession();session=data.session;
+   if(session){const {error}=await sb.auth.getUser();if(error){await sb.auth.signOut({scope:'local'});session=null}}}catch(e){try{await sb.auth.signOut({scope:'local'})}catch(_){}session=null}
+  await loadUser(session);
+  // never call Supabase inside this callback directly: it can deadlock the auth lock
+  sb.auth.onAuthStateChange((ev,sess)=>{if(ev=='SIGNED_OUT')setTimeout(async()=>{await loadUser(null);if(phase=='idle')home()},0)})}
+ home()})();
+}
+</script>
+</body></html>

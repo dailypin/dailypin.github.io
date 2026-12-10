@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daily pin privacy</title>
+<meta name="claude:search" content="Privacy notice for the Daily pin golf game: what the game stores (a username, a scrambled password and daily scores), where it is kept, and how to have an account deleted.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;background:#0d2a1a;color:#f3fff6;font:17px/1.6 Archivo,system-ui,sans-serif;padding:max(24px,env(safe-area-inset-top)) 20px 40px}
+main{max-width:640px;margin:0 auto}h1{font:clamp(32px,9vw,44px)/1.05 'Archivo Black',sans-serif;margin:0 0 16px}h2{font:20px/1.2 'Archivo Black',sans-serif;margin:28px 0 6px}
+p,li{color:#d4e9da}a{color:#ffd23f}
+</style></head><body><main>
+<p><a href="./">← Back to the game</a></p>
+<h1>Privacy</h1>
+<p>Daily pin is a free game run by one person for fun. It keeps as little about you as possible.</p>
+<h2>What we store</h2>
+<ul><li>Your <b>username</b>, which everyone sees on the leaderboard.</li><li>Your <b>password</b>, only in a scrambled form (a bcrypt hash) that can't be turned back into the password. Nobody, including us, can read it.</li><li>Your <b>daily scores</b>: the date, distance from the pin, club and where the ball finished.</li><li>Basic technical logs kept by our database provider for a few days, such as the time of a request and your IP address, used only to keep the service working and secure.</li></ul>
+<p>We don't ask for your real name, email, phone number or location, and there are no ads or trackers.</p>
+<h2>Motion sensors</h2>
+<p>The game reads your phone's motion sensors only while you swing, to work out the shot. The raw sensor data stays on your phone. Only the result is sent.</p>
+<h2>Where it's kept</h2>
+<p>Accounts and scores are stored with Supabase in Stockholm, Sweden (EU), and the website is hosted by GitHub Pages. Both use encrypted connections (HTTPS).</p>
+<h2>Deleting your account</h2>
+<p>Ask the person who shared the game with you, or contact the owner through the game's GitHub page, with your username. Your account and all your scores will be deleted.</p>
+<h2>Why we hold it</h2>
+<p>We hold this data to run the game and its leaderboard, which you sign up for. We never sell or share it.</p>
+</main></body></html>
