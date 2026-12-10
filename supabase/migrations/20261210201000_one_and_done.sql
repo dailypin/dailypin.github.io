@@ -1,0 +1,2 @@
+-- Applied to the live project as "one_and_done": scores only via start_shot()/submit_shot().
+-- See the Supabase dashboard (Database > Functions) for the live definitions.

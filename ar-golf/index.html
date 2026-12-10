@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>AR golf</title>
+<meta name="claude:search" content="A camera-based augmented reality golf game for phones. A virtual ball and flag are drawn onto the real floor through the camera; swing the phone like a club, lift it to watch the shot fly, then walk to the ball or teleport to it. Pass-and-play for up to four players with a scorecard. Also known as AR mini golf or walk-around golf.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sporty, bold broadcast graphics over the real world
+   IDEA: a TV golf overlay painted onto your camera view
+   PICTURE: the live camera feed with ball, aim line, flag and tracer
+   COLOUR+TYPE: real world underneath; white chips, flag red, tracer yellow; Archivo Black + Archivo
+   LAYOUT: score chips on top, full-screen camera, coaching line and one button at the bottom */
+:root{color-scheme:dark;--ink:#fff;--red:#ff3b47;--yel:#ffd23f;--glass:rgba(8,14,24,.62)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#0b1410;color:var(--ink);font:16px/1.4 Archivo,system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+button{font:800 16px Archivo,sans-serif;min-height:48px;border-radius:14px;border:0;padding:0 18px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#cam,#c{position:fixed;inset:0;width:100%;height:100%}
+#cam{object-fit:cover;background:linear-gradient(#2b4d6b,#7aa0b8 45%,#4f7a3d 46%,#2c4a22)}
+#top{position:fixed;left:0;right:0;top:0;display:flex;gap:6px;padding:max(10px,env(safe-area-inset-top)) 10px 0;flex-wrap:wrap}
+.chip{background:var(--glass);backdrop-filter:blur(8px);border-radius:99px;padding:6px 12px;font-weight:800;font-size:14px;white-space:nowrap}
+.chip.me{background:var(--yel);color:#231a00}
+#toast{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%) scale(.85);font:clamp(30px,10vw,52px)/1.02 'Archivo Black',sans-serif;text-shadow:0 3px 0 #000,0 6px 26px #000c;opacity:0;transition:.2s;pointer-events:none;text-align:center;width:92%}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+#bot{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;padding:10px 12px max(14px,env(safe-area-inset-bottom))}
+#hint{flex:1;background:var(--glass);backdrop-filter:blur(8px);border-radius:14px;padding:10px 12px;font-size:15px;line-height:1.3}
+#hint small{display:block;opacity:.75;font-size:13px}
+#act{background:var(--yel);color:#231a00;display:none}
+</style>
+<video id="cam" autoplay playsinline muted></video><canvas id="c"></canvas><div id="flash"></div>
+<div id="top"></div><div id="toast"></div>
+<div id="bot"><div id="hint">Tap Start to begin.</div><button id="act"></button></div>
+
+<style>
+#ov{position:fixed;inset:0;background:rgba(5,10,8,.82);display:flex;align-items:center;justify-content:center;padding:18px;z-index:5;backdrop-filter:blur(6px)}
+#ov[hidden]{display:none}
+.box{background:#122019;border-radius:22px;padding:22px 18px;width:min(440px,100%);max-height:92dvh;overflow:auto;box-shadow:0 0 0 2px #2d5a3c,0 20px 50px #000}
+.box h1{font:clamp(32px,10vw,46px)/1.02 'Archivo Black',sans-serif;margin:0 0 8px}
+.box h2{font:24px/1.1 'Archivo Black',sans-serif;margin:0 0 10px}
+.box p{margin:0 0 12px;opacity:.8}
+.box ol{margin:0 0 12px;padding-left:20px}.box li{margin-bottom:5px}
+.box input[type=text]{width:100%;font:16px Archivo,sans-serif;padding:12px;border-radius:12px;border:2px solid #2d5a3c;background:#0a140e;color:#fff;margin-bottom:8px}
+.seg{display:flex;gap:6px;margin:4px 0 12px}.seg button{flex:1;background:#1d3527;color:#fff;font-size:15px;padding:0 8px}.seg button.on{background:var(--yel);color:#231a00}
+.lbl{font-size:13px;opacity:.75;margin-top:6px}
+.go{background:var(--yel);color:#231a00;width:100%;margin-top:8px;font-size:18px}
+.ghost{background:#1d3527;color:#fff}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:6px 0 12px}td,th{padding:7px 4px;text-align:right;border-bottom:1px solid #2d5a3c}td:first-child,th:first-child{text-align:left}
+.win{color:var(--yel);font-weight:800}
+input[type=range]{width:100%;accent-color:#ffd23f}
+</style>
+<div id="ov"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const D=Math.PI/180,EYE=1.3,BALL=.04,STEP=.7,PCOL=['#ffd23f','#4fc3ff','#ff7ad9','#8dff6a'];
+const store={get(k,d){try{const v=localStorage.getItem('arg_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('arg_'+k,JSON.stringify(v))}catch(e){}}};
+let names=store.get('names',['Player 1','Player 2']),walkMode=store.get('walk',true),len=store.get('len',1),fov=store.get('fov',62),HOLES=3;
+let players=[],hn=0,cur=0,hole={x:0,y:20},me={x:0,y:0},phase='setup',t=0,steady=0,armT=0,sw=null,fly=null,aimDir=[0,1],lastShot=null;
+/* orientation -> device axes in world (x east, y north, z up) */
+let Xd=[1,0,0],Yd=[0,1,0],Zd=[0,0,1],oriOK=false,motOK=false;
+addEventListener('deviceorientation',e=>{if(e.alpha==null)return;oriOK=true;const a=e.alpha*D,b=e.beta*D,g=e.gamma*D,cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
+ const nx=[cA*cG-sA*sB*sG,cG*sA+cA*sB*sG,-cB*sG],ny=[-cB*sA,cA*cB,sB],nz=[cG*sA*sB+cA*sG,sA*sG-cA*cG*sB,cB*cG],k=.4;
+ for(let i=0;i<3;i++){Xd[i]+=(nx[i]-Xd[i])*k;Yd[i]+=(ny[i]-Yd[i])*k;Zd[i]+=(nz[i]-Zd[i])*k}});
+const fwd=()=>{let f=[-Zd[0],-Zd[1]];if(Math.hypot(f[0],f[1])<.3)f=[Yd[0],Yd[1]];const l=Math.hypot(f[0],f[1])||1;return[f[0]/l,f[1]/l]};
+/* motion: swing + steps */
+let lin=0,grav=null,amp=9.8,hi=false,lastStep=0;
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const q=[g.x,g.y,g.z];
+ const a=e.acceleration;let L;if(a&&a.x!=null)L=[a.x,a.y,a.z];else{grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
+ lin=Math.hypot(...L);amp=amp*.7+Math.hypot(...q)*.3;const now=performance.now();
+ if(phase=='swing'){if(!sw.t&&lin>13)sw.t=now;if(sw.t)sw.peak=Math.max(sw.peak,lin)}
+ if(phase=='walk'&&walkMode){if(!hi&&amp>11&&now-lastStep>320){hi=true;lastStep=now;const f=fwd();me.x+=f[0]*STEP;me.y+=f[1]*STEP;beep(300,.03,.03)}if(hi&&amp<9.7)hi=false}});
+let ac=null;const beep=(f,d,v=.12,ty='sine')=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.type=ty;o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+let tt=0;const say=(s,ms=1500)=>{const e=$('toast');e.textContent=s;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),ms)};
+/* canvas + projection */
+const cv=$('c'),g=cv.getContext('2d');let dpr=1,cw=0,ch=0,F=600;
+const fit=()=>{dpr=devicePixelRatio||1;cw=innerWidth;ch=innerHeight;cv.width=cw*dpr;cv.height=ch*dpr;F=(ch/2)/Math.tan(fov*D/2)};
+addEventListener('resize',fit);
+function proj(x,y,z){const P=[x-me.x,y-me.y,z-EYE],zc=-(P[0]*Zd[0]+P[1]*Zd[1]+P[2]*Zd[2]);if(zc<.12)return null;
+ const xc=P[0]*Xd[0]+P[1]*Xd[1]+P[2]*Xd[2],yc=P[0]*Yd[0]+P[1]*Yd[1]+P[2]*Yd[2];return{x:cw/2+F*xc/zc,y:ch/2-F*yc/zc,s:F/zc}}
+const onScreen=p=>p&&p.x>-20&&p.x<cw+20&&p.y>-20&&p.y<ch+20;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+/* game */
+const P=()=>players[cur];
+function hud(){if(!players.length){$('top').innerHTML='';return}const p=P(),dh=dist(p.ball,hole);
+ $('top').innerHTML=`<span class="chip">Hole ${hn+1}/${HOLES}</span><span class="chip me" style="background:${PCOL[cur]}">${esc(p.name)}</span><span class="chip">${p.strokes} shot${p.strokes==1?'':'s'}</span><span class="chip">Flag ${dh.toFixed(1)} m</span>`;
+ const H=$('hint'),A=$('act');A.style.display='none';
+ if(phase=='aim'){H.innerHTML=`Point the camera at your ball and turn your body to aim.<small>Hold still to address the ball${dh<6?' · putting':''}.</small>`}
+ else if(phase=='swing')H.innerHTML='Swing the phone like a club!<small>Harder swing = longer shot.</small>';
+ else if(phase=='fly')H.innerHTML='Lift the phone and follow the ball!';
+ else if(phase=='walk'){const d=dist(me,p.ball);H.innerHTML=`Walk to ${esc(p.name)}'s ball · ${d.toFixed(1)} m<small>Follow the arrow. Steps are counted as you walk.</small>`;A.textContent="I'm at the ball";A.style.display='block';A.onclick=()=>toAim()}
+ else H.innerHTML=''}
+function newHole(){me={x:0,y:0};const f=fwd(),ang=(Math.random()*40-20)*D,c=Math.cos(ang),s=Math.sin(ang),d=[[8,16],[15,30],[25,50]][len],L=d[0]+Math.random()*(d[1]-d[0]);
+ const v=[f[0]*c+f[1]*s,-f[0]*s+f[1]*c];hole={x:v[0]*L,y:v[1]*L};
+ for(const p of players){p.ball={x:f[0]*1,y:f[1]*1};p.strokes=0;p.done=false}cur=0;turnOv()}
+function pick(){let b=-1,bd=-1;players.forEach((p,i)=>{if(p.done)return;const d=dist(p.ball,hole);if(d>bd){bd=d;b=i}});return b}
+function turnOv(){phase='pass';hud();const p=P(),d=dist(p.ball,hole);
+ ov(`<h2>Hole ${hn+1} · ${d.toFixed(0)} m</h2><p>${players.length>1?'Furthest from the flag plays. Hand the phone to':'Your shot,'}</p><h1 style="color:${PCOL[cur]}">${esc(p.name)}</h1><button class="go" id="rd">Ready</button>`);
+ $('rd').onclick=()=>{close();startTurn()}}
+function startTurn(){const p=P();if(!walkMode||dist(me,p.ball)<2.2)toAim();else{phase='walk';hud()}}
+function toAim(){phase='aim';steady=0;hud()}
+function shoot(power){const p=P(),d0=dist(p.ball,hole),putt=d0<6,maxD=putt?d0*1.8+1:Math.min(60,Math.max(12,d0*1.35)),dd=Math.max(.3,power*maxD),sp=(Math.random()*2-1)*(putt?2:6)*D,c=Math.cos(sp),s=Math.sin(sp);
+ const v=[aimDir[0]*c+aimDir[1]*s,-aimDir[0]*s+aimDir[1]*c];p.strokes++;
+ fly={from:{...p.ball},to:{x:p.ball.x+v[0]*dd,y:p.ball.y+v[1]*dd},h:putt?0:dd*.22,T:putt?1+dd*.12:2.4,t0:t,putt,d:dd,trail:[]};
+ phase='fly';beep(putt?500:220,.12,.25,'triangle');buzz(40);say(putt?`${Math.round(power*100)}% putt`:`${Math.round(power*100)}% · ${dd.toFixed(0)} m`);hud()}
+function land(){const p=P(),f=fly;p.ball={...f.to};let holed=dist(p.ball,hole)<(f.putt?.45:1.2);
+ if(f.putt&&!holed){const ax=f.to.x-f.from.x,ay=f.to.y-f.from.y,l2=ax*ax+ay*ay,u=Math.max(0,Math.min(1,((hole.x-f.from.x)*ax+(hole.y-f.from.y)*ay)/l2)),cx=f.from.x+ax*u,cy=f.from.y+ay*u;
+  if(Math.hypot(cx-hole.x,cy-hole.y)<.22&&dist(f.to,hole)<2.2){holed=true;p.ball={...hole}}}
+ fly=null;const dh=dist(p.ball,hole);
+ if(holed){p.done=true;p.sc=p.sc||[];p.sc[hn]=p.strokes;say(p.strokes==1?'Hole in one!':'In the hole!',2000);[523,659,784,1046].forEach((fq,i)=>setTimeout(()=>beep(fq,.2,.15),i*100));buzz(200)}
+ else if(p.strokes>=10){p.done=true;p.sc=p.sc||[];p.sc[hn]=10;say('Picked up')}
+ else say(`${dh.toFixed(1)} m to go`);
+ phase='wait';hud();
+ setTimeout(()=>{const n=pick();if(n<0){holeOver();return}
+  if(n==cur&&!walkMode)teleport();else if(n==cur){phase='walk';hud()}else{cur=n;if(!walkMode)me={x:P().ball.x,y:P().ball.y};turnOv()}},2000)}
+function teleport(){const fl=$('flash');fl.style.opacity=1;say('Teleporting…',700);setTimeout(()=>{toAim();fl.style.opacity=0},350)}
+function holeOver(){phase='card';hn++;const fin=hn>=HOLES;const tot=p=>(p.sc||[]).reduce((a,b)=>a+(b||0),0),best=Math.min(...players.map(tot));
+ ov(`<h2>${fin?'Final card':'After hole '+hn}</h2>${fin?`<h1>${players.filter(p=>tot(p)==best).map(p=>esc(p.name)).join(' & ')} win${players.filter(p=>tot(p)==best).length>1?'':'s'}!</h1>`:''}
+ <table><tr><th>Player</th>${Array.from({length:HOLES},(_,i)=>`<th>${i+1}</th>`).join('')}<th>Total</th></tr>${players.map(p=>`<tr><td class="${tot(p)==best?'win':''}">${esc(p.name)}</td>${Array.from({length:HOLES},(_,i)=>`<td>${p.sc?.[i]??'·'}</td>`).join('')}<td><b>${tot(p)}</b></td></tr>`).join('')}</table>
+ <button class="go" id="nx">${fin?'Play again':'Next hole'}</button>${fin?'<button class="go ghost" id="st2">Change players</button>':''}`);
+ $('nx').onclick=()=>{close();if(fin){hn=0;players.forEach(p=>p.sc=[])}newHole()};if(fin)$('st2').onclick=setup}
+const ov=h=>{$('ov').innerHTML=`<div class="box">${h}</div>`;$('ov').hidden=false},close=()=>{$('ov').hidden=true};
+function setup(){phase='setup';players=[];hud();
+ ov(`<h1>AR golf</h1><p>Play golf around wherever you are. The ball and flag appear on the real floor through your camera.</p>
+ <ol><li>Point the camera at the ball and turn your body to aim.</li><li>Hold still, then swing the phone like a club.</li><li>Lift the phone to watch it fly.</li><li>Walk to the ball, or let it teleport you.</li></ol>
+ <div id="nm">${names.map((n,i)=>`<input type="text" id="n${i}" value="${esc(n)}" maxlength="14" aria-label="Player ${i+1} name">`).join('')}</div>
+ <div class="seg"><button id="add">Add player</button><button id="rem">Remove</button></div>
+ <div class="lbl">After each shot</div><div class="seg"><button id="mw" class="${walkMode?'on':''}">Walk to the ball</button><button id="mt" class="${walkMode?'':'on'}">Teleport me</button></div>
+ <div class="lbl">Hole length</div><div class="seg">${['Short','Medium','Long'].map((l,i)=>`<button data-l="${i}" class="${len==i?'on':''}">${l}</button>`).join('')}</div>
+ <div class="lbl">Camera fit (nudge if the ball slides as you tilt): <b id="fv">${fov}°</b></div><input type="range" id="fov" min="45" max="80" value="${fov}">
+ <button class="go" id="st">Start</button>`);
+ const keep=()=>names=names.map((_,i)=>$('n'+i).value.trim()||'Player '+(i+1));
+ $('add').onclick=()=>{keep();if(names.length<4){names.push('Player '+(names.length+1));setup()}};
+ $('rem').onclick=()=>{keep();if(names.length>1){names.pop();setup()}};
+ $('mw').onclick=()=>{keep();walkMode=true;setup()};$('mt').onclick=()=>{keep();walkMode=false;setup()};
+ document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{keep();len=+b.dataset.l;setup()});
+ $('fov').oninput=e=>{fov=+e.target.value;$('fv').textContent=fov+'°';fit()};
+ $('st').onclick=async()=>{keep();store.set('names',names);store.set('walk',walkMode);store.set('len',len);store.set('fov',fov);
+  try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}
+  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
+  try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});$('cam').srcObject=st;await $('cam').play()}catch(e){say('No camera, using a drawn backdrop',2500)}
+  beep(660,.06,.05);players=names.map(n=>({name:n,ball:{x:0,y:0},strokes:0,done:false,sc:[]}));hn=0;close();
+  setTimeout(()=>{if(!oriOK||!motOK){ov(`<h2>Sensors not reaching the game</h2><p>AR golf needs your phone's motion and orientation sensors. Open this page in Safari or Chrome on your phone (not inside another app), and allow motion access when asked.</p><button class="go" id="rt">Try again</button>`);$('rt').onclick=setup}else newHole()},700)}}
+/* per-frame logic */
+function logic(dt){const p=players.length?P():null;if(!p)return;
+ if(phase=='aim'){const f=fwd();me={x:p.ball.x-f[0]*1.0,y:p.ball.y-f[1]*1.0};const pb=proj(p.ball.x,p.ball.y,0);
+  steady=(lin<1&&onScreen(pb))?steady+dt:Math.max(0,steady-dt*2);if(steady>1.2){phase='swing';aimDir=f;armT=t;sw={t:0,peak:0};beep(880,.15);buzz(80);say('Swing!',900);hud()}}
+ else if(phase=='swing'){if(sw.t&&performance.now()-sw.t>280){shoot(Math.max(.05,Math.min(1,(sw.peak-12)/28)))}else if(t-armT>5){say('Too slow, address again');toAim()}}
+ else if(phase=='fly'){const k=Math.min(1,(t-fly.t0)/fly.T);if(k>=1)land()}
+ else if(phase=='walk'){if(dist(me,p.ball)<1.6)toAim();else if(Math.random()<.1)hud()}}
+/* drawing */
+function ground(x,y,r,fill,stroke){g.beginPath();for(let i=0;i<=24;i++){const a=i/24*6.283,q=proj(x+Math.cos(a)*r,y+Math.sin(a)*r,0);if(!q)return;i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)}g.closePath();if(fill){g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=2;g.stroke()}}
+function ballAt(x,y,z,col,lab){const q=proj(x,y,z);if(!q)return;const sh=proj(x,y,0);if(sh&&z>0){g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(sh.x,sh.y,BALL*sh.s,BALL*sh.s*.4,0,0,7);g.fill()}
+ const r=Math.max(4,BALL*q.s);g.fillStyle='#fff';g.beginPath();g.arc(q.x,q.y-r*(z>0?0:1),r,0,7);g.fill();g.strokeStyle=col;g.lineWidth=Math.max(2,r*.25);g.stroke();
+ if(lab){g.font='800 13px Archivo';g.textAlign='center';g.fillStyle='#000a';const w=g.measureText(lab).width+12;g.fillRect(q.x-w/2,q.y-r*2-26,w,20);g.fillStyle='#fff';g.fillText(lab,q.x,q.y-r*2-11)}}
+function edgeArrow(tx,ty,lab,col){const f=fwd(),vx=tx-me.x,vy=ty-me.y,rel=Math.atan2(vx*f[1]-vy*f[0],vx*f[0]+vy*f[1]);const right=rel>0,x=right?cw-34:34,y=ch*.45;
+ g.save();g.translate(x,y);g.rotate(right?0:Math.PI);g.fillStyle=col;g.beginPath();g.moveTo(16,0);g.lineTo(-10,-14);g.lineTo(-4,0);g.lineTo(-10,14);g.fill();g.restore();
+ g.font='800 13px Archivo';g.textAlign=right?'right':'left';g.fillStyle='#fff';g.shadowColor='#000';g.shadowBlur=6;g.fillText(lab,right?cw-12:12,y+34);g.shadowBlur=0}
+function draw(){g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,cw,ch);if(!players.length)return;const p=P();
+ // hole + flag
+ ground(hole.x,hole.y,.25,'#0b0b0b');ground(hole.x,hole.y,1.2,null,'rgba(255,255,255,.35)');
+ const fb=proj(hole.x,hole.y,0),ft=proj(hole.x,hole.y,2.2),dh=dist(me,hole);
+ if(fb&&ft){g.strokeStyle='#eee';g.lineWidth=Math.max(2,.03*fb.s);g.beginPath();g.moveTo(fb.x,fb.y);g.lineTo(ft.x,ft.y);g.stroke();const fm=proj(hole.x,hole.y,1.75),fx=proj(hole.x+.6,hole.y,1.95);
+  if(fm&&fx){g.fillStyle='#ff3b47';g.beginPath();g.moveTo(ft.x,ft.y);g.lineTo(fx.x+Math.sin(t*5)*2,fx.y);g.lineTo(fm.x,fm.y);g.fill()}
+  g.font='800 14px Archivo';g.textAlign='center';g.fillStyle='#fff';g.shadowColor='#000';g.shadowBlur=6;g.fillText(`${dh.toFixed(0)} m`,ft.x,ft.y-10);g.shadowBlur=0}
+ if(!onScreen(fb)&&phase!='fly')edgeArrow(hole.x,hole.y,`Flag ${dh.toFixed(0)} m`,'#ff3b47');
+ // other balls
+ players.forEach((q,i)=>{if(q.done||i==cur)return;ballAt(q.ball.x,q.ball.y,0,PCOL[i],q.name)});
+ // aim line
+ if(phase=='aim'||phase=='swing'){const f=phase=='swing'?aimDir:fwd();g.fillStyle=phase=='swing'?'#ffd23f':'rgba(255,255,255,.85)';
+  for(let d=.3;d<6;d+=.3){const q=proj(p.ball.x+f[0]*d,p.ball.y+f[1]*d,0);if(q){g.beginPath();g.arc(q.x,q.y,Math.max(1.5,.02*q.s),0,7);g.fill()}}}
+ // current ball / flight
+ if(fly){const k=Math.min(1,(t-fly.t0)/fly.T),e=fly.putt?1-(1-k)*(1-k):k,x=fly.from.x+(fly.to.x-fly.from.x)*e,y=fly.from.y+(fly.to.y-fly.from.y)*e,z=fly.h*4*k*(1-k);
+  fly.trail.push([x,y,z]);g.strokeStyle='#ffd23f';g.lineWidth=3;g.beginPath();let st=false;for(const[a,b,c] of fly.trail){const q=proj(a,b,c);if(!q){st=false;continue}st?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y);st=true}g.stroke();
+  ballAt(x,y,z,PCOL[cur]);const q=proj(x,y,z);if(!onScreen(q))edgeArrow(x,y,'Ball','#ffd23f')}
+ else if(!p.done){ballAt(p.ball.x,p.ball.y,0,PCOL[cur],phase=='walk'?`${dist(me,p.ball).toFixed(1)} m`:'');
+  const q=proj(p.ball.x,p.ball.y,0);
+  if(phase=='walk'){const bt=proj(p.ball.x,p.ball.y,1.5);if(q&&bt){const gr=g.createLinearGradient(0,q.y,0,bt.y);gr.addColorStop(0,PCOL[cur]+'cc');gr.addColorStop(1,PCOL[cur]+'00');g.strokeStyle=gr;g.lineWidth=6;g.beginPath();g.moveTo(q.x,q.y);g.lineTo(bt.x,bt.y);g.stroke()}
+   if(!onScreen(q))edgeArrow(p.ball.x,p.ball.y,`Ball ${dist(me,p.ball).toFixed(1)} m`,PCOL[cur])}
+  if(phase=='aim'&&q){g.strokeStyle='#ffd23f';g.lineWidth=5;g.beginPath();g.arc(q.x,q.y-BALL*q.s,Math.max(18,BALL*q.s*2.2),-Math.PI/2,-Math.PI/2+Math.min(1,steady/1.2)*6.283);g.stroke()}
+  if(phase=='aim'&&!onScreen(q))edgeArrow(p.ball.x,p.ball.y,'Your ball','#ffd23f')}}
+let pt=performance.now();
+function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;t+=dt;logic(dt);draw();requestAnimationFrame(loop)}
+fit();setup();requestAnimationFrame(loop);
+}
+</script>
+</body></html>

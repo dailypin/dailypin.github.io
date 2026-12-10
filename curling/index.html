@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Phone curling</title>
+<meta name="claude:search" content="A two-player pass-and-play curling game controlled by the phone's motion sensors. Optional AR mode pins the sheet onto the real floor through the camera at an adjustable size. Tilt the phone to move the skip's broom, slide the phone forward to deliver the stone, twist it to add curl, and shake it to sweep. Top-down sheet of pebbled ice with red and blue house rings, granite stones and end-by-end scoring. Also known as a curling simulator or motion-controlled curling.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: crisp winter-sport broadcast, cold and clean
+   IDEA: the sheet of pebbled ice seen from the rafters camera
+   PICTURE: the ice itself, house rings and granite stones, full screen
+   COLOUR+TYPE: ice white-blue, deep rink navy surround, curling red and yellow handles; Archivo Black + Archivo
+   LAYOUT: score bug on top, ice in middle, coaching line at bottom, overlays for turns */
+:root{color-scheme:dark;--bg:#0a1730;--ink:#f2f7ff;--dim:#9db3d6;--red:#e2323c;--yel:#ffc928;--ice:#eef5fb}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh;touch-action:none;-webkit-user-select:none;user-select:none}
+button{font:700 16px Archivo,sans-serif;min-height:44px;border-radius:12px;border:0;padding:0 16px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#bug{display:flex;align-items:stretch;gap:6px;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:#06102a}
+.tm{flex:1;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:10px;background:#122448;font-weight:800;overflow:hidden}
+.tm .d{width:12px;height:12px;border-radius:50%;flex:none}.tm .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tm .pt{font:22px 'Archivo Black',sans-serif}
+.tm.on{box-shadow:inset 0 0 0 2px currentColor}
+#end{display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:12px;color:var(--dim);padding:0 4px;white-space:nowrap}
+#end b{font:16px 'Archivo Black',sans-serif;color:var(--ink)}
+.fig{position:relative;flex:1}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+#toast{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%) scale(.85);font:clamp(26px,8vw,42px)/1.05 'Archivo Black',sans-serif;color:#fff;text-shadow:0 3px 0 #0a1730,0 6px 22px #000a;opacity:0;transition:.25s;pointer-events:none;text-align:center;width:92%}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#meter{position:absolute;left:12px;right:12px;bottom:12px;height:10px;border-radius:9px;background:#0a173066;overflow:hidden;display:none}
+#meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fc1ff,#ffc928,#e2323c)}
+#foot{display:flex;gap:8px;align-items:center;padding:8px 12px max(12px,env(safe-area-inset-bottom));background:#06102a}
+#hint{flex:1;font-size:14px;color:var(--ink);line-height:1.3}
+#hint small{display:block;color:var(--dim);font-size:13px}
+.ghost{background:#16295a;color:var(--ink)}
+#spin{display:none}
+</style>
+<div id="bug"><div class="tm" id="t0" style="color:var(--red)"><span class="d" style="background:var(--red)"></span><span class="nm" id="n0">Red</span><span class="pt" id="p0">0</span></div><div id="end">End<b id="en">1/3</b><span id="sl">8 stones</span></div><div class="tm" id="t1" style="color:var(--yel)"><span class="d" style="background:var(--yel)"></span><span class="nm" id="n1">Yellow</span><span class="pt" id="p1">0</span></div></div>
+<style>
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#arbar{position:absolute;left:10px;right:10px;top:10px;display:none;gap:8px;align-items:center;background:rgba(6,16,42,.7);backdrop-filter:blur(8px);border-radius:14px;padding:6px 8px 6px 12px;z-index:2}
+#arbar label{font-size:13px;white-space:nowrap}#arbar input{flex:1;accent-color:#ffc928}#arbar b{font-size:13px;white-space:nowrap}
+#pl{background:#ffc928;color:#2a1d00}
+#arb.on{background:#ffc928;color:#2a1d00}
+</style>
+<div class="fig" id="fig"><video id="cam" autoplay playsinline muted></video><canvas id="c"></canvas>
+<div id="arbar"><label for="sz">Size</label><input type="range" id="sz" min=".3" max="3" step=".05" value="1"><b id="szl"></b><button id="pl">Place</button></div><div id="toast"></div><div id="meter"><i id="mi"></i></div></div>
+<div id="foot"><span id="hint">Tap Start to begin.</span><button class="ghost" id="spin">Spin: none</button><button class="ghost" id="arb">AR</button></div>
+
+<style>
+#ov{position:fixed;inset:0;background:rgba(6,14,36,.88);display:flex;align-items:center;justify-content:center;padding:20px;z-index:5;backdrop-filter:blur(4px)}
+#ov[hidden]{display:none}
+.box{background:#102247;border-radius:22px;padding:24px 20px;width:min(430px,100%);max-height:92dvh;overflow:auto;box-shadow:0 0 0 3px #2c4a86,0 20px 50px #000}
+.box h1{font:clamp(32px,10vw,46px)/1.02 'Archivo Black',sans-serif;margin:0 0 8px;text-wrap:balance}
+.box h2{font:24px/1.1 'Archivo Black',sans-serif;margin:0 0 10px}
+.box p{margin:0 0 12px;color:var(--dim)}
+.box ol{margin:0 0 14px;padding-left:20px;color:var(--ink)}.box li{margin-bottom:6px}
+.box input{width:100%;font:16px Archivo,sans-serif;padding:12px;border-radius:12px;border:2px solid #2c4a86;background:#0a1730;color:var(--ink);margin-bottom:8px}
+.go{background:var(--yel);color:#2a1d00;width:100%;margin-top:8px;font-weight:800;font-size:18px}
+.warn{background:#3a1420;border-radius:12px;padding:10px 12px;color:#ffd0d4;font-size:14px;margin-bottom:12px}
+</style>
+<div id="ov"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* sheet in metres: near tee y=0, far tee y=TEE */
+const HW=2.375,TEE=34.75,BACK=TEE+1.83,HOG=TEE-6.4,NHOG=6.4,HR=1.83,SR=.145,ENDS=3,PER=4,COL=['#e2323c','#ffc928'];
+const DEC=.62,DEC_SW=.46,TS=2.2;
+let names=['Red','Yellow'],score=[0,0],endNo=0,first=0,thrown=0,stones=[],cur=null,mode='setup',t=0;
+let broom=0,broomT=0,spin=0,sweep=0,camY=TEE,camT=TEE,flash='';
+/* sensors */
+let motionOK=false,orientOK=false,lin=[0,0,0],grav=null,gamma=0,beta=0,steady=0,armedAt=0,push=null,shake=0,touchMode=false;
+
+let ac=null;const beep=(f,d,v=.12,ty='sine')=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+let tt=0;const say=s=>{const e=$('toast');e.textContent=s;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),1600)};
+
+/* AR state: world x east, y north, z up, you stand at the origin */
+const D=Math.PI/180,EYE=1.3,VF=65;let ar=false,placed=false,pin={x:0,y:4},dir=[0,1],perp=[1,0],sc=.15,mult=1,Xd=[1,0,0],Yd=[0,1,0],Zd=[0,0,1];
+addEventListener('deviceorientation',e=>{if(e.gamma==null)return;orientOK=true;gamma=e.gamma;beta=e.beta;
+ const a=(e.alpha||0)*D,b=e.beta*D,gm=e.gamma*D,cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(gm),sG=Math.sin(gm);
+ const nx=[cA*cG-sA*sB*sG,cG*sA+cA*sB*sG,-cB*sG],ny=[-cB*sA,cA*cB,sB],nz=[cG*sA*sB+cA*sG,sA*sG-cA*cG*sB,cB*cG];
+ for(let i=0;i<3;i++){Xd[i]+=(nx[i]-Xd[i])*.4;Yd[i]+=(ny[i]-Yd[i])*.4;Zd[i]+=(nz[i]-Zd[i])*.4}});
+const ray=()=>{const v=[-Zd[0],-Zd[1],-Zd[2]];if(v[2]>-.06)return null;const k=EYE/(-v[2]);return k>60?null:{x:v[0]*k,y:v[1]*k}};
+const S=()=>sc*mult;
+const s2w=(x,y)=>[pin.x+dir[0]*(y-TEE)*S()+perp[0]*x*S(),pin.y+dir[1]*(y-TEE)*S()+perp[1]*x*S()];
+function projW(x,y,z){const P=[x,y,z-EYE],zc=-(P[0]*Zd[0]+P[1]*Zd[1]+P[2]*Zd[2]);if(zc<.08)return null;const v=$('cam'),vw=v.videoWidth||1080,vh=v.videoHeight||1440,k=Math.max(cw/vw,ch/vh),Fp=(Math.max(vw,vh)/2)/Math.tan(VF*D/2)*k;
+ const xc=P[0]*Xd[0]+P[1]*Xd[1]+P[2]*Xd[2],yc=P[0]*Yd[0]+P[1]*Yd[1]+P[2]*Yd[2];return{x:cw/2+Fp*xc/zc,y:ch/2-Fp*yc/zc,s:Fp/zc}}
+const projS=(x,y)=>{const[w0,w1]=s2w(x,y);return projW(w0,w1,0)};
+async function setAR(on){ar=on;placed=false;mult=1;const v=$('cam');
+ if(on){try{const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});v.srcObject=st;await v.play();v.style.display='block'}catch(e){ar=false;say('Camera blocked');}}
+ else{try{v.srcObject&&v.srcObject.getTracks().forEach(x=>x.stop())}catch(e){}v.srcObject=null;v.style.display='none'}
+ if(ar&&(mode=='armed'))mode='aim';$('arbar').style.display=ar?'flex':'none';hud()}
+function placeHere(){const r=ray();if(!r){say('Point at the floor');return}pin=r;const d=Math.hypot(r.x,r.y);dir=[r.x/d,r.y/d];perp=[dir[1],-dir[0]];sc=d/(TEE+3.66);mult=1;$('sz').value=1;placed=true;beep(700,.1);buzz(50);if(mode=='armed')mode='aim';hud()}
+addEventListener('devicemotion',e=>{
+ let a=e.acceleration;let v;
+ if(a&&a.x!=null)v=[a.x,a.y,a.z];else{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;v=q.map((x,i)=>x-grav[i])}
+ motionOK=true;lin=v;const m=Math.hypot(...v),hm=ar?m:Math.hypot(v[0],v[1]);
+ shake=shake*.85+m*.15;
+ const rr=e.rotationRate,yaw=rr&&rr.alpha!=null?rr.alpha:0,dt=(e.interval||16)/(e.interval>1?1000:1);
+ if(mode=='armed'&&!push&&hm>4.5&&t-armedAt>.4)push={start:t,peak:hm,yaw:0};
+ if(push){push.peak=Math.max(push.peak,hm);push.yaw+=yaw*dt;$('mi').style.width=Math.min(100,(push.peak-4)/16*100)+'%'}
+});
+
+/* canvas */
+const cv=$('c'),g=cv.getContext('2d');let dpr=1,cw=0,ch=0,s=1;
+const fit=()=>{dpr=devicePixelRatio||1;const r=cv.getBoundingClientRect();cw=r.width;ch=r.height;cv.width=cw*dpr;cv.height=ch*dpr;s=cw/(HW*2+.5)};
+const ro=new ResizeObserver(fit);ro.observe($('fig'));
+const X=x=>cw/2+x*s,Y=y=>ch*.55-(y-camY)*s;
+
+/* game flow */
+const team=()=>(first+thrown)%2;
+function hud(){for(const i of[0,1]){$('n'+i).textContent=names[i];$('p'+i).textContent=score[i];$('t'+i).classList.toggle('on',mode!='setup'&&mode!='endov'&&team()==i)}
+ $('en').textContent=Math.min(endNo+1,ENDS)+'/'+ENDS;$('sl').textContent=(PER*2-thrown)+' stones';
+ $('spin').style.display=touchMode&&(mode=='armed'||mode=='aim')?'block':'none';$('spin').textContent='Spin: '+['out-turn ↶','none','in-turn ↷'][spin+1];
+ const H=$('hint'),nm=esc(names[team()]);
+ $('arb').classList.toggle('on',ar);$('arb').textContent=ar?'AR on':'AR';$('pl').textContent=placed?'Move':'Place';
+ $('szl').textContent=placed?`${((TEE+3.66+1.83)*S()).toFixed(1)} m long`:'';
+ if(ar&&!touchMode&&(mode=='aim'||mode=='armed'||mode=='run')){H.innerHTML=!placed?'Point the crosshair at the floor where the house should go, then tap Place.<small>Further away = bigger sheet. Fine-tune with the size slider.</small>':
+  mode=='aim'?`<b>${nm}</b>: point the crosshair where the broom should go, then hold still.<small>Stand where you placed the house from.</small>`:
+  mode=='armed'?`<b>${nm}</b>: push the phone forward to throw!<small>Twist as you push for curl.</small>`:'Shake the phone to sweep!<small>Keep the camera on the sheet to watch it.</small>';return}
+ H.innerHTML=mode=='aim'?`<b>${nm}</b>: hold the phone flat and still<small>Tilt left or right to move the skip's broom (your target).</small>`:
+  mode=='armed'?(touchMode?`<b>${nm}</b>: drag down from the stone and let go<small>Further = harder. Pick a spin first if you want curl.</small>`:`<b>${nm}</b>: slide the phone forward to throw!<small>Twist it as you push for curl. Harder push = more weight.</small>`):
+  mode=='run'?(touchMode?'Rub the screen fast to sweep!<small>Sweeping makes it travel further and curl less.</small>':'Shake the phone to sweep!<small>Sweeping makes it travel further and curl less.</small>'):'';}
+function newEnd(){stones=[];thrown=0;nextStone()}
+function nextStone(){if(thrown>=PER*2){scoreEnd();return}cur=null;mode='aim';steady=0;camT=TEE-1.5;broomT=0;spin=0;$('meter').style.display='none';hud()}
+function arm(){mode='armed';armedAt=t;push=null;beep(880,.15);buzz(60);$('meter').style.display='block';$('mi').style.width='0';hud()}
+function release(power01,sp){ // power01 0..1
+ const dist=24+power01*17,v0=Math.sqrt(2*DEC*dist),dx=broom,dy=TEE,l=Math.hypot(dx,dy);
+ cur={x:0,y:0,vx:v0*dx/l,vy:v0*dy/l,team:team(),spin:sp,hit:false,live:true};stones.push(cur);thrown++;mode='run';sweep=0;beep(180,.3,.2,'triangle');buzz(30);hud();
+ say(['Light','Draw weight','Takeout!'][power01<.45?0:power01<.8?1:2])}
+function settle(){const c=cur;let msg='';
+ if(c.live&&!c.hit&&c.y-SR<HOG){c.live=false;msg="Didn't reach the hog line"}
+ else if(!c.live)msg=c.y>TEE?'Through the back':'Out of play';
+ else{const d=Math.hypot(c.x,c.y-TEE);if(d<HR+SR){const best=shot();msg=best===c?'Shot stone!':'In the house'}else msg='Guard'}
+ stones=stones.filter(x=>x.live);say(msg);mode='wait';camT=TEE;hud();setTimeout(nextStone,1700)}
+function shot(){let b=null,bd=1e9;for(const st of stones){if(!st.live)continue;const d=Math.hypot(st.x,st.y-TEE);if(d<bd){bd=d;b=st}}return bd<HR+SR?b:null}
+function scoreEnd(){const ds=stones.map(st=>({t:st.team,d:Math.hypot(st.x,st.y-TEE)})).filter(o=>o.d<HR+SR).sort((a,b)=>a.d-b.d);
+ let w=-1,n=0;if(ds.length){w=ds[0].t;const opp=ds.find(o=>o.t!=w);n=ds.filter(o=>o.t==w&&(!opp||o.d<opp.d)).length;score[w]+=n}
+ endNo++;mode='endov';hud();const fin=endNo>=ENDS;
+ const res=w<0?'Blank end, nobody scores.':`${esc(names[w])} score${n>1?' '+n:'s 1'}.`;
+ const lead=score[0]==score[1]?'All square':`${esc(names[score[0]>score[1]?0:1])} lead${fin?'':'s'}`;
+ ov(`<h2>End ${endNo}${fin?' · Final':''}</h2><h1>${res}</h1><p>${esc(names[0])} ${score[0]} – ${score[1]} ${esc(names[1])}. ${fin?(score[0]==score[1]?"It's a draw!":`${esc(names[score[0]>score[1]?0:1])} win!`):lead+'.'}</p><button class="go" id="nx">${fin?'Play again':'Next end'}</button>`);
+ if(w>=0)first=w;else first=1-first; // scorers throw first next end (opponent gets hammer)
+ $('nx').onclick=()=>{close();if(fin){score=[0,0];endNo=0}newEnd()}}
+const ov=h=>{$('ov').innerHTML=`<div class="box">${h}</div>`;$('ov').hidden=false},close=()=>{$('ov').hidden=true};
+function setup(){mode='setup';hud();ov(`<h1>Phone curling</h1><p>Two players, one phone, ${ENDS} ends of ${PER} stones each.</p>
+ <ol><li>Hold the phone flat, screen up, top pointing down the ice.</li><li>Tilt left or right to move the broom, then hold still.</li><li>When it buzzes, slide the phone forward like delivering a stone. Twist while you push for curl.</li><li>Shake to sweep while it travels. Hand the phone over.</li><li>Tap <b>AR</b> any time to put the sheet on the real floor: aim the crosshair, tap Place, resize with the slider.</li></ol>
+ <input id="a0" value="${esc(names[0])}" maxlength="14" aria-label="Red player name"><input id="a1" value="${esc(names[1])}" maxlength="14" aria-label="Yellow player name">
+ <button class="go" id="st">Start</button>`);
+ $('st').onclick=async()=>{names=[0,1].map(i=>$('a'+i).value.trim()||['Red','Yellow'][i]);
+  try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}
+  try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
+  beep(660,.08,.05);close();score=[0,0];endNo=0;first=0;newEnd();
+  setTimeout(()=>{if(!motionOK){touchMode=true;ov(`<h2>No motion sensors</h2><div class="warn">This page isn't receiving your phone's accelerometer. That happens inside apps that block sensors, on desktop, or on pages without https.</div><p>Touch controls are on for now: drag down from the stone to throw, rub the screen to sweep.</p><button class="go" id="ok">Play with touch</button>`);$('ok').onclick=()=>{close();hud()}}},1500)}}
+
+/* touch fallback */
+let drag=null;
+cv.addEventListener('pointerdown',e=>{if(!touchMode)return;if(mode=='aim'||mode=='armed'){mode='armed';drag={x:e.clientX,y:e.clientY,p:0};cv.setPointerCapture(e.pointerId)}});
+cv.addEventListener('pointermove',e=>{if(!touchMode)return;if(drag){const dy=e.clientY-drag.y,dx=e.clientX-drag.x;drag.p=Math.max(0,Math.min(1,dy/(ch*.35)));broomT=Math.max(-1.6,Math.min(1.6,-dx/cw*4));$('meter').style.display='block';$('mi').style.width=drag.p*100+'%'}
+ else if(mode=='run')shake=Math.min(30,shake+Math.hypot(e.movementX||0,e.movementY||0)*.25)});
+cv.addEventListener('pointerup',()=>{if(drag){const p=drag.p;drag=null;if(p>.05)release(p,spin)}});
+$('spin').onclick=()=>{spin=spin==1?-1:spin+1;hud()};
+$('arb').onclick=()=>setAR(!ar);
+$('pl').onclick=()=>{if(placed){placed=false;if(mode=='armed')mode='aim';hud()}else placeHere()};
+$('sz').oninput=e=>{mult=+e.target.value;hud()};
+
+/* physics */
+function phys(dt){const mv=stones.filter(x=>x.live);
+ for(const st of mv){const sp=Math.hypot(st.vx,st.vy);if(sp<=0)continue;const sw=st===cur&&sweep>.5;
+  let ns=Math.max(0,sp-(sw?DEC_SW:DEC)*dt);
+  if(st.spin){const k=st.spin*.11/(sp+.55)*(sw?.45:1);st.vx+=st.vy/sp*k*dt;st.vy+=-st.vx/sp*k*dt}
+  const s2=Math.hypot(st.vx,st.vy)||1;st.vx*=ns/s2;st.vy*=ns/s2;st.x+=st.vx*dt;st.y+=st.vy*dt;
+  if(Math.abs(st.x)+SR>HW||st.y-SR>BACK){st.live=false;st.vx=st.vy=0}}
+ for(let i=0;i<mv.length;i++)for(let j=i+1;j<mv.length;j++){const a=mv[i],b=mv[j];if(!a.live||!b.live)continue;let dx=b.x-a.x,dy=b.y-a.y;const d=Math.hypot(dx,dy);
+  if(d<2*SR&&d>0){dx/=d;dy/=d;const o=(2*SR-d)/2;a.x-=dx*o;a.y-=dy*o;b.x+=dx*o;b.y+=dy*o;const rv=(a.vx-b.vx)*dx+(a.vy-b.vy)*dy;
+   if(rv>0){const im=rv*.95;a.vx-=im*dx;a.vy-=im*dy;b.vx+=im*dx;b.vy+=im*dy;a.hit=b.hit=true;beep(1400,.06,Math.min(.3,rv/6),'square');buzz(40);say('Clack!')}}}
+ if(mode=='run'&&stones.every(x=>!x.live||(x.vx==0&&x.vy==0)))settle()}
+
+/* sensor logic per frame */
+function sense(dt){
+ if(ar&&!touchMode){const r=ray();
+  if(r&&placed){const rx=r.x-pin.x,ry=r.y-pin.y;broomT=Math.max(-1.6,Math.min(1.6,(rx*perp[0]+ry*perp[1])/S()))}
+  if(mode=='aim'){steady=placed&&r&&Math.hypot(...lin)<1.2?steady+dt:Math.max(0,steady-dt*2);if(steady>1.1)arm()}
+  if(mode=='armed'&&push&&t-push.start>.45){const p=Math.max(0,Math.min(1,(push.peak-4.5)/16)),y=push.yaw,sp=Math.abs(y)<20?0:(y<0?1:-1);push=null;release(p,sp)}}
+ else if(!touchMode){
+  if(orientOK)broomT=Math.max(-1.6,Math.min(1.6,gamma/25*1.6));
+  if(mode=='aim'){const flat=!orientOK||(Math.abs(beta)<35&&Math.abs(gamma)<40),still=Math.hypot(...lin)<1.2;steady=flat&&still?steady+dt:Math.max(0,steady-dt*2);if(steady>1.1)arm()}
+  if(mode=='armed'&&push&&t-push.start>.45){const p=Math.max(0,Math.min(1,(push.peak-4.5)/16)),y=push.yaw,sp=Math.abs(y)<20?0:(y<0?1:-1);push=null;release(p,sp)}}
+ sweep=mode=='run'&&shake>(touchMode?6:7)?1:0;if(touchMode&&mode=='run')shake*=Math.pow(.05,dt);
+ broom+=(broomT-broom)*Math.min(1,dt*8);
+ camT=mode=='run'&&cur&&cur.live?Math.max(4,Math.min(TEE,cur.y+3)):camT;camY+=(camT-camY)*Math.min(1,dt*(mode=='run'?6:3))}
+
+/* drawing */
+function ring(y,r,c){g.fillStyle=c;g.beginPath();g.arc(X(0),Y(y),r*s,0,7);g.fill()}
+function stone(st,a=1){const x=X(st.x),y=Y(st.y),r=SR*s;g.globalAlpha=a;g.fillStyle='rgba(10,23,48,.25)';g.beginPath();g.arc(x+r*.15,y+r*.25,r,0,7);g.fill();
+ const gr=g.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);gr.addColorStop(0,'#c9ced6');gr.addColorStop(1,'#6e7682');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+ g.fillStyle=COL[st.team];g.beginPath();g.arc(x,y,r*.62,0,7);g.fill();g.fillStyle='rgba(255,255,255,.5)';g.fillRect(x-r*.12,y-r*.62,r*.24,r*.9);g.globalAlpha=1}
+function gpoly(pts,fill,stroke,lw){g.beginPath();for(let i=0;i<pts.length;i++){const q=projS(pts[i][0],pts[i][1]);if(!q)return;i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y)}if(fill){g.closePath();g.fillStyle=fill;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=lw||2;g.stroke()}}
+const circ=(cx,cy,r)=>Array.from({length:33},(_,i)=>[cx+Math.cos(i/32*6.283)*r,cy+Math.sin(i/32*6.283)*r]);
+function seg(x0,y0,x1,y1,col,lw){const n=24,pts=[];for(let i=0;i<=n;i++)pts.push([x0+(x1-x0)*i/n,y0+(y1-y0)*i/n]);g.strokeStyle=col;g.lineWidth=lw;g.beginPath();let on=false;for(const[x,y] of pts){const q=projS(x,y);if(!q){on=false;continue}on?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y);on=true}g.stroke()}
+function drawAR(){g.clearRect(0,0,cw,ch);
+ if(!placed){const r=ray();g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(cw/2,ch/2,14,0,7);g.moveTo(cw/2-24,ch/2);g.lineTo(cw/2+24,ch/2);g.moveTo(cw/2,ch/2-24);g.lineTo(cw/2,ch/2+24);g.stroke();
+  if(r){const d=Math.hypot(r.x,r.y),sv=[pin,dir,perp,sc,mult];pin=r;dir=[r.x/d,r.y/d];perp=[dir[1],-dir[0]];sc=d/(TEE+3.66);mult=1;
+   gpoly(circ(0,TEE,HR),'rgba(31,95,209,.55)');gpoly(circ(0,TEE,.61),'rgba(226,50,60,.7)');seg(-HW,-3.66,-HW,BACK,'rgba(255,255,255,.6)',2);seg(HW,-3.66,HW,BACK,'rgba(255,255,255,.6)',2);
+   [pin,dir,perp,sc,mult]=sv;g.font='800 16px Archivo';g.textAlign='center';g.fillStyle='#fff';g.shadowColor='#000';g.shadowBlur=8;g.fillText(`House here · ${d.toFixed(1)} m away`,cw/2,ch/2-34);g.shadowBlur=0}
+  return}
+ gpoly([[-HW,-3.66],[HW,-3.66],[HW,BACK],[-HW,BACK]],'rgba(238,245,251,.38)');
+ for(const ty of[0,TEE]){gpoly(circ(0,ty,HR),'rgba(31,95,209,.75)');gpoly(circ(0,ty,1.22),'rgba(238,245,251,.75)');gpoly(circ(0,ty,.61),'rgba(226,50,60,.85)');gpoly(circ(0,ty,.15),'rgba(238,245,251,.9)')}
+ seg(-HW,-3.66,-HW,BACK,'#fff',2);seg(HW,-3.66,HW,BACK,'#fff',2);seg(0,-3.66,0,BACK,'rgba(10,23,48,.5)',1);
+ for(const hy of[HOG,NHOG])seg(-HW,hy,HW,hy,'#e2323c',3);seg(-HW,BACK,HW,BACK,'rgba(10,23,48,.6)',1.5);
+ if(mode=='aim'||mode=='armed'){seg(0,0,broom,TEE,'rgba(255,255,255,.7)',2);const q=projS(broom,TEE);if(q){const pulse=mode=='armed'?1+Math.sin(t*10)*.2:1;g.fillStyle=mode=='armed'?'#ffc928':'#1b2a4a';g.beginPath();g.ellipse(q.x,q.y,Math.max(10,.3*S()*q.s)*pulse,Math.max(5,.12*S()*q.s)*pulse,0,0,7);g.fill();
+   if(mode=='aim'){g.strokeStyle='#ffc928';g.lineWidth=4;g.beginPath();g.arc(q.x,q.y-30,12,-Math.PI/2,-Math.PI/2+Math.min(1,steady/1.1)*6.283);g.stroke()}}
+  g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=1.5;g.beginPath();g.arc(cw/2,ch/2,8,0,7);g.stroke()}
+ const sh=shot();
+ for(const st of stones){if(!st.live)continue;const q=projS(st.x,st.y);if(!q)continue;const r=Math.max(6,SR*S()*q.s);
+  g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(q.x+r*.1,q.y+r*.3,r,r*.6,0,0,7);g.fill();g.fillStyle='#9aa1ab';g.beginPath();g.ellipse(q.x,q.y,r,r*.62,0,0,7);g.fill();
+  g.fillStyle=COL[st.team];g.beginPath();g.ellipse(q.x,q.y-r*.2,r*.6,r*.36,0,0,7);g.fill();if(st===sh&&mode!='run'){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.ellipse(q.x,q.y,r+5,r*.62+4,0,0,7);g.stroke()}}
+ if(mode=='run'&&cur&&cur.live&&sweep){const q=projS(cur.x,cur.y+.6);if(q){g.fillStyle='#1b2a4a';g.fillRect(q.x-14+Math.sin(t*30)*8,q.y-3,28,6)}}}
+function draw(){g.setTransform(dpr,0,0,dpr,0,0);if(ar){drawAR();return}g.fillStyle='#0a1730';g.fillRect(0,0,cw,ch);
+ g.fillStyle='#eef5fb';g.fillRect(X(-HW),0,HW*2*s,ch);
+ g.fillStyle='rgba(120,160,200,.10)';for(let i=0;i<160;i++){const wy=Math.floor(camY)-12+((i*7.31)%26),wx=((i*1.913)%(HW*2))-HW;g.fillRect(X(wx),Y(wy),1.5,1.5)}
+ for(const ty of[0,TEE]){ring(ty,HR,'#1f5fd1');ring(ty,1.22,'#eef5fb');ring(ty,.61,'#e2323c');ring(ty,.15,'#eef5fb')}
+ g.strokeStyle='rgba(10,23,48,.35)';g.lineWidth=1;g.beginPath();g.moveTo(X(0),Y(-3.6));g.lineTo(X(0),Y(BACK));g.moveTo(X(-HW),Y(TEE));g.lineTo(X(HW),Y(TEE));g.moveTo(X(-HW),Y(0));g.lineTo(X(HW),Y(0));g.moveTo(X(-HW),Y(BACK));g.lineTo(X(HW),Y(BACK));g.stroke();
+ g.fillStyle='#e2323c';for(const hy of[HOG,NHOG])g.fillRect(X(-HW),Y(hy)-2,HW*2*s,4);
+ g.fillStyle='rgba(10,23,48,.45)';g.font='600 11px Archivo';g.fillText('hog line',X(-HW)+6,Y(HOG)-6);
+ if(mode=='aim'||mode=='armed'){const bx=X(broom),by=Y(TEE);g.strokeStyle='rgba(10,23,48,.35)';g.setLineDash([4,6]);g.beginPath();g.moveTo(X(0),Y(camY-30));g.lineTo(bx,by);g.stroke();g.setLineDash([]);
+  const pulse=mode=='armed'?1+Math.sin(t*10)*.15:1;g.fillStyle=mode=='armed'?'#ffc928':'#1b2a4a';g.beginPath();g.ellipse(bx,by,14*pulse,6*pulse,0,0,7);g.fill();g.fillStyle='#5a3b1e';g.fillRect(bx-1.5,by-34,3,30);
+  if(mode=='aim'){g.strokeStyle='#1f5fd1';g.lineWidth=4;g.beginPath();g.arc(bx,by-48,12,-Math.PI/2,-Math.PI/2+Math.min(1,steady/1.1)*6.283);g.stroke()}}
+ for(const st of stones)if(st.live)stone(st);
+ if(mode=='run'&&cur&&cur.live&&sweep){const x=X(cur.x),y=Y(cur.y)-SR*s*2.6;g.fillStyle='#1b2a4a';for(const k of[-1,1]){g.save();g.translate(x+k*Math.sin(t*30)*10,y);g.fillRect(-12,-3,24,6);g.restore()}}
+ const sh=shot();if(sh&&mode!='run'){g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(X(sh.x),Y(sh.y),SR*s+5,0,7);g.stroke()}
+ if(mode=='aim'||mode=='armed'){ // stones left preview
+  for(let i=0;i<PER*2-thrown;i++){const tm=(first+thrown+i)%2;g.fillStyle=COL[tm];g.globalAlpha=i?0.5:1;g.beginPath();g.arc(cw-14-(i%8)*14,ch-34,5,0,7);g.fill()}g.globalAlpha=1}}
+let pt=performance.now();
+function loop(now){const dt=Math.min(.04,(now-pt)/1000);pt=now;t+=dt;if(mode!='setup'){sense(dt);if(mode=='run'){const n=4;for(let i=0;i<n;i++)phys(dt*TS/n)}}draw();requestAnimationFrame(loop)}
+fit();setup();requestAnimationFrame(loop);
+}
+</script>
+</body></html>

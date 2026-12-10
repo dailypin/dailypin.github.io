@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Closest to the pin</title>
+<meta name="claude:search" content="A motion-controlled closest-to-the-pin golf game for phones. The game shows the distance and wind, you pick a club, hold the phone still and swing it like a club; it reports how far from the pin you finished. Pass-and-play for up to four players over five holes. Also known as a nearest-the-pin challenge or golf swing game.">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm caddie, big numbers, nothing else
+   IDEA: a yardage book page: distance huge, club choice, result
+   PICTURE: the distance number itself, then a small green with your shots
+   COLOUR+TYPE: deep fairway green, white figures, flag red accent; Archivo Black + Archivo
+   LAYOUT: one column, number on top, clubs grid, status line at the bottom */
+:root{color-scheme:dark;--bg:#0d2a1a;--ink:#f3fff6;--dim:#a6c9b1;--red:#ff4250;--chip:#17402a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.4 Archivo,system-ui,sans-serif;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));-webkit-user-select:none;user-select:none}
+button{font:800 16px Archivo,sans-serif;min-height:52px;border-radius:14px;border:0;cursor:pointer;color:var(--ink);background:var(--chip)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#who{display:flex;justify-content:space-between;color:var(--dim);font-size:14px;font-weight:600}
+#big{font:clamp(64px,26vw,120px)/1 'Archivo Black',sans-serif;margin:18px 0 4px;letter-spacing:-.02em}
+#big small{font-size:.35em;color:var(--dim);margin-left:6px}
+#sub{color:var(--dim);font-size:17px;min-height:24px}
+#clubs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:20px 0}
+#clubs[hidden]{display:none}
+#clubs button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;padding:6px}
+#clubs button small{font-weight:400;color:var(--dim);font-size:13px}
+#clubs button.on{background:#fff;color:#0d2a1a}#clubs button.on small{color:#2c5a3c}
+#stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+#ring{width:150px;height:150px}
+#msg{font:28px/1.1 'Archivo Black',sans-serif}
+#green{width:min(300px,80vw);aspect-ratio:1}
+#go{background:#fff;color:#0d2a1a;width:100%}
+.ghost{background:var(--chip);width:100%}
+#ov{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;justify-content:center;padding:24px;gap:10px;z-index:5}
+#ov[hidden]{display:none}
+#ov h1{font:clamp(36px,11vw,52px)/1 'Archivo Black',sans-serif;margin:0 0 6px}
+#ov p{color:var(--dim);margin:0 0 8px}
+#ov input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px solid #2b6141;background:#0a2014;color:#fff;width:100%}
+.row{display:flex;gap:8px}.row>*{flex:1}
+table{width:100%;border-collapse:collapse;margin:6px 0 10px}td{padding:8px 4px;border-bottom:1px solid #2b6141;text-align:right}td:first-child{text-align:left}
+.gold{color:#ffd23f;font-weight:800}
+</style></head><body>
+<div id="who"><span id="pl"></span><span id="hn"></span></div>
+<div id="big">—</div><div id="sub"></div>
+<div id="clubs"></div>
+<div id="stage"><svg id="ring" viewBox="0 0 100 100" hidden><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg><div id="msg"></div><svg id="green" viewBox="-30 -30 60 60" hidden></svg></div>
+<button id="go" hidden>Next</button>
+<div id="ov"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CLUBS=[['Driver',210],['3 wood',190],['5 iron',160],['6 iron',150],['7 iron',140],['8 iron',130],['9 iron',120],['PW',105],['GW',90],['SW',75],['LW',55]];
+const HOLES=5;
+const store={get(k,d){try{const v=localStorage.getItem('ctp_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('ctp_'+k,JSON.stringify(v))}catch(e){}}};
+let names=store.get('names',['Player 1']),players=[],hole=0,cur=0,pin=0,wind=[0,0],club=null,phase='idle',steady=0,armT=0,sw=null,last=0,voice=false;
+/* sensors */
+let lin=0,motOK=false,grav=null;
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
+ if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
+ lin=Math.hypot(...L);if(phase=='swing'){const now=performance.now(),rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);
+  if(!sw.t&&lin>12)sw.t=now;if(sw.t){sw.peak=Math.max(sw.peak,lin);if(rr&&rr.alpha!=null)sw.yaw+=rr.alpha*dt;if(rr&&rr.beta!=null)sw.roll+=rr.beta*dt}}});
+let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+const speak=s=>{if(!voice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.rate=1.05;speechSynthesis.speak(u)}catch(e){}};
+const P=()=>players[cur];
+const windTxt=()=>{const[h,c]=wind,s=Math.hypot(h,c);if(s<.5)return'No wind';const dirs=[];if(Math.abs(h)>.4)dirs.push(h>0?'helping':'into you');if(Math.abs(c)>.4)dirs.push(c>0?'left to right':'right to left');return`Wind ${s.toFixed(0)} m/s ${dirs.join(', ')}`};
+function clubsUI(){$('clubs').innerHTML=CLUBS.map(([n,d],i)=>`<button data-i="${i}" class="${club===i?'on':''}">${n}<small>${d} m</small></button>`).join('');
+ document.querySelectorAll('#clubs button').forEach(b=>b.onclick=()=>pick(+b.dataset.i))}
+function suggest(){let b=0,bd=1e9;CLUBS.forEach(([,d],i)=>{const x=Math.abs(d*(1+wind[0]*.012)-pin);if(x<bd){bd=x;b=i}});return b}
+function newHole(){pin=Math.round(55+Math.random()*165);wind=[(Math.random()*2-1)*6,(Math.random()*2-1)*6];cur=0;turn()}
+function turn(){phase='club';club=null;$('pl').textContent=P().name;$('hn').textContent=`Hole ${hole+1} of ${HOLES}`;$('big').innerHTML=`${pin}<small>m</small>`;$('sub').textContent=windTxt()+' · Caddie: '+CLUBS[suggest()][0];
+ $('clubs').hidden=false;clubsUI();$('ring').hidden=true;$('green').hidden=true;$('go').hidden=true;$('msg').textContent='Pick your club';
+ speak(`${players.length>1?P().name+'. ':''}${pin} metres. ${windTxt()}. Caddie says ${CLUBS[suggest()][0]}.`)}
+function pick(i){club=i;clubsUI();phase='address';steady=0;$('ring').hidden=false;$('msg').textContent='Grip the phone like a club and hold still';speak(CLUBS[i][0]+'. Address the ball.')}
+function shoot(){const [cn,cd]=CLUBS[club],p=Math.max(0,(sw.peak-12)/26),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
+ let carry=cd*Math.pow(eff,.9)*(1+wind[0]*.012)*(1+(Math.random()*2-1)*.03);
+ const face=Math.max(-12,Math.min(12,sw.yaw*.06+(Math.random()*2-1)*(2+over*10)));
+ let side=Math.sin(face*Math.PI/180)*carry+wind[1]*carry/40;const long=carry-pin,d=Math.hypot(long,side);
+ const s={long,side,d,club:cn,carry};P().shots.push(s);if(!P().best||d<P().best.d)P().best=s;
+ phase='result';$('ring').hidden=true;$('clubs').hidden=true;beep(220,.15,.25);buzz(40);
+ const lr=Math.abs(side)<1?'straight':`${Math.abs(side).toFixed(0)} m ${side>0?'right':'left'}`,ls=Math.abs(long)<1?'pin high':`${Math.abs(long).toFixed(0)} m ${long>0?'long':'short'}`;
+ const holed=d<.6;$('big').innerHTML=holed?'Ace!':`${d.toFixed(1)}<small>m</small>`;$('sub').textContent=`${cn} · carried ${carry.toFixed(0)} m · ${ls}, ${lr}`;
+ $('msg').textContent=holed?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';drawGreen();
+ speak(holed?'Hole in one!':`${d.toFixed(1)} metres from the pin. ${ls}, ${lr}.`);
+ $('go').hidden=false;$('go').textContent=cur<players.length-1?`Pass to ${players[cur+1].name}`:hole<HOLES-1?'Next hole':'Final results';
+ $('go').onclick=()=>{if(cur<players.length-1){cur++;turn()}else if(hole<HOLES-1){hole++;newHole()}else final()}}
+function drawGreen(){const g=$('green');g.hidden=false;const sc=v=>Math.max(-28,Math.min(28,v));
+ g.innerHTML=`<circle r="14" fill="#2f9a52"/><circle r="22" fill="none" stroke="#1d5c35" stroke-width=".5"/><circle r=".9" fill="#111"/><line x1="0" y1="0" x2="0" y2="-7" stroke="#fff" stroke-width=".4"/><path d="M0 -7 L4 -6 L0 -5Z" fill="#ff4250"/>`+
+ players[cur].shots.map((s,i,a)=>`<circle cx="${sc(s.side).toFixed(1)}" cy="${sc(-s.long).toFixed(1)}" r="${i==a.length-1?1.4:1}" fill="${i==a.length-1?'#fff':'#ffffff66'}"/>`).join('')}
+function final(){phase='end';const ranked=players.slice().sort((a,b)=>a.best.d-b.best.d),avg=p=>p.shots.reduce((a,s)=>a+s.d,0)/p.shots.length;
+ ov(`<h1>${players.length>1?esc(ranked[0].name)+' wins':'Round done'}</h1><p>Best shot decides it. Average in brackets.</p><table>${ranked.map((p,i)=>`<tr><td class="${i?'':'gold'}">${esc(p.name)}</td><td>${p.best.d.toFixed(1)} m <small>(${avg(p).toFixed(1)})</small></td><td>${esc(p.best.club)}</td></tr>`).join('')}</table>
+ <button id="ag" style="background:#fff;color:#0d2a1a">Play again</button><button id="ch">Change players</button>`);
+ speak(`${ranked[0].name} wins, ${ranked[0].best.d.toFixed(1)} metres from the pin.`);
+ $('ag').onclick=()=>start(false);$('ch').onclick=setup}
+const ov=h=>{$('ov').innerHTML=h;$('ov').hidden=false};
+function setup(){ov(`<h1>Closest to the pin</h1><p>See the distance, pick a club, hold still, then swing the phone like a club. Twist your wrists through impact and it'll go left or right.</p>
+ ${names.map((n,i)=>`<input id="n${i}" value="${esc(n)}" maxlength="14" aria-label="Player ${i+1} name">`).join('')}
+ <div class="row"><button id="add">Add player</button><button id="rem">Remove</button></div><button id="st" style="background:#fff;color:#0d2a1a">Tee it up</button>`);
+ const keep=()=>names=names.map((_,i)=>$('n'+i).value.trim()||'Player '+(i+1));
+ $('add').onclick=()=>{keep();if(names.length<4){names.push('Player '+(names.length+1));setup()}};$('rem').onclick=()=>{keep();if(names.length>1){names.pop();setup()}};
+ $('st').onclick=()=>{keep();start(true)}}
+async function start(ask){store.set('names',names);
+ if(ask){try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}beep(660,.05,.04);}
+ players=names.map(n=>({name:n,shots:[],best:null}));hole=0;$('ov').hidden=true;newHole();
+ setTimeout(()=>{if(!motOK){ov(`<h1>No motion sensors</h1><p>Open this page in Safari or Chrome on your phone and allow motion access when asked.</p><button id="rt" style="background:#fff;color:#0d2a1a">Try again</button>`);$('rt').onclick=setup}},900)}
+/* loop */
+let pt=performance.now();
+function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
+ if(phase=='address'){steady=lin<1?steady+dt:Math.max(0,steady-dt*2);$('arc').style.strokeDashoffset=276.5*(1-Math.min(1,steady/1.2));
+  if(steady>1.2){phase='swing';armT=now;sw={t:0,peak:0,yaw:0,roll:0};$('msg').textContent='Swing!';$('arc').style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
+ else if(phase=='swing'){if(sw.t&&now-sw.t>300){$('arc').style.stroke='#fff';shoot()}else if(now-armT>6000){$('arc').style.stroke='#fff';phase='address';steady=0;$('msg').textContent='Too slow. Hold still again'}}
+ requestAnimationFrame(loop)}
+setup();requestAnimationFrame(loop);
+}
+</script>
+</body></html>
