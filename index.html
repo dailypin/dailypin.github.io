@@ -71,7 +71,7 @@ const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSset=(k,
 let lin=0,motOK=false,grav=null;
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
  if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
- lin=Math.hypot(...L);if(phase=='swing'){const rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=performance.now();if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(rr&&rr.alpha!=null)sw.yaw+=rr.alpha*dt}}});
+ lin=Math.hypot(...L);if(phase=='swing'){const rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=performance.now();if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=performance.now();if(rr&&rr.alpha!=null)sw.yaw+=rr.alpha*dt}}});
 let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const askMotion=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}beep(660,.04,.03)};
@@ -167,7 +167,7 @@ let pt=performance.now();
 function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
  if(phase=='address'){steady=lin<1?steady+dt:Math.max(0,steady-dt*2);const a=$('arc');if(a)a.style.strokeDashoffset=276.5*(1-Math.min(1,steady/1.2));
   if(steady>1.2){phase='swing';armT=now;sw={t:0,peak:0,gpk:0,yaw:0};$('msg').textContent='Swing!';if(a)a.style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
- else if(phase=='swing'){if(sw.t&&now-sw.t>450)shoot();else if(now-armT>6000){phase='address';steady=0;$('msg').textContent='Too slow. Hold still again';const a=$('arc');if(a)a.style.stroke='#fff'}}
+ else if(phase=='swing'){if(sw.t&&((now-sw.t>350&&now-(sw.act||sw.t)>250)||now-sw.t>2500))shoot();else if(now-armT>6000){phase='address';steady=0;$('msg').textContent='Too slow. Hold still again';const a=$('arc');if(a)a.style.stroke='#fff'}}
  requestAnimationFrame(loop)}
 (async()=>{header();requestAnimationFrame(loop);
  if(online){let session=null;try{const {data}=await sb.auth.getSession();session=data.session;
