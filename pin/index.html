@@ -60,7 +60,7 @@ let lin=0,motOK=false,grav=null;
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
  if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
  lin=Math.hypot(...L);if(phase=='swing'){const now=performance.now(),rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);
-  if(!sw.t&&lin>12)sw.t=now;if(sw.t){sw.peak=Math.max(sw.peak,lin);if(rr&&rr.alpha!=null)sw.yaw+=rr.alpha*dt;if(rr&&rr.beta!=null)sw.roll+=rr.beta*dt}}});
+  const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=now;if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(rr&&rr.alpha!=null)sw.yaw+=rr.alpha*dt;if(rr&&rr.beta!=null)sw.roll+=rr.beta*dt}}});
 let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const speak=s=>{if(!voice)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(s);u.rate=1.05;speechSynthesis.speak(u)}catch(e){}};
@@ -74,14 +74,16 @@ function turn(){phase='club';club=null;$('pl').textContent=P().name;$('hn').text
  $('clubs').hidden=false;clubsUI();$('ring').hidden=true;$('green').hidden=true;$('go').hidden=true;$('msg').textContent='Pick your club';
  speak(`${players.length>1?P().name+'. ':''}${pin} metres. ${windTxt()}. Caddie says ${CLUBS[suggest()][0]}.`)}
 function pick(i){club=i;clubsUI();phase='address';steady=0;$('ring').hidden=false;$('msg').textContent='Grip the phone like a club and hold still';speak(CLUBS[i][0]+'. Address the ball.')}
-function shoot(){const [cn,cd]=CLUBS[club],p=Math.max(0,(sw.peak-12)/26),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
+const getCal=()=>{try{return JSON.parse(localStorage.getItem('swing_cal'))}catch(e){return null}};
+function swingPower(s){const c=getCal(),g=s.gpk||0;const p=c?.85*Math.max(s.peak/c.a,g/c.g):Math.max((s.peak-6)/19,(g-150)/950);return Math.max(0,p)}
+function shoot(){const [cn,cd]=CLUBS[club],p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
  let carry=cd*Math.pow(eff,.9)*(1+wind[0]*.012)*(1+(Math.random()*2-1)*.03);
  const face=Math.max(-12,Math.min(12,sw.yaw*.06+(Math.random()*2-1)*(2+over*10)));
  let side=Math.sin(face*Math.PI/180)*carry+wind[1]*carry/40;const long=carry-pin,d=Math.hypot(long,side);
  const s={long,side,d,club:cn,carry};P().shots.push(s);if(!P().best||d<P().best.d)P().best=s;
  phase='result';$('ring').hidden=true;$('clubs').hidden=true;beep(220,.15,.25);buzz(40);
  const lr=Math.abs(side)<1?'straight':`${Math.abs(side).toFixed(0)} m ${side>0?'right':'left'}`,ls=Math.abs(long)<1?'pin high':`${Math.abs(long).toFixed(0)} m ${long>0?'long':'short'}`;
- const holed=d<.6;$('big').innerHTML=holed?'Ace!':`${d.toFixed(1)}<small>m</small>`;$('sub').textContent=`${cn} · carried ${carry.toFixed(0)} m · ${ls}, ${lr}`;
+ const holed=d<.6;$('big').innerHTML=holed?'Ace!':`${d.toFixed(1)}<small>m</small>`;$('sub').textContent=`${cn} · swing ${Math.round(Math.min(p/.85,1.3)*100)}% · carried ${carry.toFixed(0)} m · ${ls}, ${lr}`;
  $('msg').textContent=holed?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';drawGreen();
  speak(holed?'Hole in one!':`${d.toFixed(1)} metres from the pin. ${ls}, ${lr}.`);
  $('go').hidden=false;$('go').textContent=cur<players.length-1?`Pass to ${players[cur+1].name}`:hole<HOLES-1?'Next hole':'Final results';
@@ -109,8 +111,8 @@ async function start(ask){store.set('names',names);
 let pt=performance.now();
 function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
  if(phase=='address'){steady=lin<1?steady+dt:Math.max(0,steady-dt*2);$('arc').style.strokeDashoffset=276.5*(1-Math.min(1,steady/1.2));
-  if(steady>1.2){phase='swing';armT=now;sw={t:0,peak:0,yaw:0,roll:0};$('msg').textContent='Swing!';$('arc').style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
- else if(phase=='swing'){if(sw.t&&now-sw.t>300){$('arc').style.stroke='#fff';shoot()}else if(now-armT>6000){$('arc').style.stroke='#fff';phase='address';steady=0;$('msg').textContent='Too slow. Hold still again'}}
+  if(steady>1.2){phase='swing';armT=now;sw={t:0,peak:0,gpk:0,yaw:0,roll:0};$('msg').textContent='Swing!';$('arc').style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
+ else if(phase=='swing'){if(sw.t&&now-sw.t>450){$('arc').style.stroke='#fff';shoot()}else if(now-armT>6000){$('arc').style.stroke='#fff';phase='address';steady=0;$('msg').textContent='Too slow. Hold still again'}}
  requestAnimationFrame(loop)}
 setup();requestAnimationFrame(loop);
 }
