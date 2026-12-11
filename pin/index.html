@@ -74,7 +74,7 @@ function turn(){phase='club';club=null;$('pl').textContent=P().name;$('hn').text
  $('clubs').hidden=false;clubsUI();$('ring').hidden=true;$('green').hidden=true;$('go').hidden=true;$('msg').textContent='Pick your club';
  speak(`${players.length>1?P().name+'. ':''}${pin} metres. ${windTxt()}. Caddie says ${CLUBS[suggest()][0]}.`)}
 function pick(i){club=i;clubsUI();phase='address';steady=0;$('ring').hidden=false;$('msg').textContent='Grip the phone like a club and hold still';speak(CLUBS[i][0]+'. Address the ball.')}
-const getCal=()=>{try{return JSON.parse(localStorage.getItem('swing_cal'))}catch(e){return null}};
+const getCal=()=>null;
 function swingPower(s){const c=getCal(),g=s.gpk||0;const p=c?.85*Math.max(s.peak/c.a,g/c.g):Math.max((s.peak-6)/19,(g-150)/950);return Math.max(0,p)}
 function shoot(){const [cn,cd]=CLUBS[club],p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
  let carry=cd*Math.pow(eff,.9)*(1+wind[0]*.012)*(1+(Math.random()*2-1)*.03);
