@@ -177,9 +177,9 @@ function shapeLine(s){const n=shapeName(s),c=Math.abs(s.curve),w=s.drift;let t=n
 /* 3D ball flight: a TV camera behind the tee looking down the hole. Sideways movement is doubled so shapes read clearly. */
 let fcShot=null;
 function flightSVG(s,still){fcShot={s,still};return`<canvas id="fc" class="flight" role="img" aria-label="${shapeName(s)} ball flight"></canvas>`}
-const ball3=(s,t)=>{const x=2*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s.carry*t*(1.15-.15*t),apex=Math.min(38,8+s.carry*.17);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
+const ball3=(s,t)=>{const x=2*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s.carry*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
 function renderFlight(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
- const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const hz=H*.3,f=W*1.25,CH=9,pin=cur.pin;
+ const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const hz=H*.3,f=W*1.25,CH=12,pin=cur.pin;
  const pr=(x,y,z=0)=>{const d=y-camY;if(d<1.5)return null;return[W/2+f*x/d,hz+f*(CH-z)/d,f/d]};
  const quad=(pts,col)=>{const q=pts.map(p=>pr(...p));if(q.some(v=>!v))return;c.fillStyle=col;c.beginPath();q.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()};
  const disc=(cx,cy,r,col)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<=32;i++){const a=i/32*6.283,v=pr(cx+Math.cos(a)*r,cy+Math.sin(a)*r);if(!v)return;i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])}c.fill()};
@@ -208,8 +208,8 @@ function renderFlight(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=d
  if(bv){c.fillStyle='#fff';c.beginPath();c.arc(bv[0],bv[1],Math.max(2.2,bv[2]*.3),0,7);c.fill()}
  if(k>=1&&sh){c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}
 // the camera starts behind the tee, waits for the ball to climb, then tracks it down the fairway
-const camAt=(s,k)=>{const end=Math.max(-30,Math.min(s.carry,cur.pin)-55),e=k<.15?0:Math.min(1,(k-.15)/.75);return-30+(end+30)*(e*e*(3-2*e))};
-function drawStill(){const cv=$('fc');if(cv&&fcShot){const{s,still}=fcShot;renderFlight(cv,s,still?1:0,-30)}}
+const camAt=(s,k)=>{const lx=Math.abs(ball3(s,1)[0]),end=Math.max(-30,Math.min(s.carry,cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75);return-30+(end+30)*(e*e*(3-2*e))};
+function drawStill(){const cv=$('fc');if(cv&&fcShot){const{s,still}=fcShot;renderFlight(cv,s,still?1:0,still?camAt(s,1):-30)}}
 function flyBall(s){const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3000,t0=performance.now();
  return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$('fc');if(!cv){res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);res()}};requestAnimationFrame(step)})}
