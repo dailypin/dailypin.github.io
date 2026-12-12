@@ -35,6 +35,7 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 .clubs button small{font-weight:400;color:var(--dim);font-size:13px}
 #msg{font:26px/1.1 'Archivo Black',sans-serif;text-align:center}
 .ring{width:150px;height:150px;align-self:center}
+.flight{display:block;width:min(220px,58vw);aspect-ratio:.6;margin:4px auto}
 .green{display:block;width:min(280px,76vw);aspect-ratio:1;margin:8px auto}
 h2{font:22px/1.1 'Archivo Black',sans-serif;margin:18px 0 4px}
 table{width:100%;border-collapse:collapse}td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td:first-child{width:2.2em;color:var(--dim);text-align:left}td.n{text-align:left;overflow:hidden;text-overflow:ellipsis;max-width:0;width:100%}
@@ -90,7 +91,7 @@ async function home(){practice=false;cur=TODAY;phase='idle';header();
  if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score.</p><button class="main" id="si">Sign in to play</button><button id="pr">Practice on a random pin</button>${await boardHTML(false)}`);$('si').onclick=signInView;$('pr').onclick=()=>begin(true);return}
  if(!profile){nameView();return}
  if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);return}
- if(mine&&mine.distance!=null){P(`<div id="msg">${U(+mine.distance,1)} from the pin</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);return}
+ if(mine&&mine.distance!=null){P(`<div id="msg">${U(+mine.distance,1)} from the pin</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${lastFlight}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);return}
  P(`<p>You get <b>one</b> shot at today's pin. Practise first if you want.</p><button class="main" id="go">Take today's shot</button><button id="pr">Practice on a random pin</button>${await boardHTML(false)}`);
  $('go').onclick=confirmShot;$('pr').onclick=()=>begin(true)}
 function confirmShot(){P(`<div id="msg">One and done</div><p style="text-align:center">Once you tap Start, this is your shot for today. Leaving, reloading or losing signal from here uses it up with no score.</p><button class="main" id="ok">Start my shot</button><button id="bk">Not yet</button>`);$('bk').onclick=home;
@@ -151,15 +152,38 @@ async function shoot(){phase='result';
   calib=null;phase='idle';P(`<div id="msg">Swing calibrated</div><p style="text-align:center">A swing like those now hits each club its full distance. Swing softer to hit it shorter, harder and it may spray.</p><button class="main" id="bk">Done</button>`);$('bk').onclick=home;return}
  const[cn,cd]=CLUBS[club],w=cur.wind,p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
  const carry=cd*Math.pow(eff,.9)*(1+w[0]*.012)*(1+(Math.random()*2-1)*.03),face=Math.max(-12,Math.min(12,sw.yaw*.06+(Math.random()*2-1)*(2+over*10)));
- const side=Math.sin(face*Math.PI/180)*carry+w[1]*carry/40,long=carry-cur.pin,d=Math.hypot(long,side),s={distance:d,club:cn,carry,long,side};
- beep(220,.15,.25);buzz(40);$('big').innerHTML=d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`;
+ const curve=Math.sin(face*Math.PI/180)*carry,drift=w[1]*carry/40;
+ const side=curve+drift,long=carry-cur.pin,d=Math.hypot(long,side),s={distance:d,club:cn,carry,long,side,curve,drift,face};
+ beep(220,.15,.25);buzz(40);$('big').innerHTML=`${cn}`;$('sub').textContent=`Swing ${Math.round(Math.min(p/.85,1.3)*100)}%`;
  const verdict=d<.6?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';
- if(practice||!online){P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${green([s],s)}<button class="main" id="ag">${practice?'Another practice shot':'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>begin(practice);$('bk').onclick=home;return}
- P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p><p class="note" style="text-align:center">Posting your score…</p>`);
- pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+long.toFixed(1),p_side:+side.toFixed(1)};await post()}
-async function post(){P(`<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);const to=new Promise(r=>setTimeout(()=>r({error:{message:'no reply from the server'}}),12000));const {data,error}=await Promise.race([sb.rpc('submit_shot',pending),to]);
+ const reveal=()=>{$('big').innerHTML=d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`};
+ if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
+  P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}<br>${shapeLine(s)}</p>${flightSVG(s,true)}${green([s],s)}<button class="main" id="ag">${practice?'Another practice shot':'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>begin(practice);$('bk').onclick=home;return}
+ pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+long.toFixed(1),p_side:+side.toFixed(1)};
+ // post while the ball is in the air, so leaving the page early still saves the score
+ P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);
+ const [,r]=await Promise.all([flyBall(s),send()]);reveal();lastFlight=`<p style="text-align:center">${shapeLine(s)}</p>${flightSVG(s,true)}`;posted(r)}
+let lastFlight='';
+const send=()=>Promise.race([sb.rpc('submit_shot',pending),new Promise(r=>setTimeout(()=>r({error:{message:'no reply from the server'}}),12000))]);
+async function post(){P(`<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);posted(await send())}
+async function posted({data,error}){
  if(error&&!/used|expired/.test(error.message)){P(`<div class="warn">Couldn't post your score: ${esc(error.message)}. Don't leave this page.</div><button class="main" id="rt">Try again</button>`);$('rt').onclick=post;return}
  token=null;pending=null;if(data)mine=data;else await loadMine();home()}
+/* ball flight: top-down, tee at the bottom, sideways movement drawn 3x so draws and fades are easy to see */
+const shapeName=s=>{const f=s.face;return Math.abs(f)<1.5?'Straight':f>0?(f>7?'Slice':'Fade'):(f<-7?'Hook':'Draw')};
+function shapeLine(s){const n=shapeName(s),c=Math.abs(s.curve),w=s.drift;let t=n=='Straight'?'Hit it straight':`${n}: curved ${U(c)} ${s.curve>0?'right':'left'}`;if(Math.abs(w)>=1)t+=` · wind pushed it ${U(Math.abs(w))} ${w>0?'right':'left'}`;return t}
+function flightGeo(s){const top=Math.max(s.carry,cur.pin)*1.12+12,ky=176/top,kx=ky*3,X=x=>Math.max(-56,Math.min(56,x*kx))+60,Y=y=>190-y*ky;
+ const pt=t=>{const x=s.curve*(1.35*t*t-.35*t)+s.drift*t*t,y=s.carry*t*(1.15-.15*t);return[X(x),Y(y)]};return{X,Y,kx,ky,pt}}
+function flightSVG(s,still){const{X,Y,kx,ky,pt}=flightGeo(s),fw=11;let path='';if(still){for(let i=0;i<=40;i++){const[x,y]=pt(i/40);path+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}}const[ex,ey]=pt(1);
+ return`<svg class="flight" viewBox="0 0 120 200" role="img" aria-label="${shapeName(s)} ball flight"><rect width="120" height="200" rx="8" fill="#17402a"/><path d="M${X(-fw)} 200 L${X(-fw)} ${Y(cur.pin)} L${X(fw)} ${Y(cur.pin)} L${X(fw)} 200Z" fill="#1f5c35"/>
+ <ellipse cx="60" cy="${Y(cur.pin)}" rx="${14*kx}" ry="${14*ky}" fill="#2f9a52"/><line x1="60" y1="190" x2="60" y2="${Y(cur.pin)}" stroke="#ffffff33" stroke-width=".6" stroke-dasharray="2 2"/>
+ <circle cx="60" cy="${Y(cur.pin)}" r="1" fill="#111"/><line x1="60" y1="${Y(cur.pin)}" x2="60" y2="${Y(cur.pin)-9}" stroke="#fff" stroke-width=".6"/><path d="M60 ${Y(cur.pin)-9} l5 1.5 l-5 1.5Z" fill="#ff4250"/>
+ <rect x="56" y="188" width="8" height="5" rx="1" fill="#4cc36e"/><path id="fp" d="${path}" fill="none" stroke="#ffd23f" stroke-width="1.3" stroke-linecap="round"/>
+ <ellipse id="fs" cx="${still?ex:60}" cy="${still?ey:190}" rx="2" ry="1" fill="#0006"/><circle id="fb" cx="${still?ex:60}" cy="${still?ey:190}" r="1.8" fill="#fff"/></svg>`}
+function flyBall(s){const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:2600,{pt}=flightGeo(s),t0=performance.now();
+ return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,p=$('fp'),b=$('fb'),sh=$('fs');if(!p){res();return}let d='';const n=Math.max(1,Math.round(k*40));for(let i=0;i<=n;i++){const[x,y]=pt(k*i/n);d+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}
+  const[x,y]=pt(k),h=4*k*(1-k);p.setAttribute('d',d);sh.setAttribute('cx',x);sh.setAttribute('cy',y);b.setAttribute('cx',x);b.setAttribute('cy',y-h*10);b.setAttribute('r',1.8+h*2.2);
+  if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);res()}};requestAnimationFrame(step)})}
 async function loadMine(){if(!user){mine=null;return}const {data}=await sb.from('scores').select('*').eq('user_id',user.id).eq('day',DAY).maybeSingle();mine=data}
 async function loadUser(session){user=session?.user||null;profile=null;mine=null;if(user){const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=data;await loadMine()}}
 /* loop */
