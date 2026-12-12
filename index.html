@@ -91,7 +91,7 @@ async function home(){practice=false;cur=TODAY;phase='idle';header();
  if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score.</p><button class="main" id="si">Sign in to play</button><button id="pr">Practice on a random pin</button>${await boardHTML(false)}`);$('si').onclick=signInView;$('pr').onclick=()=>begin(true);return}
  if(!profile){nameView();return}
  if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);return}
- if(mine&&mine.distance!=null){P(`<div id="msg">${U(+mine.distance,1)} from the pin</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${lastFlight}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);return}
+ if(mine&&mine.distance!=null){P(`<div id="msg">${U(+mine.distance,1)} from the pin</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?replayBlock(fromRow(mine)):''}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));return}
  P(`<p>You get <b>one</b> shot at today's pin. Practise first if you want.</p><button class="main" id="go">Take today's shot</button><button id="pr">Practice on a random pin</button>${await boardHTML(false)}`);
  $('go').onclick=confirmShot;$('pr').onclick=()=>begin(true)}
 function confirmShot(){P(`<div id="msg">One and done</div><p style="text-align:center">Once you tap Start, this is your shot for today. Leaving, reloading or losing signal from here uses it up with no score.</p><button class="main" id="ok">Start my shot</button><button id="bk">Not yet</button>`);$('bk').onclick=home;
@@ -158,17 +158,19 @@ async function shoot(){phase='result';
  const verdict=d<.6?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';
  const reveal=()=>{$('big').innerHTML=d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`};
  if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
-  P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}<br>${shapeLine(s)}</p>${flightSVG(s,true)}${green([s],s)}<button class="main" id="ag">${practice?'Another practice shot':'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>begin(practice);$('bk').onclick=home;return}
+  P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}<button class="main" id="ag">${practice?'Another practice shot':'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>begin(practice);$('bk').onclick=home;$('rp').onclick=()=>replay(s);return}
  pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+long.toFixed(1),p_side:+side.toFixed(1)};
  // post while the ball is in the air, so leaving the page early still saves the score
  P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);
- const [,r]=await Promise.all([flyBall(s),send()]);reveal();lastFlight=`<p style="text-align:center">${shapeLine(s)}</p>${flightSVG(s,true)}`;posted(r)}
-let lastFlight='';
+ const [,r]=await Promise.all([flyBall(s),send()]);reveal();posted(r)}
 const send=()=>Promise.race([sb.rpc('submit_shot',pending),new Promise(r=>setTimeout(()=>r({error:{message:'no reply from the server'}}),12000))]);
 async function post(){P(`<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);posted(await send())}
 async function posted({data,error}){
  if(error&&!/used|expired/.test(error.message)){P(`<div class="warn">Couldn't post your score: ${esc(error.message)}. Don't leave this page.</div><button class="main" id="rt">Try again</button>`);$('rt').onclick=post;return}
  token=null;pending=null;if(data)mine=data;else await loadMine();home()}
+const fromRow=r=>{const carry=+r.carry,side=+r.side,drift=TODAY.wind[1]*carry/40,curve=side-drift;return{carry,side,long:+r.long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI}};
+const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="fw">${flightSVG(s,true)}</div><button id="rp">Replay my shot</button>`;
+let replaying=false;async function replay(s){if(replaying)return;replaying=true;$('fw').innerHTML=flightSVG(s);$('rp').disabled=true;$('rp').textContent='Replaying…';await flyBall(s);replaying=false;const b=$('rp');if(b){b.disabled=false;b.textContent='Replay my shot'}}
 /* ball flight: top-down, tee at the bottom, sideways movement drawn 3x so draws and fades are easy to see */
 const shapeName=s=>{const f=s.face;return Math.abs(f)<1.5?'Straight':f>0?(f>7?'Slice':'Fade'):(f<-7?'Hook':'Draw')};
 function shapeLine(s){const n=shapeName(s),c=Math.abs(s.curve),w=s.drift;let t=n=='Straight'?'Hit it straight':`${n}: curved ${U(c)} ${s.curve>0?'right':'left'}`;if(Math.abs(w)>=1)t+=` · wind pushed it ${U(Math.abs(w))} ${w>0?'right':'left'}`;return t}
