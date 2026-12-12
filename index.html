@@ -40,6 +40,10 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 h2{font:22px/1.1 'Archivo Black',sans-serif;margin:18px 0 4px}
 table{width:100%;border-collapse:collapse}td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td:first-child{width:2.2em;color:var(--dim);text-align:left}td.n{text-align:left;overflow:hidden;text-overflow:ellipsis;max-width:0;width:100%}
 tr.me td{color:var(--gold);font-weight:800}
+tr.tap{cursor:pointer}tr.tap td.n::after{content:' ▶';color:var(--dim);font-size:11px}
+#pv{position:fixed;inset:0;z-index:9;background:rgba(6,20,12,.92);display:flex;align-items:center;justify-content:center;padding:16px}
+#pv .bx{background:var(--bg);border-radius:20px;padding:16px;width:min(380px,100%);box-shadow:0 0 0 2px var(--line);display:flex;flex-direction:column;gap:8px;text-align:center}
+#pv h2{margin:0}#pv p{margin:0;color:var(--dim)}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}.tabs button{min-height:44px;font-size:15px}.tabs button.on{background:#fff;color:#0d2a1a}
 .rank{font:20px/1.2 'Archivo Black',sans-serif;color:var(--ink)!important;text-align:center;margin:8px 0!important}.rank b{color:var(--gold)}
 .note{font-size:13px;color:var(--dim)}
@@ -104,10 +108,10 @@ async function boardHTML(showAll){if(!online)return'';
  return`<h2>Leaderboard</h2><div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div><div id="board">${await boardBody()}</div>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==tab));$('board').innerHTML='<p class="note">Loading…</p>';$('board').innerHTML=await boardBody()});
 async function boardBody(){const meId=user&&user.id;
- if(tab=='today'){const {data,error}=await sb.from('scores').select('distance,club,long,side,user_id,profiles(name)').eq('day',DAY).not('distance','is',null).order('distance',{ascending:true}).limit(500);
+ if(tab=='today'){const {data,error}=await sb.from('scores').select('distance,club,carry,long,side,user_id,profiles(name)').eq('day',DAY).not('distance','is',null).order('distance',{ascending:true}).limit(500);
   if(error)return`<p class="note">Couldn't load the leaderboard.</p>`;if(!data.length)return`<p class="note">No finished shots yet today.</p>`;
-  const i=data.findIndex(r=>r.user_id==meId),me=data[i];
-  return`${me?`<p class="rank">You're <b>${ord(i+1)}</b> of ${data.length} today</p>`:''}${green(data,me)}<table>${data.map((r,k)=>`<tr class="${r.user_id==meId?'me':''}"><td>${k+1}</td><td class="n">${esc(r.profiles?.name||'?')}</td><td>${esc(r.club||'')}</td><td><b>${U(+r.distance,1)}</b></td></tr>`).join('')}</table>`}
+  const i=data.findIndex(r=>r.user_id==meId),me=data[i];todayRows=data;
+  return`${me?`<p class="rank">You're <b>${ord(i+1)}</b> of ${data.length} today</p>`:''}${green(data,me)}<p class="note" style="text-align:center">Tap a player to watch their shot.</p><table>${data.map((r,k)=>`<tr class="${r.user_id==meId?'me':''} ${r.carry!=null?'tap':''}" data-k="${k}"><td>${k+1}</td><td class="n">${esc(r.profiles?.name||'?')}</td><td>${esc(r.club||'')}</td><td><b>${U(+r.distance,1)}</b></td></tr>`).join('')}</table>`}
  let q=sb.from('scores').select('distance,day,user_id,profiles(name)').not('distance','is',null).order('day',{ascending:false}).limit(5000);if(tab=='week')q=q.gte('day',monday());
  const {data,error}=await q;if(error)return`<p class="note">Couldn't load the leaderboard.</p>`;if(!data.length)return`<p class="note">No shots yet.</p>`;
  const best={},pl={};for(const r of data){if(!best[r.day]||+r.distance<+best[r.day].distance)best[r.day]=r;const o=pl[r.user_id]||(pl[r.user_id]={name:r.profiles?.name||'?',n:0,sum:0,best:1e9,wins:0,id:r.user_id});o.n++;o.sum+=+r.distance;o.best=Math.min(o.best,+r.distance)}
@@ -170,6 +174,12 @@ async function posted({data,error}){
  token=null;pending=null;if(data)mine=data;else await loadMine();home()}
 const fromRow=r=>{const carry=+r.carry,side=+r.side,drift=TODAY.wind[1]*carry/40,curve=side-drift;return{carry,side,long:+r.long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI}};
 const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="fw">${flightSVG(s,true)}</div><button id="rp">Replay my shot</button>`;
+let todayRows=[];
+document.addEventListener('click',e=>{const tr=e.target.closest('tr.tap[data-k]');if(tr&&todayRows[+tr.dataset.k])watch(todayRows[+tr.dataset.k])});
+function watch(r){const s=fromRow(r),d=document.createElement('div');d.id='pv';
+ d.innerHTML=`<div class="bx" role="dialog" aria-label="Shot replay"><h2>${esc(r.profiles?.name||'?')}</h2><p>${esc(r.club||'')} · ${U(+r.distance,1)} from the pin · ${lrls(r)}</p><p>${shapeLine(s)}</p><canvas id="pc" class="flight"></canvas><button class="main" id="prp">Replay</button><button id="pcl">Close</button></div>`;
+ document.getElementById('pv')?.remove();document.body.appendChild(d);let busy=false;const go=async()=>{if(busy)return;busy=true;await flyBall(s,'pc');busy=false};
+ d.onclick=e=>{if(e.target===d)d.remove()};$('pcl').onclick=()=>d.remove();$('prp').onclick=go;renderFlight($('pc'),s,0,-30);go()}
 let replaying=false;async function replay(s){if(replaying)return;replaying=true;$('fw').innerHTML=flightSVG(s);drawStill();$('rp').disabled=true;$('rp').textContent='Replaying…';await flyBall(s);replaying=false;const b=$('rp');if(b){b.disabled=false;b.textContent='Replay my shot'}}
 /* ball flight: top-down, tee at the bottom, sideways movement drawn 3x so draws and fades are easy to see */
 const shapeName=s=>{const f=s.face;return Math.abs(f)<1.5?'Straight':f>0?(f>7?'Slice':'Fade'):(f<-7?'Hook':'Draw')};
@@ -179,7 +189,7 @@ let fcShot=null;
 function flightSVG(s,still){fcShot={s,still};return`<canvas id="fc" class="flight" role="img" aria-label="${shapeName(s)} ball flight"></canvas>`}
 const ball3=(s,t)=>{const x=2*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s.carry*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
 function renderFlight(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
- const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const hz=H*.3,f=W*1.25,CH=12,pin=cur.pin;
+ const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const hz=H*.4,f=W*1.25,CH=12,pin=cur.pin;
  const pr=(x,y,z=0)=>{const d=y-camY;if(d<1.5)return null;return[W/2+f*x/d,hz+f*(CH-z)/d,f/d]};
  const quad=(pts,col)=>{const q=pts.map(p=>pr(...p));if(q.some(v=>!v))return;c.fillStyle=col;c.beginPath();q.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()};
  const disc=(cx,cy,r,col)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<=32;i++){const a=i/32*6.283,v=pr(cx+Math.cos(a)*r,cy+Math.sin(a)*r);if(!v)return;i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])}c.fill()};
@@ -210,8 +220,8 @@ function renderFlight(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=d
 // the camera starts behind the tee, waits for the ball to climb, then tracks it down the fairway
 const camAt=(s,k)=>{const lx=Math.abs(ball3(s,1)[0]),end=Math.max(-30,Math.min(s.carry,cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75);return-30+(end+30)*(e*e*(3-2*e))};
 function drawStill(){const cv=$('fc');if(cv&&fcShot){const{s,still}=fcShot;renderFlight(cv,s,still?1:0,still?camAt(s,1):-30)}}
-function flyBall(s){const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3000,t0=performance.now();
- return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$('fc');if(!cv){res();return}renderFlight(cv,s,k,camAt(s,k));
+function flyBall(s,id='fc'){const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3000,t0=performance.now();
+ return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$(id);if(!cv){res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);res()}};requestAnimationFrame(step)})}
 async function loadMine(){if(!user){mine=null;return}const {data}=await sb.from('scores').select('*').eq('user_id',user.id).eq('day',DAY).maybeSingle();mine=data}
 async function loadUser(session){user=session?.user||null;profile=null;mine=null;if(user){const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=data;await loadMine()}}
