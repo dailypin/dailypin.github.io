@@ -35,7 +35,7 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 .clubs button small{font-weight:400;color:var(--dim);font-size:13px}
 #msg{font:26px/1.1 'Archivo Black',sans-serif;text-align:center}
 .ring{width:150px;height:150px;align-self:center}
-.flight{display:block;width:min(220px,58vw);aspect-ratio:.6;margin:4px auto}
+.flight{display:block;width:min(320px,86vw);aspect-ratio:5/6;margin:4px auto;border-radius:14px}
 .green{display:block;width:min(280px,76vw);aspect-ratio:1;margin:8px auto}
 h2{font:22px/1.1 'Archivo Black',sans-serif;margin:18px 0 4px}
 table{width:100%;border-collapse:collapse}td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td:first-child{width:2.2em;color:var(--dim);text-align:left}td.n{text-align:left;overflow:hidden;text-overflow:ellipsis;max-width:0;width:100%}
@@ -79,7 +79,7 @@ const askMotion=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.req
 /* helpers */
 const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d=[];if(Math.abs(h)>.4)d.push(h>0?'helping':'into you');if(Math.abs(c)>.4)d.push(c>0?'left to right':'right to left');return`Wind ${YD?(s*2.237).toFixed(0)+' mph':s.toFixed(0)+' m/s'} ${d.join(', ')}`};
 const suggest=c=>{let b=0,bd=1e9;CLUBS.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-c.pin);if(x<bd){bd=x;b=i}});return CLUBS[b][0]};
-const P=h=>{$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="games/" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()}};
+const P=h=>{$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="games/" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill()};
 function header(){$('big').innerHTML=`${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small>`;$('sub').textContent=windTxt(cur.wind)+' · Caddie: '+suggest(cur);
  $('acct').textContent=user?(profile?profile.name:'Account'):(online?'Sign in':'');$('acct').onclick=()=>user?accountView():signInView()}
 const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<1?'straight':`${U(Math.abs(s.side))} ${s.side>0?'right':'left'}`].join(', ');
@@ -170,21 +170,48 @@ async function posted({data,error}){
  token=null;pending=null;if(data)mine=data;else await loadMine();home()}
 const fromRow=r=>{const carry=+r.carry,side=+r.side,drift=TODAY.wind[1]*carry/40,curve=side-drift;return{carry,side,long:+r.long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI}};
 const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="fw">${flightSVG(s,true)}</div><button id="rp">Replay my shot</button>`;
-let replaying=false;async function replay(s){if(replaying)return;replaying=true;$('fw').innerHTML=flightSVG(s);$('rp').disabled=true;$('rp').textContent='Replaying…';await flyBall(s);replaying=false;const b=$('rp');if(b){b.disabled=false;b.textContent='Replay my shot'}}
+let replaying=false;async function replay(s){if(replaying)return;replaying=true;$('fw').innerHTML=flightSVG(s);drawStill();$('rp').disabled=true;$('rp').textContent='Replaying…';await flyBall(s);replaying=false;const b=$('rp');if(b){b.disabled=false;b.textContent='Replay my shot'}}
 /* ball flight: top-down, tee at the bottom, sideways movement drawn 3x so draws and fades are easy to see */
 const shapeName=s=>{const f=s.face;return Math.abs(f)<1.5?'Straight':f>0?(f>7?'Slice':'Fade'):(f<-7?'Hook':'Draw')};
 function shapeLine(s){const n=shapeName(s),c=Math.abs(s.curve),w=s.drift;let t=n=='Straight'?'Hit it straight':`${n}: curved ${U(c)} ${s.curve>0?'right':'left'}`;if(Math.abs(w)>=1)t+=` · wind pushed it ${U(Math.abs(w))} ${w>0?'right':'left'}`;return t}
-function flightGeo(s){const top=Math.max(s.carry,cur.pin)*1.12+12,ky=176/top,kx=ky*3,X=x=>Math.max(-56,Math.min(56,x*kx))+60,Y=y=>190-y*ky;
- const pt=t=>{const x=s.curve*(1.35*t*t-.35*t)+s.drift*t*t,y=s.carry*t*(1.15-.15*t);return[X(x),Y(y)]};return{X,Y,kx,ky,pt}}
-function flightSVG(s,still){const{X,Y,kx,ky,pt}=flightGeo(s),fw=11;let path='';if(still){for(let i=0;i<=40;i++){const[x,y]=pt(i/40);path+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}}const[ex,ey]=pt(1);
- return`<svg class="flight" viewBox="0 0 120 200" role="img" aria-label="${shapeName(s)} ball flight"><rect width="120" height="200" rx="8" fill="#17402a"/><path d="M${X(-fw)} 200 L${X(-fw)} ${Y(cur.pin)} L${X(fw)} ${Y(cur.pin)} L${X(fw)} 200Z" fill="#1f5c35"/>
- <ellipse cx="60" cy="${Y(cur.pin)}" rx="${14*kx}" ry="${14*ky}" fill="#2f9a52"/><line x1="60" y1="190" x2="60" y2="${Y(cur.pin)}" stroke="#ffffff33" stroke-width=".6" stroke-dasharray="2 2"/>
- <circle cx="60" cy="${Y(cur.pin)}" r="1" fill="#111"/><line x1="60" y1="${Y(cur.pin)}" x2="60" y2="${Y(cur.pin)-9}" stroke="#fff" stroke-width=".6"/><path d="M60 ${Y(cur.pin)-9} l5 1.5 l-5 1.5Z" fill="#ff4250"/>
- <rect x="56" y="188" width="8" height="5" rx="1" fill="#4cc36e"/><path id="fp" d="${path}" fill="none" stroke="#ffd23f" stroke-width="1.3" stroke-linecap="round"/>
- <ellipse id="fs" cx="${still?ex:60}" cy="${still?ey:190}" rx="2" ry="1" fill="#0006"/><circle id="fb" cx="${still?ex:60}" cy="${still?ey:190}" r="1.8" fill="#fff"/></svg>`}
-function flyBall(s){const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:2600,{pt}=flightGeo(s),t0=performance.now();
- return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,p=$('fp'),b=$('fb'),sh=$('fs');if(!p){res();return}let d='';const n=Math.max(1,Math.round(k*40));for(let i=0;i<=n;i++){const[x,y]=pt(k*i/n);d+=(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}
-  const[x,y]=pt(k),h=4*k*(1-k);p.setAttribute('d',d);sh.setAttribute('cx',x);sh.setAttribute('cy',y);b.setAttribute('cx',x);b.setAttribute('cy',y-h*10);b.setAttribute('r',1.8+h*2.2);
+/* 3D ball flight: a TV camera behind the tee looking down the hole. Sideways movement is doubled so shapes read clearly. */
+let fcShot=null;
+function flightSVG(s,still){fcShot={s,still};return`<canvas id="fc" class="flight" role="img" aria-label="${shapeName(s)} ball flight"></canvas>`}
+const ball3=(s,t)=>{const x=2*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s.carry*t*(1.15-.15*t),apex=Math.min(38,8+s.carry*.17);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
+function renderFlight(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
+ const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const hz=H*.3,f=W*1.25,CH=9,pin=cur.pin;
+ const pr=(x,y,z=0)=>{const d=y-camY;if(d<1.5)return null;return[W/2+f*x/d,hz+f*(CH-z)/d,f/d]};
+ const quad=(pts,col)=>{const q=pts.map(p=>pr(...p));if(q.some(v=>!v))return;c.fillStyle=col;c.beginPath();q.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()};
+ const disc=(cx,cy,r,col)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<=32;i++){const a=i/32*6.283,v=pr(cx+Math.cos(a)*r,cy+Math.sin(a)*r);if(!v)return;i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])}c.fill()};
+ // sky, treeline and ground
+ let gr=c.createLinearGradient(0,0,0,hz);gr.addColorStop(0,'#14324a');gr.addColorStop(1,'#6f9cb2');c.fillStyle=gr;c.fillRect(0,0,W,hz);
+ c.fillStyle='#14432a';for(let i=0;i<10;i++){const x=i*W/9+((i*37)%23)-10,h=9+((i*53)%15);c.beginPath();c.ellipse(x,hz+1,W/9,h,0,Math.PI,0);c.fill()}
+ gr=c.createLinearGradient(0,hz,0,H);gr.addColorStop(0,'#1a5030');gr.addColorStop(1,'#236b3d');c.fillStyle=gr;c.fillRect(0,hz,W,H-hz);
+ const y0=camY+2,fw=14,far=pin+40;
+ quad([[-fw,y0],[fw,y0],[fw,far],[-fw,far]],'#2f8a4c');
+ for(let y=Math.ceil(y0/40)*40;y<far;y+=40)quad([[-fw,Math.max(y,y0)],[fw,Math.max(y,y0)],[fw,Math.min(y+20,far)],[-fw,Math.min(y+20,far)]],'#34965a');
+ disc(0,pin,16.5,'#3aa860');disc(0,pin,14,'#4cc36e');
+ // yardage markers every 50
+ for(let y=50;y<pin;y+=50)for(const sd of[-1,1]){const v=pr(sd*(fw+1.5),y),t=pr(sd*(fw+1.5),y,1.2);if(v&&t){c.strokeStyle=y%100?'#fff':'#ffd23f';c.lineWidth=Math.max(1.2,v[2]*.12);c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(t[0],t[1]);c.stroke()}}
+ quad([[-1.5,-1],[1.5,-1],[1.5,1],[-1.5,1]],'#5ed17e');
+ // target line
+ c.setLineDash([3,4]);c.strokeStyle='#ffffff40';c.lineWidth=1;const a=pr(0,y0),b=pr(0,pin);if(a&&b){c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([]);
+ // flag
+ const fb=pr(0,pin),ft=pr(0,pin,2.4);if(fb&&ft){c.fillStyle='#111';c.beginPath();c.ellipse(fb[0],fb[1],Math.max(1.5,fb[2]*.12),Math.max(.8,fb[2]*.04),0,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=Math.max(1,fb[2]*.05);c.beginPath();c.moveTo(fb[0],fb[1]);c.lineTo(ft[0],ft[1]);c.stroke();const fl=pr(0,pin,1.9),fx=pr(1.1,pin,2.15);if(fl&&fx){c.fillStyle='#ff4250';c.beginPath();c.moveTo(ft[0],ft[1]);c.lineTo(fx[0],fx[1]);c.lineTo(fl[0],fl[1]);c.fill()}}
+ if(k<=0)return;
+ // shadow on the ground, then the ball's path through the air
+ const N=Math.max(2,Math.round(k*60)),pts=[];for(let i=0;i<=N;i++)pts.push(ball3(s,k*i/N));
+ const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const v=pr(x,y,air?h:0);if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
+ c.lineCap='round';path(false,'rgba(0,0,0,.3)',1.5);path(true,'#ffd23f',2.4);
+ const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by),bv=pr(bx,by,bz);
+ if(sh){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35),Math.max(.8,sh[2]*.12),0,0,7);c.fill()}
+ if(bv){c.fillStyle='#fff';c.beginPath();c.arc(bv[0],bv[1],Math.max(2.2,bv[2]*.3),0,7);c.fill()}
+ if(k>=1&&sh){c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}
+// the camera starts behind the tee, waits for the ball to climb, then tracks it down the fairway
+const camAt=(s,k)=>{const end=Math.max(-30,Math.min(s.carry,cur.pin)-55),e=k<.15?0:Math.min(1,(k-.15)/.75);return-30+(end+30)*(e*e*(3-2*e))};
+function drawStill(){const cv=$('fc');if(cv&&fcShot){const{s,still}=fcShot;renderFlight(cv,s,still?1:0,-30)}}
+function flyBall(s){const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3000,t0=performance.now();
+ return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$('fc');if(!cv){res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);res()}};requestAnimationFrame(step)})}
 async function loadMine(){if(!user){mine=null;return}const {data}=await sb.from('scores').select('*').eq('user_id',user.id).eq('day',DAY).maybeSingle();mine=data}
 async function loadUser(session){user=session?.user||null;profile=null;mine=null;if(user){const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=data;await loadMine()}}
