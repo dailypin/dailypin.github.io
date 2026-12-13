@@ -95,12 +95,19 @@ async function home(){practice=false;cur=TODAY;phase='idle';header();
  if(!online){P(`<div class="warn">Leaderboard isn't connected yet, so scores aren't saved. You can still play.</div><button class="main" id="go">Take today's shot</button><button id="pr">Practice on a random pin</button>`);$('go').onclick=()=>begin(false);$('pr').onclick=()=>begin(true);return}
  if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score.</p><button class="main" id="si">Sign in to play</button><button id="pr">Practice on a random pin</button>${await boardHTML(false)}`);$('si').onclick=signInView;$('pr').onclick=()=>begin(true);return}
  if(!profile){nameView();return}
+ if(mine&&mine.distance==null&&!token&&savedTok()){const st=savedTok(),left=Math.max(1,Math.round((9.5*6e4-(Date.now()-st.t))/6e4));P(`<div id="msg">Your shot is waiting</div><p style="text-align:center">You started today's shot but haven't swung yet. You've got about ${left} min left.</p>${holePreview()}<button class="main" id="rs">Carry on with my shot</button>`);$('rs').onclick=async()=>{await askMotion();token=st.token;begin(false)};return}
  if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);return}
  if(mine&&mine.distance!=null){P(`<div id="msg">${U(+mine.distance,1)} from the pin</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?replayBlock(fromRow(mine)):''}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));return}
- P(`<p>You get <b>one</b> shot at today's pin. Practise first if you want.</p><button class="main" id="go">Take today's shot</button><button id="pr">Practice on a random pin</button>${await boardHTML(false)}`);
- $('go').onclick=confirmShot;$('pr').onclick=()=>begin(true)}
-function confirmShot(){P(`<div id="msg">One and done</div><p style="text-align:center">Once you tap Start, this is your shot for today. Leaving, reloading or losing signal from here uses it up with no score.</p><button class="main" id="ok">Start my shot</button><button id="bk">Not yet</button>`);$('bk').onclick=home;
- $('ok').onclick=async()=>{$('ok').disabled=true;await askMotion();await new Promise(r=>setTimeout(r,700));if(!motOK){P(`<div class="warn">This page isn't getting your phone's motion sensors, so your shot hasn't started. Open it in Safari or Chrome on your phone and allow motion access.</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}const {data,error}=await sb.rpc('start_shot');if(error){await loadMine();if(/already/.test(error.message)){home();return}P(`<div class="warn">Couldn't start: ${esc(error.message)}</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}token=data;begin(false)}}
+ P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or practise first if you want.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p><button id="pr">Practice on a random pin</button>${await boardHTML(false)}`);
+ $('go').onclick=startShot;$('pr').onclick=()=>begin(true)}
+async function startShot(){const b=$('go');if(b)b.disabled=true;await askMotion();await new Promise(r=>setTimeout(r,700));if(!motOK){P(`<div class="warn">This page isn't getting your phone's motion sensors, so your shot hasn't started. Open it in Safari or Chrome on your phone and allow motion access.</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
+ const {data,error}=await sb.rpc('start_shot');if(error){await loadMine();if(/already/.test(error.message)){home();return}P(`<div class="warn">Couldn't start: ${esc(error.message)}</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
+ token=data;LSset('dp_tok',JSON.stringify({day:DAY,token:data,t:Date.now()}));begin(false)}
+// a started shot survives going back or reloading for as long as the server keeps it open (10 minutes)
+const savedTok=()=>{try{const v=JSON.parse(LS('dp_tok')||'null');return v&&v.day==DAY&&Date.now()-v.t<9.5*6e4?v:null}catch(e){return null}};
+const clearTok=()=>{try{localStorage.removeItem('dp_tok')}catch(e){}};
+addEventListener('popstate',()=>{if(token&&!practice&&(phase=='idle'||phase=='address'||phase=='swing')){history.pushState({shot:1},'');begin(false)}});
+addEventListener('beforeunload',e=>{if(token&&!practice&&pending==null){e.preventDefault();e.returnValue=''}});
 const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 const monday=()=>{const d=new Date(DAY+'T00:00:00Z'),w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-w);return d.toISOString().slice(0,10)};
 async function boardHTML(showAll){if(!online)return'';
@@ -142,7 +149,7 @@ function accountView(){P(`<p>Signed in as <b>${esc(profile?.name||'')}</b></p><b
  $('bk').onclick=home;$('so').onclick=async()=>{await sb.auth.signOut();user=profile=mine=null;home()};
  }
 /* playing */
-async function begin(pr){practice=pr;cur=pr?course('p'+Math.random()):TODAY;header();await askMotion();
+async function begin(pr){practice=pr;cur=pr?course('p'+Math.random()):TODAY;header();await askMotion();if(!pr&&token&&!(history.state&&history.state.shot))history.pushState({shot:1},'');
  P(`<p>${pr?'Practice: this shot won\'t be saved.':'Today\'s shot. Pick your club.'}</p>${holePreview()}<div class="clubs">${CLUBS.map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>${pr?'<button id="bk">Back</button>':''}`);
  document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));if(pr)$('bk').onclick=home;
  setTimeout(()=>{if(!motOK)P(`<div class="warn">This page isn't getting your phone's motion sensors. Open it in Safari or Chrome on your phone and allow motion access.${pr?'':' Today\'s shot is already used, sorry.'}</div><button class="main" id="bk">Back</button>`)||($('bk').onclick=()=>{token=null;home()})},900)}
@@ -172,7 +179,7 @@ const send=()=>Promise.race([sb.rpc('submit_shot',pending),new Promise(r=>setTim
 async function post(){P(`<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);posted(await send())}
 async function posted({data,error}){
  if(error&&!/used|expired/.test(error.message)){P(`<div class="warn">Couldn't post your score: ${esc(error.message)}. Don't leave this page.</div><button class="main" id="rt">Try again</button>`);$('rt').onclick=post;return}
- token=null;pending=null;if(data)mine=data;else await loadMine();home()}
+ token=null;pending=null;clearTok();if(data)mine=data;else await loadMine();home()}
 const fromRow=r=>{const carry=+r.carry,side=+r.side,drift=TODAY.wind[1]*carry/40,curve=side-drift;return{carry,side,long:+r.long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI}};
 const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="fw">${flightSVG(s,true)}</div><button id="rp">Replay my shot</button>`;
 let todayRows=[];
