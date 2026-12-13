@@ -68,7 +68,7 @@ function course(seed){const r=rngFrom(seed);return{pin:Math.round(55+r()*165),wi
 const TODAY=course('pin-'+DAY);
 $('date').textContent=new Date(DAY+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short'});
 /* state */
-let YD=(()=>{try{return localStorage.getItem('dp_units')=='yd'}catch(e){return false}})(),tab='today';
+let YD=(()=>{try{return localStorage.getItem('dp_units')!='m'}catch(e){return true}})(),tab='today';
 const U=(m,dp=0)=>`${(YD?m*1.0936:m).toFixed(dp)} ${YD?'yd':'m'}`,US=()=>YD?'yd':'m';
 let user=null,profile=null,mine=null,practice=false,cur=TODAY,phase='idle',steady=0,armT=0,sw=null,club=0,pending=null,token=null;
 const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSset=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -76,7 +76,7 @@ const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSset=(k,
 let lin=0,motOK=false,grav=null;
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
  if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
- lin=Math.hypot(...L);if(phase=='swing'){const rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);if(TEST&&rr){sw.ia+=(rr.alpha||0)*dt;sw.ib+=(rr.beta||0)*dt;sw.ig+=(rr.gamma||0)*dt;if(lin>sw.lpk){sw.lpk=lin;sw.atPk=[sw.ia,sw.ib,sw.ig]}if(sw.n++%2==0&&sw.ser.length<160)sw.ser.push([Math.round(performance.now()-armT),Math.round(rr.alpha||0),Math.round(rr.beta||0),Math.round(rr.gamma||0),+lin.toFixed(1)])}const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=performance.now();if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=performance.now();if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
+ lin=Math.hypot(...L);if(phase=='swing'){const rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);if(rr){sw.ia+=(rr.alpha||0)*dt;sw.ib+=(rr.beta||0)*dt;sw.ig+=(rr.gamma||0)*dt;if(lin>sw.lpk){sw.lpk=lin;sw.atPk=[sw.ia,sw.ib,sw.ig]}if(TEST&&sw.n++%2==0&&sw.ser.length<160)sw.ser.push([Math.round(performance.now()-armT),Math.round(rr.alpha||0),Math.round(rr.beta||0),Math.round(rr.gamma||0),+lin.toFixed(1)])}const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=performance.now();if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=performance.now();if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
 let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const askMotion=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}beep(660,.04,.03)};
@@ -155,7 +155,7 @@ async function shoot(){phase='result';
   const a=calib.reduce((x,c)=>x+c.a,0)/3,g=calib.reduce((x,c)=>x+c.g,0)/3;try{localStorage.setItem('swing_cal',JSON.stringify({a:Math.max(a,8),g:Math.max(g,200)}))}catch(e){}
   calib=null;phase='idle';P(`<div id="msg">Swing calibrated</div><p style="text-align:center">A swing like those now hits each club its full distance. Swing softer to hit it shorter, harder and it may spray.</p><button class="main" id="bk">Done</button>`);$('bk').onclick=home;return}
  const[cn,cd]=CLUBS[club],w=cur.wind,p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
- const carry=cd*Math.pow(eff,.9)*(1+w[0]*.012)*(1+(Math.random()*2-1)*.03),face=Math.max(-5,Math.min(5,sw.yaw*.03+(Math.random()*2-1)*(1.2+over*5)));
+ const carry=cd*Math.pow(eff,.9)*(1+w[0]*.012)*(1+(Math.random()*2-1)*.03),face=Math.max(-5,Math.min(5,sw.atPk[2]*.045+(Math.random()*2-1)*(1+over*5)));
  const curve=Math.sin(face*Math.PI/180)*carry,drift=w[1]*carry/40;
  const side=curve+drift,long=carry-cur.pin,d=Math.hypot(long,side),s={distance:d,club:cn,carry,long,side,curve,drift,face};
  beep(220,.15,.25);buzz(40);$('big').innerHTML=`${cn}`;$('sub').textContent=`Swing ${Math.round(Math.min(p/.85,1.3)*100)}%`;
@@ -175,9 +175,9 @@ async function posted({data,error}){
 const fromRow=r=>{const carry=+r.carry,side=+r.side,drift=TODAY.wind[1]*carry/40,curve=side-drift;return{carry,side,long:+r.long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI}};
 const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="fw">${flightSVG(s,true)}</div><button id="rp">Replay my shot</button>`;
 let todayRows=[];const TEST=/[?&]test/.test(location.search);let testN=+(sessionStorage.getItem('dp_testn')||0);
-function testBlock(s){testN++;sessionStorage.setItem('dp_testn',testN);const r=v=>Math.round(v),d={shot:testN,club:s.club,face:+s.face.toFixed(1),curve:+s.curve.toFixed(1),drift:+s.drift.toFixed(1),scoredTwist:r(sw.yaw),whole:[r(sw.ia),r(sw.ib),r(sw.ig)],atImpact:sw.atPk.map(r),peak:+sw.peak.toFixed(1),gpk:r(sw.gpk),ua:navigator.userAgent.slice(0,80),ser:sw.ser};
+function testBlock(s){testN++;sessionStorage.setItem('dp_testn',testN);const r=v=>Math.round(v),d={shot:testN,club:s.club,face:+s.face.toFixed(1),curve:+s.curve.toFixed(1),drift:+s.drift.toFixed(1),scoredTwist:r(sw.atPk[2]),oldTwist:r(sw.yaw),whole:[r(sw.ia),r(sw.ib),r(sw.ig)],atImpact:sw.atPk.map(r),peak:+sw.peak.toFixed(1),gpk:r(sw.gpk),ua:navigator.userAgent.slice(0,80),ser:sw.ser};
  const txt=JSON.stringify(d);window.__lastTest=txt;
- return`<div class="warn" style="font:13px/1.4 ui-monospace,monospace;text-align:left"><b>Test shot ${testN}</b> · ${esc(s.club)} · face ${d.face}°<br>scored twist (gamma, downswing on): ${d.scoredTwist}°<br>whole swing α/β/γ: ${d.whole.join(' / ')}°<br>at impact α/β/γ: ${d.atImpact.join(' / ')}°<br>peak ${d.peak} m/s² · gyro ${d.gpk}°/s</div><button id="cpy">Copy shot ${testN} data for Claude</button>`}
+ return`<div class="warn" style="font:13px/1.4 ui-monospace,monospace;text-align:left"><b>Test shot ${testN}</b> · ${esc(s.club)} · face ${d.face}°<br>scored twist (γ at impact): ${d.scoredTwist}°<br>whole swing α/β/γ: ${d.whole.join(' / ')}°<br>at impact α/β/γ: ${d.atImpact.join(' / ')}°<br>peak ${d.peak} m/s² · gyro ${d.gpk}°/s</div><button id="cpy">Copy shot ${testN} data for Claude</button>`}
 document.addEventListener('click',e=>{const tr=e.target.closest('tr.tap[data-k]');if(tr&&todayRows[+tr.dataset.k])watch(todayRows[+tr.dataset.k])});
 function watch(r){const s=fromRow(r),d=document.createElement('div');d.id='pv';
  d.innerHTML=`<div class="bx" role="dialog" aria-label="Shot replay"><h2>${esc(r.profiles?.name||'?')}</h2><p>${esc(r.club||'')} · ${U(+r.distance,1)} from the pin · ${lrls(r)}</p><p>${shapeLine(s)}</p><canvas id="pc" class="flight"></canvas><button class="main" id="prp">Replay</button><button id="pcl">Close</button></div>`;
@@ -200,6 +200,10 @@ function renderFlight(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=d
  let gr=c.createLinearGradient(0,0,0,hz);gr.addColorStop(0,'#14324a');gr.addColorStop(1,'#6f9cb2');c.fillStyle=gr;c.fillRect(0,0,W,hz);
  c.fillStyle='#14432a';for(let i=0;i<10;i++){const x=i*W/9+((i*37)%23)-10,h=9+((i*53)%15);c.beginPath();c.ellipse(x,hz+1,W/9,h,0,Math.PI,0);c.fill()}
  gr=c.createLinearGradient(0,hz,0,H);gr.addColorStop(0,'#1a5030');gr.addColorStop(1,'#236b3d');c.fillStyle=gr;c.fillRect(0,hz,W,H-hz);
+ const wa=cur.wind[0],wc=cur.wind[1],ws=Math.hypot(wa,wc),tm=performance.now()/1000;
+ if(ws>=.5){const n=Math.round(6+ws*4),vx=wc*16,vy=-wa*3,L=6+ws*3;c.strokeStyle='rgba(255,255,255,.35)';c.lineWidth=1.2;c.lineCap='round';
+  for(let i=0;i<n;i++){const r1=((i*7919)%997)/997,r2=((i*104729)%991)/991,x=((r1*W+tm*vx)%W+W)%W,y=((r2*H*.9+tm*vy)%(H*.9)+H*.9)%(H*.9)+H*.05,l=Math.hypot(vx,vy)||1;
+   c.beginPath();c.moveTo(x,y);c.lineTo(x-vx/l*L,y-vy/l*L);c.stroke()}}
  const y0=camY+2,fw=14,far=pin+40;
  quad([[-fw,y0],[fw,y0],[fw,far],[-fw,far]],'#2f8a4c');
  for(let y=Math.ceil(y0/40)*40;y<far;y+=40)quad([[-fw,Math.max(y,y0)],[fw,Math.max(y,y0)],[fw,Math.min(y+20,far)],[-fw,Math.min(y+20,far)]],'#34965a');
@@ -210,22 +214,28 @@ function renderFlight(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=d
  // target line
  c.setLineDash([3,4]);c.strokeStyle='#ffffff40';c.lineWidth=1;const a=pr(0,y0),b=pr(0,pin);if(a&&b){c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([]);
  // flag
- const fb=pr(0,pin),ft=pr(0,pin,2.4);if(fb&&ft){c.fillStyle='#111';c.beginPath();c.ellipse(fb[0],fb[1],Math.max(1.5,fb[2]*.12),Math.max(.8,fb[2]*.04),0,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=Math.max(1,fb[2]*.05);c.beginPath();c.moveTo(fb[0],fb[1]);c.lineTo(ft[0],ft[1]);c.stroke();const fl=pr(0,pin,1.9),fx=pr(1.1,pin,2.15);if(fl&&fx){c.fillStyle='#ff4250';c.beginPath();c.moveTo(ft[0],ft[1]);c.lineTo(fx[0],fx[1]);c.lineTo(fl[0],fl[1]);c.fill()}}
- if(k<=0)return;
+ const fb=pr(0,pin),ft=pr(0,pin,2.4);if(fb&&ft){c.fillStyle='#111';c.beginPath();c.ellipse(fb[0],fb[1],Math.max(1.5,fb[2]*.12),Math.max(.8,fb[2]*.04),0,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=Math.max(1,fb[2]*.05);c.beginPath();c.moveTo(fb[0],fb[1]);c.lineTo(ft[0],ft[1]);c.stroke();const fd=Math.abs(wc)<.4?1:Math.sign(wc),fl=pr(0,pin,1.9),fx=pr(fd*(1.1+Math.sin(tm*8)*.08),pin,2.15);if(fl&&fx){c.fillStyle='#ff4250';c.beginPath();c.moveTo(ft[0],ft[1]);c.lineTo(fx[0],fx[1]);c.lineTo(fl[0],fl[1]);c.fill()}}
+ if(k<=0){windBadge(c,wa,wc,ws);return}
  // shadow on the ground, then the ball's path through the air
  const N=Math.max(2,Math.round(k*60)),pts=[];for(let i=0;i<=N;i++)pts.push(ball3(s,k*i/N));
  const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const v=pr(x,y,air?h:0);if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
- c.lineCap='round';path(false,'rgba(0,0,0,.3)',1.5);path(true,'#ffd23f',2.4);
+ c.lineCap='round';path(false,'rgba(0,0,0,.3)',1.5);
+ if(Math.abs(s.drift)>=1){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(ball3({...s,drift:0},k*i/N));c.setLineDash([4,4]);path(true,'rgba(255,255,255,.55)',1.4);c.setLineDash([]);pts.length=0;pts.push(...keep)}
+ path(true,'#ffd23f',2.4);
  const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by),bv=pr(bx,by,bz);
  if(sh){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35),Math.max(.8,sh[2]*.12),0,0,7);c.fill()}
  if(bv){c.fillStyle='#fff';c.beginPath();c.arc(bv[0],bv[1],Math.max(2.2,bv[2]*.3),0,7);c.fill()}
+ windBadge(c,wa,wc,ws);
  if(k>=1&&sh){c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}
+function windBadge(c,wa,wc,ws){c.save();c.translate(30,30);c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.arc(0,0,22,0,7);c.fill();
+ if(ws>=.5){c.rotate(Math.atan2(-wa,wc));c.strokeStyle='#fff';c.fillStyle='#fff';c.lineWidth=2.5;c.beginPath();c.moveTo(-11,0);c.lineTo(7,0);c.stroke();c.beginPath();c.moveTo(13,0);c.lineTo(4,-6);c.lineTo(4,6);c.fill()}
+ c.restore();c.fillStyle='#fff';c.font='800 11px Archivo,sans-serif';c.textAlign='center';c.fillText(ws<.5?'calm':(YD?(ws*2.237).toFixed(0)+' mph':ws.toFixed(0)+' m/s'),30,66)}
 // the camera starts behind the tee, waits for the ball to climb, then tracks it down the fairway
 const camAt=(s,k)=>{const lx=Math.abs(ball3(s,1)[0]),end=Math.max(-30,Math.min(s.carry,cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75);return-30+(end+30)*(e*e*(3-2*e))};
-function drawStill(){const cv=$('fc');if(cv&&fcShot){const{s,still}=fcShot;renderFlight(cv,s,still?1:0,still?camAt(s,1):-30)}}
-function flyBall(s,id='fc'){const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3000,t0=performance.now();
- return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$(id);if(!cv){res();return}renderFlight(cv,s,k,camAt(s,k));
-  if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);res()}};requestAnimationFrame(step)})}
+let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying)renderFlight(cv,s,still?1:0,still?camAt(s,1):-30);requestAnimationFrame(f)};f()}
+function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3000,t0=performance.now();
+ return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
+  if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);flying--;res()}};requestAnimationFrame(step)})}
 async function loadMine(){if(!user){mine=null;return}const {data}=await sb.from('scores').select('*').eq('user_id',user.id).eq('day',DAY).maybeSingle();mine=data}
 async function loadUser(session){user=session?.user||null;profile=null;mine=null;if(user){const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=data;await loadMine()}}
 /* loop */
