@@ -76,7 +76,7 @@ const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSset=(k,
 let lin=0,motOK=false,grav=null;
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
  if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
- lin=Math.hypot(...L);if(phase=='swing'){const rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);if(rr){sw.ia+=(rr.alpha||0)*dt;sw.ib+=(rr.beta||0)*dt;sw.ig+=(rr.gamma||0)*dt;if(lin>sw.lpk){sw.lpk=lin;sw.atPk=[sw.ia,sw.ib,sw.ig]}if(TEST&&sw.n++%2==0&&sw.ser.length<160)sw.ser.push([Math.round(performance.now()-armT),Math.round(rr.alpha||0),Math.round(rr.beta||0),Math.round(rr.gamma||0),+lin.toFixed(1)])}const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=performance.now();if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=performance.now();if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
+ lin=Math.hypot(...L);if(phase=='swing'){const rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);if(rr){sw.ia+=(rr.alpha||0)*dt;sw.ib+=(rr.beta||0)*dt;sw.ig+=(rr.gamma||0)*dt;if(lin>sw.lpk){sw.lpk=lin;sw.atPk=[sw.ia,sw.ib,sw.ig]}}const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=performance.now();if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=performance.now();if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
 let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const askMotion=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}beep(660,.04,.03)};
@@ -162,7 +162,7 @@ async function shoot(){phase='result';
  const verdict=d<.6?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';
  const reveal=()=>{$('big').innerHTML=d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`};
  if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
-  P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${TEST?testBlock(s):''}${replayBlock(s)}${green([s],s)}<button class="main" id="ag">${practice?'Another practice shot':'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>begin(practice);$('bk').onclick=home;$('rp').onclick=()=>replay(s);if(TEST)$('cpy').onclick=async()=>{try{await navigator.clipboard.writeText(window.__lastTest);$('cpy').textContent='Copied: paste it to Claude'}catch(e){prompt('Copy this',window.__lastTest)}};return}
+  P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}<button class="main" id="ag">${practice?'Another practice shot':'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>begin(practice);$('bk').onclick=home;$('rp').onclick=()=>replay(s);return}
  pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+long.toFixed(1),p_side:+side.toFixed(1)};
  // post while the ball is in the air, so leaving the page early still saves the score
  P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);
@@ -174,10 +174,7 @@ async function posted({data,error}){
  token=null;pending=null;if(data)mine=data;else await loadMine();home()}
 const fromRow=r=>{const carry=+r.carry,side=+r.side,drift=TODAY.wind[1]*carry/40,curve=side-drift;return{carry,side,long:+r.long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI}};
 const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="fw">${flightSVG(s,true)}</div><button id="rp">Replay my shot</button>`;
-let todayRows=[];const TEST=/[?&]test/.test(location.search);let testN=+(sessionStorage.getItem('dp_testn')||0);
-function testBlock(s){testN++;sessionStorage.setItem('dp_testn',testN);const r=v=>Math.round(v),d={shot:testN,club:s.club,face:+s.face.toFixed(1),curve:+s.curve.toFixed(1),drift:+s.drift.toFixed(1),scoredTwist:r(sw.atPk[2]),oldTwist:r(sw.yaw),whole:[r(sw.ia),r(sw.ib),r(sw.ig)],atImpact:sw.atPk.map(r),peak:+sw.peak.toFixed(1),gpk:r(sw.gpk),ua:navigator.userAgent.slice(0,80),ser:sw.ser};
- const txt=JSON.stringify(d);window.__lastTest=txt;
- return`<div class="warn" style="font:13px/1.4 ui-monospace,monospace;text-align:left"><b>Test shot ${testN}</b> · ${esc(s.club)} · face ${d.face}°<br>scored twist (γ at impact): ${d.scoredTwist}°<br>whole swing α/β/γ: ${d.whole.join(' / ')}°<br>at impact α/β/γ: ${d.atImpact.join(' / ')}°<br>peak ${d.peak} m/s² · gyro ${d.gpk}°/s</div><button id="cpy">Copy shot ${testN} data for Claude</button>`}
+let todayRows=[];
 document.addEventListener('click',e=>{const tr=e.target.closest('tr.tap[data-k]');if(tr&&todayRows[+tr.dataset.k])watch(todayRows[+tr.dataset.k])});
 function watch(r){const s=fromRow(r),d=document.createElement('div');d.id='pv';
  d.innerHTML=`<div class="bx" role="dialog" aria-label="Shot replay"><h2>${esc(r.profiles?.name||'?')}</h2><p>${esc(r.club||'')} · ${U(+r.distance,1)} from the pin · ${lrls(r)}</p><p>${shapeLine(s)}</p><canvas id="pc" class="flight"></canvas><button class="main" id="prp">Replay</button><button id="pcl">Close</button></div>`;
@@ -242,7 +239,7 @@ async function loadUser(session){user=session?.user||null;profile=null;mine=null
 let pt=performance.now();
 function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
  if(phase=='address'){steady=lin<1?steady+dt:Math.max(0,steady-dt*2);const a=$('arc');if(a)a.style.strokeDashoffset=276.5*(1-Math.min(1,steady/1.2));
-  if(steady>1.2){phase='swing';armT=now;sw={t:0,peak:0,gpk:0,yaw:0,ia:0,ib:0,ig:0,lpk:0,atPk:[0,0,0],n:0,ser:[]};$('msg').textContent='Swing!';if(a)a.style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
+  if(steady>1.2){phase='swing';armT=now;sw={t:0,peak:0,gpk:0,yaw:0,ia:0,ib:0,ig:0,lpk:0,atPk:[0,0,0]};$('msg').textContent='Swing!';if(a)a.style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
  else if(phase=='swing'){if(sw.t&&((now-sw.t>350&&now-(sw.act||sw.t)>250)||now-sw.t>2500))shoot();else if(now-armT>6000){phase='address';steady=0;$('msg').textContent='Too slow. Hold still again';const a=$('arc');if(a)a.style.stroke='#fff'}}
  requestAnimationFrame(loop)}
 (async()=>{header();requestAnimationFrame(loop);
