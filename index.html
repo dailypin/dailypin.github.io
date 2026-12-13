@@ -35,6 +35,7 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 .clubs button small{font-weight:400;color:var(--dim);font-size:13px}
 #msg{font:26px/1.1 'Archivo Black',sans-serif;text-align:center}
 .ring{width:150px;height:150px;align-self:center}
+.flight.pre{aspect-ratio:16/10;width:min(360px,92vw)}
 .flight{display:block;width:min(320px,86vw);aspect-ratio:5/6;margin:4px auto;border-radius:14px}
 .green{display:block;width:min(280px,76vw);aspect-ratio:1;margin:8px auto}
 h2{font:22px/1.1 'Archivo Black',sans-serif;margin:18px 0 4px}
@@ -142,7 +143,7 @@ function accountView(){P(`<p>Signed in as <b>${esc(profile?.name||'')}</b></p><b
  }
 /* playing */
 async function begin(pr){practice=pr;cur=pr?course('p'+Math.random()):TODAY;header();await askMotion();
- P(`<p>${pr?'Practice: this shot won\'t be saved.':'Today\'s shot. Pick your club.'}</p><div class="clubs">${CLUBS.map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>${pr?'<button id="bk">Back</button>':''}`);
+ P(`<p>${pr?'Practice: this shot won\'t be saved.':'Today\'s shot. Pick your club.'}</p>${holePreview()}<div class="clubs">${CLUBS.map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>${pr?'<button id="bk">Back</button>':''}`);
  document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));if(pr)$('bk').onclick=home;
  setTimeout(()=>{if(!motOK)P(`<div class="warn">This page isn't getting your phone's motion sensors. Open it in Safari or Chrome on your phone and allow motion access.${pr?'':' Today\'s shot is already used, sorry.'}</div><button class="main" id="bk">Back</button>`)||($('bk').onclick=()=>{token=null;home()})},900)}
 function address(i){club=i;phase='address';steady=0;P(`<div id="msg">${CLUBS[i][0]}</div><p style="text-align:center">Grip the phone like a club and hold still.</p><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>`)}
@@ -186,6 +187,8 @@ const shapeName=s=>{const f=s.face;return Math.abs(f)<1.5?'Straight':f>0?(f>7?'S
 function shapeLine(s){const n=shapeName(s),c=Math.abs(s.curve),w=s.drift;let t=n=='Straight'?'Hit it straight':`${n}: curved ${U(c)} ${s.curve>0?'right':'left'}`;if(Math.abs(w)>=1)t+=` · wind pushed it ${U(Math.abs(w))} ${w>0?'right':'left'}`;return t}
 /* 3D ball flight: a TV camera behind the tee looking down the hole. Sideways movement is doubled so shapes read clearly. */
 let fcShot=null;
+// the hole from the tee before the shot: flag, distance markers and the wind blowing
+function holePreview(){fcShot={s:{carry:cur.pin,curve:0,drift:0,face:0},still:false};return`<canvas id="fc" class="flight pre" role="img" aria-label="The hole from the tee: ${esc(windTxt(cur.wind))}"></canvas>`}
 function flightSVG(s,still){fcShot={s,still};return`<canvas id="fc" class="flight" role="img" aria-label="${shapeName(s)} ball flight"></canvas>`}
 const ball3=(s,t)=>{const x=2*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s.carry*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
 function renderFlight(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
