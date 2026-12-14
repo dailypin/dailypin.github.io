@@ -19,7 +19,12 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px solid var(--line);background:#0a2014;color:#fff;width:100%;-webkit-user-select:text;user-select:text}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script src="config.js?v=2"></script>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0d2a1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="config.js?v=3"></script>
 </head><body>
 <style>
 #top{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:14px;font-weight:600;gap:8px}
@@ -49,6 +54,7 @@ tr.tap{cursor:pointer}tr.tap td.n::after{content:' ▶';color:var(--dim);font-si
 .rank{font:20px/1.2 'Archivo Black',sans-serif;color:var(--ink)!important;text-align:center;margin:8px 0!important}.rank b{color:var(--gold)}
 .note{font-size:13px;color:var(--dim)}
 .warn{background:#3a2a10;color:#ffe2a6;border-radius:12px;padding:10px 12px;font-size:14px}
+.good{background:#123d22;color:#fff3b8;border:2px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:15px;font-weight:600;text-align:center}
 </style>
 <div id="top"><span>Daily pin · <b id="date"></b></span><button id="acct"></button></div>
 <div id="big">—</div><div id="sub"></div>
@@ -73,6 +79,109 @@ let YD=(()=>{try{return localStorage.getItem('dp_units')!='m'}catch(e){return tr
 const U=(m,dp=0)=>`${(YD?m*1.0936:m).toFixed(dp)} ${YD?'yd':'m'}`,US=()=>YD?'yd':'m';
 let user=null,profile=null,mine=null,practice=false,cur=TODAY,phase='idle',steady=0,armT=0,sw=null,club=0,pending=null,token=null;
 const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSset=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+/* settings from Supabase (app_config): the ads switch and how many free practice shots */
+let cfg={ads_on:false,free_practice:3},flash='';
+const adsReady=()=>!!(cfg.ads_on&&C.adUnit);
+/* practice: a few free swings a day, then one rewarded ad per extra swing. Counted on this phone. */
+const pracGet=()=>{try{const v=JSON.parse(LS('dp_prac')||'null');if(v&&v.day==DAY)return v}catch(e){}return{day:DAY,n:0,extra:0}};
+const pracLeft=()=>{const v=pracGet();return Math.max(0,cfg.free_practice+v.extra-v.n)};
+const pracBump=k=>{const v=pracGet();v[k]++;LSset('dp_prac',JSON.stringify(v))};
+const pracBtn=()=>{const l=pracLeft();return`<button id="pr">${l>0?`Practice on a random pin <small style="font-weight:400;color:var(--dim)">(${l} left today)</small>`:adsReady()?'Watch an ad for another practice shot':'Practice: none left today'}</button>`};
+async function practiceGo(){if(pracLeft()>0)return begin(true);
+ if(!adsReady()){P(`<div id="msg">That's practice done</div><p style="text-align:center">You get ${cfg.free_practice} free practice shots a day. More tomorrow.</p><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
+ const r=await rewardedAd('Watch a short ad for another practice shot?');
+ // no ad available (or an ad blocker): practice isn't scored, so let them have it
+ if(r=='granted'||r=='none'){pracBump('extra');begin(true)}else home()}
+/* rewarded ads (Google Ad Manager). Resolves 'granted', 'closed' (stopped early), 'declined' or 'none' (no ad). */
+let gptP=null;
+const loadGPT=()=>gptP||(gptP=new Promise((res,rej)=>{const s=document.createElement('script');s.async=true;s.src='https://securepubads.g.doubleclick.net/tag/js/gpt.js';s.onload=res;s.onerror=()=>{gptP=null;rej()};document.head.appendChild(s)}));
+async function rewardedAd(ask){if(!adsReady())return'none';const was=phase;phase='ad';
+ P(`<div id="msg">Finding an ad…</div><button id="cx">Cancel</button>`);
+ const out=await new Promise(async res=>{let done=false,granted=false,slot=null;
+  const finish=r=>{if(done)return;done=true;clearTimeout(to);try{slot&&googletag.destroySlots([slot])}catch(e){}res(r)};
+  const to=setTimeout(()=>finish('none'),9000);$('cx').onclick=()=>finish('declined');
+  try{await loadGPT()}catch(e){finish('none');return}
+  window.googletag=window.googletag||{cmd:[]};
+  googletag.cmd.push(()=>{slot=googletag.defineOutOfPageSlot(C.adUnit,googletag.enums.OutOfPageFormat.REWARDED);if(!slot){finish('none');return}
+   const pa=googletag.pubads();slot.addService(pa);
+   pa.addEventListener('rewardedSlotReady',e=>{if(e.slot!==slot||done)return;clearTimeout(to);
+    P(`<div id="msg">Ad ready</div><p style="text-align:center">${esc(ask)}</p><button class="main" id="wa">Watch ad</button><button id="nt">No thanks</button>`);
+    $('wa').onclick=()=>{$('wa').disabled=true;e.makeRewardedVisible()};$('nt').onclick=()=>finish('declined')});
+   pa.addEventListener('rewardedSlotGranted',e=>{if(e.slot===slot)granted=true});
+   pa.addEventListener('rewardedSlotClosed',e=>{if(e.slot===slot)finish(granted?'granted':'closed')});
+   pa.addEventListener('slotRenderEnded',e=>{if(e.slot===slot&&e.isEmpty)finish('none')});
+   googletag.enableServices();googletag.display(slot)})});
+ phase=was=='ad'?'idle':was;return out}
+/* retake: once a day, paid for with a mulligan or an ad. The old score stands until the new one posts. */
+const retakeHTML=()=>{if(!mine||!profile)return'';if(mine.retake)return`<p class="note" style="text-align:center">You've used today's retake.</p>`;
+ const m=profile.mulligans||0,b=[];
+ if(m>0)b.push(`<button id="rm">Use a mulligan to retake (you have ${m})</button>`);
+ if(adsReady())b.push(`<button id="ra">Watch an ad to retake</button>`);
+ if(!b.length)return`<p class="note" style="text-align:center">Hole your daily shot to earn a mulligan: a free retake you can save for another day.</p>`;
+ return`<h2>Retake</h2><p class="note">One retake a day. ${mine.distance!=null?"Your new shot replaces this one, even if it's worse.":"Have another go at today's pin."}</p>${b.join('')}`};
+const bindRetake=()=>{const a=$('rm'),b=$('ra');if(a)a.onclick=()=>retake('mulligan');if(b)b.onclick=()=>retake('ad')};
+async function retake(via){for(const id of['rm','ra'])if($(id))$(id).disabled=true;
+ // check the motion sensors before spending the ad or mulligan
+ await askMotion();await new Promise(r=>setTimeout(r,700));
+ if(!motOK){P(`<div class="warn">This page isn't getting your phone's motion sensors, so your retake hasn't started. Open it in Safari or Chrome on your phone and allow motion access.</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
+ if(via=='ad'){const r=await rewardedAd("Watch a short ad to retake today's shot?");if(r!='granted'){if(r=='none')flash=`<div class="warn">No ad is available right now. Try again in a little while.</div>`;else if(r=='closed')flash=`<div class="warn">The ad was closed early, so the retake wasn't unlocked.</div>`;return home()}}
+ const {data,error}=await sb.rpc('retake_shot',{p_via:via});
+ if(error){flash=`<div class="warn">Couldn't start your retake: ${esc(error.message)}</div>`;await loadUser((await sb.auth.getSession()).data.session);return home()}
+ token=data;LSset('dp_tok',JSON.stringify({day:DAY,token:data,t:Date.now()}));if(via=='mulligan')profile.mulligans=Math.max(0,(profile.mulligans||1)-1);await loadMine();begin(false)}
+/* share: a picture of your shot's flight, where it finished on the green, and your place today */
+async function shareShot(){const b=$('sh'),label=b?b.textContent:'';if(b){b.disabled=true;b.textContent='Making your picture…'}
+ try{await document.fonts.ready}catch(e){}
+ const d=+mine.distance,ace=d<.6,rows=todayRows||[],i=user?rows.findIndex(r=>r.user_id==user.id):-1,place=i>=0?`${ord(i+1)} of ${rows.length} today`:'';
+ const dist=ace?'Ace!':`${(YD?d*1.0936:d).toFixed(1)} ${US()}`,day=$('date').textContent,url=location.origin+location.pathname;
+ const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+ c.fillStyle='#0d2a1a';c.fillRect(0,0,W,H);c.textBaseline='alphabetic';
+ c.fillStyle='#a6c9b1';c.font='600 40px Archivo,sans-serif';c.fillText(`Daily pin · ${day} · ${U(TODAY.pin)} pin`,72,108);
+ c.fillStyle='#f3fff6';c.font='150px "Archivo Black",sans-serif';c.fillText(ace?'Ace!':(YD?d*1.0936:d).toFixed(1),66,268);
+ if(!ace){const w=c.measureText((YD?d*1.0936:d).toFixed(1)).width;c.fillStyle='#a6c9b1';c.font='56px "Archivo Black",sans-serif';c.fillText(`${US()} from the pin`,66+w+18,268)}
+ c.fillStyle='#d4e9da';c.font='600 40px Archivo,sans-serif';c.fillText(`${mine.club||''} · ${lrls(mine)}${mine.retake?' · retake':''}`,72,336);
+ if(place){c.fillStyle='#ffd23f';c.font='48px "Archivo Black",sans-serif';c.fillText(place,72,404)}
+ const rr=(x,y,w,h,r)=>{c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h)};
+ // the ball flight, drawn by the game's own renderer on a hidden canvas
+ const fx=72,fy=450,fw=560,fh=672;
+ if(mine.carry!=null){const s=fromRow(mine),tmp=document.createElement('canvas');tmp.style.cssText=`position:fixed;left:-9999px;top:0;width:${fw/2}px;height:${fh/2}px`;document.body.appendChild(tmp);
+  const keep=cur;cur=TODAY;try{renderFlight(tmp,s,1,camAt(s,1))}finally{cur=keep}
+  c.save();rr(fx,fy,fw,fh,36);c.clip();c.drawImage(tmp,fx,fy,fw,fh);c.restore();tmp.remove()}
+ // the green: everyone's balls faint, yours gold
+ const gx=880,gy=fy+190,k=5.2,cl=v=>Math.max(-28,Math.min(28,v))*k;
+ c.fillStyle='#1d5c35';c.beginPath();c.arc(gx,gy,22*k,0,7);c.fill();c.fillStyle='#2f9a52';c.beginPath();c.arc(gx,gy,14*k,0,7);c.fill();
+ c.fillStyle='#111';c.beginPath();c.arc(gx,gy,5,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(gx,gy);c.lineTo(gx,gy-7*k);c.stroke();
+ c.fillStyle='#ff4250';c.beginPath();c.moveTo(gx,gy-7*k);c.lineTo(gx+4*k,gy-6*k);c.lineTo(gx,gy-5*k);c.fill();
+ c.fillStyle='#ffffff66';for(const r of rows)if(!user||r.user_id!=user.id){c.beginPath();c.arc(gx+cl(+r.side||0),gy+cl(-(+r.long||0)),6,0,7);c.fill()}
+ c.fillStyle='#ffd23f';c.strokeStyle='#0d2a1a';c.lineWidth=4;c.beginPath();c.arc(gx+cl(+mine.side||0),gy+cl(-(+mine.long||0)),12,0,7);c.fill();c.stroke();
+ c.fillStyle='#a6c9b1';c.font='600 30px Archivo,sans-serif';c.textAlign='center';c.fillText('Where it finished',gx,gy+22*k+56);if(rows.length>1)c.fillText(`with ${rows.length-1} other${rows.length>2?'s':''}`,gx,gy+22*k+96);
+ c.textAlign='left';c.fillStyle='#f3fff6';c.font='52px "Archivo Black",sans-serif';c.fillText('Can you get closer?',72,1232);
+ c.fillStyle='#ffd23f';c.font='600 38px Archivo,sans-serif';c.fillText(url.replace(/^https?:\/\//,'').replace(/\/$/,''),72,1290);
+ const text=`Daily pin ${day} ⛳ ${dist}${ace?'':' from the pin'}${place?` · ${place}`:''}\n${url}`;
+ const done=()=>{const x=$('sh');if(x){x.disabled=false;x.textContent=label}};
+ try{const blob=await new Promise(r=>cv.toBlob(r,'image/png')),file=new File([blob],'daily-pin.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],text});
+  else if(navigator.share)await navigator.share({text});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='daily-pin.png';a.click();try{await navigator.clipboard.writeText(text)}catch(e){}}}
+ catch(e){/* closing the share sheet isn't an error */}
+ done()}
+/* daily reminder notifications (web push). iPhones need the game added to the Home Screen first. */
+let swP=null;
+const pushOK=()=>!!(C.vapidKey&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window);
+const swReady=()=>swP||(swP=navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null));
+const b64u=s=>{const b=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+const mySub=async()=>{if(!pushOK())return null;const reg=await swReady();return reg?reg.pushManager.getSubscription():null};
+const savePush=sub=>{const j=sub.toJSON();return sb.rpc('save_push',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})};
+async function remindBox(){const el=$('rem');if(!el||!user)return;
+ if(!pushOK()){if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone)el.innerHTML=`<p class="note" style="text-align:center">Want a daily reminder? Add Daily pin to your Home Screen (tap Share, then Add to Home Screen), open it from there and turn reminders on.</p>`;return}
+ if(Notification.permission=='denied')return;
+ let sub=null;try{sub=await mySub()}catch(e){}
+ if(sub){if(Notification.permission=='granted')savePush(sub);return} // already on: make sure it's linked to this account
+ if($('rem')!==el)return;el.innerHTML=`<button id="rmd">Remind me to take my shot each day</button>`;$('rmd').onclick=remindOn}
+async function remindOn(){const b=$('rmd');if(b)b.disabled=true;const say=t=>{const el=$('rem');if(el)el.innerHTML=`<p class="note" style="text-align:center">${t}</p>`};
+ try{if(await Notification.requestPermission()!='granted'){say('Reminders are off. You can turn them on later in your phone settings.');return}
+  const reg=await swReady();const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(C.vapidKey)});
+  const {error}=await savePush(sub);say(error?`Couldn't turn reminders on: ${esc(error.message)}`:"Reminders on. If you haven't played by the evening, we'll give you a nudge.")}
+ catch(e){say("Couldn't turn reminders on on this phone.")}}
 /* sensors */
 let lin=0,motOK=false,grav=null;
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
@@ -84,7 +193,7 @@ const askMotion=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.req
 /* helpers */
 const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d=[];if(Math.abs(h)>.4)d.push(h>0?'helping':'into you');if(Math.abs(c)>.4)d.push(c>0?'left to right':'right to left');return`Wind ${YD?(s*2.237).toFixed(0)+' mph':s.toFixed(0)+' m/s'} ${d.join(', ')}`};
 const suggest=c=>{let b=0,bd=1e9;CLUBS.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-c.pin);if(x<bd){bd=x;b=i}});return CLUBS[b][0]};
-const P=h=>{$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="games/" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill()};
+const P=h=>{if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="games/" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();if($('rem'))remindBox();bindRetake()};
 function header(){$('big').innerHTML=`${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small>`;{const dr=cur.wind[1]*cur.pin/40;$('sub').textContent=windTxt(cur.wind)+(Math.abs(dr)>=2?` (it'll push the ball about ${U(Math.abs(dr))} ${dr>0?'right':'left'})`:'')+' · Caddie: '+suggest(cur)}
  $('acct').textContent=user?(profile?profile.name:'Account'):(online?'Sign in':'');$('acct').onclick=()=>user?accountView():signInView()}
 const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<1?'straight':`${U(Math.abs(s.side))} ${s.side>0?'right':'left'}`].join(', ');
@@ -92,15 +201,16 @@ function green(shots,hl){const sc=v=>Math.max(-28,Math.min(28,v));return`<svg cl
 const untilNext=()=>{const n=new Date();const m=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n;const h=Math.floor(m/36e5),mi=Math.floor(m%36e5/6e4);return`${h}h ${mi}m`};
 /* views */
 async function home(){practice=false;cur=TODAY;phase='idle';header();
- if(!online){P(`<div class="warn">Leaderboard isn't connected yet, so scores aren't saved. You can still play.</div><button class="main" id="go">Take today's shot</button><button id="pr">Practice on a random pin</button>`);$('go').onclick=()=>begin(false);$('pr').onclick=()=>begin(true);return}
- if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score.</p><button class="main" id="si">Sign in to play</button><button id="pr">Practice on a random pin</button>${await boardHTML(false)}`);$('si').onclick=signInView;$('pr').onclick=()=>begin(true);return}
+ if(!online){P(`<div class="warn">Leaderboard isn't connected yet, so scores aren't saved. You can still play.</div><button class="main" id="go">Take today's shot</button>${pracBtn()}`);$('go').onclick=()=>begin(false);$('pr').onclick=practiceGo;return}
+ if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score.</p><button class="main" id="si">Sign in to play</button>${pracBtn()}${await boardHTML(false)}`);$('si').onclick=signInView;$('pr').onclick=practiceGo;return}
  if(!profile){nameView();return}
- if(mine&&mine.distance==null&&!token&&savedTok()&&savedTok().pending){const st=savedTok();token=st.token;pending=st.pending;P(`<div id="msg">Your shot didn't post</div><p style="text-align:center">You swung but the score didn't reach the leaderboard. Sending it now…</p>`);post();return}
- if(mine&&mine.distance==null&&!token&&savedTok()){const st=savedTok(),left=Math.max(1,Math.round((9.5*6e4-(Date.now()-st.t))/6e4));P(`<div id="msg">Your shot is waiting</div><p style="text-align:center">You started today's shot but haven't swung yet. You've got about ${left} min left.</p>${holePreview()}<button class="main" id="rs">Carry on with my shot</button>`);$('rs').onclick=async()=>{await askMotion();token=st.token;begin(false)};return}
- if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);return}
- if(mine&&mine.distance!=null){P(`<div id="msg">${U(+mine.distance,1)} from the pin</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?replayBlock(fromRow(mine)):''}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}<button id="pr">Practice on a random pin</button>`);$('pr').onclick=()=>begin(true);if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));return}
- P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or practise first if you want.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p><button id="pr">Practice on a random pin</button>${await boardHTML(false)}`);
- $('go').onclick=startShot;$('pr').onclick=()=>begin(true)}
+ const open=mine&&(mine.distance==null||!!mine.retake_started),rt=mine&&mine.distance!=null;
+ if(open&&!token&&savedTok()&&savedTok().pending){const st=savedTok();token=st.token;pending=st.pending;P(`<div id="msg">Your ${rt?'retake':'shot'} didn't post</div><p style="text-align:center">You swung but the score didn't reach the leaderboard. Sending it now…</p>`);post();return}
+ if(open&&!token&&savedTok()){const st=savedTok(),left=Math.max(1,Math.round((9.5*6e4-(Date.now()-st.t))/6e4));P(`<div id="msg">Your ${rt?'retake':'shot'} is waiting</div><p style="text-align:center">You started ${rt?'your retake':"today's shot"} but haven't swung yet. You've got about ${left} min left.</p>${holePreview()}<button class="main" id="rs">Carry on with my shot</button>`);$('rs').onclick=async()=>{await askMotion();token=st.token;begin(false)};return}
+ if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p>${retakeHTML()}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}<div id="rem"></div>`);$('pr').onclick=practiceGo;return}
+ if(mine&&mine.distance!=null){P(`<div id="msg">${U(+mine.distance,1)} from the pin</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?replayBlock(fromRow(mine)):''}<button class="main" id="sh">Share my shot</button>${retakeHTML()}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}<div id="rem"></div>`);$('pr').onclick=practiceGo;if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));$('sh').onclick=shareShot;return}
+ P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or practise first if you want.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p>${pracBtn()}<div id="rem"></div>${await boardHTML(false)}`);
+ $('go').onclick=startShot;$('pr').onclick=practiceGo}
 async function startShot(){const b=$('go');if(b)b.disabled=true;await askMotion();await new Promise(r=>setTimeout(r,700));if(!motOK){P(`<div class="warn">This page isn't getting your phone's motion sensors, so your shot hasn't started. Open it in Safari or Chrome on your phone and allow motion access.</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
  const {data,error}=await sb.rpc('start_shot');if(error){await loadMine();if(/already/.test(error.message)){home();return}P(`<div class="warn">Couldn't start: ${esc(error.message)}</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
  token=data;LSset('dp_tok',JSON.stringify({day:DAY,token:data,t:Date.now()}));begin(false)}
@@ -131,7 +241,7 @@ async function boardBody(){const meId=user&&user.id;
  const head=tab=='week'?`<p class="note">Since Monday. Most days played first, then lowest average.</p>`:`<p class="note">Most daily wins, then lowest average.</p>`;
  return`${i>=0?`<p class="rank">You're <b>${ord(i+1)}</b> of ${rows.length} ${tab=='week'?'this week':'all time'}</p>`:''}${head}<table><tr><td></td><td class="n" style="color:var(--dim)">Player</td><td style="color:var(--dim)">${tab=='week'?'Days':'Wins'}</td><td style="color:var(--dim)">Avg</td></tr>${rows.slice(0,100).map((r,k)=>`<tr class="${r.id==meId?'me':''}"><td>${k+1}</td><td class="n">${esc(r.name)}</td><td>${tab=='week'?r.n:r.wins}</td><td><b>${U(r.avg,1)}</b></td></tr>`).join('')}</table>`}
 const uMail=u=>u.toLowerCase()+'@players.dailypin.invalid';
-function signInView(){phase='idle';P(`<p>Pick a username and password. Your username is your name on the leaderboard.</p><input id="un2" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="Username"><input id="pw" type="password" autocomplete="current-password" placeholder="Password"><button class="main" id="si">Sign in</button><button id="su">Create account</button><button id="bk" style="background:none">Back</button><p id="st" class="note"></p>`);
+function signInView(){phase='idle';P(`<p>Pick a username and password. Your username is your name on the leaderboard.</p><input id="un2" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="Username"><input id="pw" type="password" autocomplete="current-password" placeholder="Password"><button class="main" id="si">Sign in</button><button id="su">Create account</button><button id="bk" style="background:none">Back</button><p id="st" class="note"></p><p class="note" style="background:var(--chip);border-radius:12px;padding:10px 12px">🔒 <b style="color:var(--ink)">Your data is kept to a minimum.</b> We only store your username, a scrambled password nobody can read, and your scores (plus a notification address if you turn on reminders). No email, no real name. It's kept in the EU and protected under UK and EU data protection law (GDPR). We never sell or share it, and you can ask for it all to be deleted at any time. <a href="privacy.html" style="color:var(--gold)">Read the privacy details</a></p>`);
  $('bk').onclick=home;const go=async up=>{const un=$('un2').value.trim(),pw=$('pw').value;
   if(!/^[A-Za-z0-9_]{3,20}$/.test(un)){$('st').textContent='Username: 3 to 20 letters, numbers or _';return}if(up&&pw.length<8){$('st').textContent='New passwords need at least 8 characters.';return}if(!pw){$('st').textContent='Enter your password.';return}
   $('si').disabled=$('su').disabled=true;$('st').textContent=up?'Creating account…':'Signing in…';
@@ -146,12 +256,13 @@ function signInView(){phase='idle';P(`<p>Pick a username and password. Your user
 function nameView(){P(`<p>Pick the name everyone sees on the leaderboard.</p><input id="nm" maxlength="20" placeholder="Your name"><button class="main" id="sv">Save</button><p id="st" class="note"></p>`);
  $('sv').onclick=async()=>{const n=$('nm').value.trim();if(n.length<2){$('st').textContent='At least 2 characters.';return}
   const {data,error}=await sb.from('profiles').upsert({id:user.id,name:n}).select().single();if(error){$('st').textContent=/duplicate|unique/i.test(error.message)?'That name is taken.':error.message;return}profile=data;home()}}
-function accountView(){P(`<p>Signed in as <b>${esc(profile?.name||'')}</b></p><button id="so">Sign out</button><button class="main" id="bk">Back</button><p id="st" class="note"></p>`);
- $('bk').onclick=home;$('so').onclick=async()=>{await sb.auth.signOut();user=profile=mine=null;home()};
+function accountView(){P(`<p>Signed in as <b>${esc(profile?.name||'')}</b></p><p class="note">Mulligans saved: ${profile?.mulligans||0}</p><div id="roff"></div><button id="so">Sign out</button><button class="main" id="bk">Back</button><p id="st" class="note"></p>`);
+ $('bk').onclick=home;$('so').onclick=async()=>{try{const sub=await mySub();if(sub)await sb.rpc('remove_push',{p_endpoint:sub.endpoint})}catch(e){}await sb.auth.signOut();user=profile=mine=null;home()};
+ mySub().then(sub=>{const el=$('roff');if(!sub||!el)return;el.innerHTML=`<button id="rof">Turn off daily reminders</button>`;$('rof').onclick=async()=>{try{await sb.rpc('remove_push',{p_endpoint:sub.endpoint});await sub.unsubscribe()}catch(e){}el.innerHTML='<p class="note">Reminders are off on this phone.</p>'}}).catch(()=>{});
  }
 /* playing */
 async function begin(pr){practice=pr;cur=pr?course('p'+Math.random()):TODAY;header();await askMotion();if(!pr&&token&&!(history.state&&history.state.shot))history.pushState({shot:1},'');
- P(`<p>${pr?'Practice: this shot won\'t be saved.':'Today\'s shot. Pick your club.'}</p>${holePreview()}<div class="clubs">${CLUBS.map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>${pr?'<button id="bk">Back</button>':''}`);
+ P(`<p>${pr?'Practice: this shot won\'t be saved.':mine&&mine.retake?'Your retake. Pick your club.':'Today\'s shot. Pick your club.'}</p>${holePreview()}<div class="clubs">${CLUBS.map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>${pr?'<button id="bk">Back</button>':''}`);
  document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));if(pr)$('bk').onclick=home;
  setTimeout(()=>{if(!motOK)P(`<div class="warn">This page isn't getting your phone's motion sensors. Open it in Safari or Chrome on your phone and allow motion access.${pr?'':' Today\'s shot is already used, sorry.'}</div><button class="main" id="bk">Back</button>`)||($('bk').onclick=()=>{token=null;home()})},900)}
 function address(i){club=i;phase='address';steady=0;P(`<div id="msg">${CLUBS[i][0]}</div><p style="text-align:center">Grip the phone like a club and hold still.</p><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>`)}
@@ -163,6 +274,7 @@ async function shoot(){phase='result';
  if(calib){calib.push({a:sw.peak,g:sw.gpk||0});beep(500,.1);if(calib.length<3){address(4);$('msg').textContent=`Calibration ${calib.length+1} of 3: same full swing`;return}
   const a=calib.reduce((x,c)=>x+c.a,0)/3,g=calib.reduce((x,c)=>x+c.g,0)/3;try{localStorage.setItem('swing_cal',JSON.stringify({a:Math.max(a,8),g:Math.max(g,200)}))}catch(e){}
   calib=null;phase='idle';P(`<div id="msg">Swing calibrated</div><p style="text-align:center">A swing like those now hits each club its full distance. Swing softer to hit it shorter, harder and it may spray.</p><button class="main" id="bk">Done</button>`);$('bk').onclick=home;return}
+ if(practice)pracBump('n');
  const[cn,cd]=CLUBS[club],w=cur.wind,p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
  const carry=cd*Math.pow(eff,.9)*(1+w[0]*.012)*(1+(Math.random()*2-1)*.03),face=Math.max(-5,Math.min(5,sw.atPk[2]*.045+(Math.random()*2-1)*(1+over*5)));
  const curve=Math.sin(face*Math.PI/180)*carry,drift=w[1]*carry/40;
@@ -171,7 +283,7 @@ async function shoot(){phase='result';
  const verdict=d<.6?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';
  const reveal=()=>{$('big').innerHTML=d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`};
  if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
-  P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}<button class="main" id="ag">${practice?'Another practice shot':'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>begin(practice);$('bk').onclick=home;$('rp').onclick=()=>replay(s);return}
+  P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}<button class="main" id="ag">${practice?(pracLeft()>0?`Another practice shot (${pracLeft()} left)`:adsReady()?'Watch an ad for another':'No practice left today'):'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>practice?practiceGo():begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);return}
  pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+long.toFixed(1),p_side:+side.toFixed(1)};
  {const st=savedTok();if(st){st.pending=pending;LSset('dp_tok',JSON.stringify(st))}}
  // post while the ball is in the air, so leaving the page early still saves the score
@@ -181,7 +293,9 @@ const send=()=>Promise.race([sb.rpc('submit_shot',pending),new Promise(r=>setTim
 async function post(){P(`<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);posted(await send())}
 async function posted({data,error}){
  if(error&&!/used|expired/.test(error.message)){P(`<div class="warn">Couldn't post your score: ${esc(error.message)}. Don't leave this page.</div><button class="main" id="rt">Try again</button>`);$('rt').onclick=post;return}
- token=null;pending=null;clearTok();if(data)mine=data;else await loadMine();home()}
+ token=null;pending=null;clearTok();if(data)mine=data;else await loadMine();
+ if(mine&&mine.distance!=null&&+mine.distance<.6){const {data:pf}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(pf)profile=pf;flash=`<div class="good">Hole in one! You've earned a mulligan: a free retake for any day.</div>`}
+ home()}
 const fromRow=r=>{const carry=+r.carry,side=+r.side,drift=TODAY.wind[1]*carry/40,curve=side-drift;return{carry,side,long:+r.long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI}};
 const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="fw">${flightSVG(s,true)}</div><button id="rp">Replay my shot</button>`;
 let todayRows=[];
@@ -257,6 +371,7 @@ function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
 (async()=>{header();requestAnimationFrame(loop);
  if(online){let session=null;try{const {data}=await sb.auth.getSession();session=data.session;
    if(session){const {error}=await sb.auth.getUser();if(error){await sb.auth.signOut({scope:'local'});session=null}}}catch(e){try{await sb.auth.signOut({scope:'local'})}catch(_){}session=null}
+  try{const {data}=await sb.from('app_config').select('ads_on,free_practice').maybeSingle();if(data)cfg=data}catch(e){}
   await loadUser(session);
   // never call Supabase inside this callback directly: it can deadlock the auth lock
   sb.auth.onAuthStateChange((ev,sess)=>{if(ev=='SIGNED_OUT')setTimeout(async()=>{await loadUser(null);if(phase=='idle')home()},0)})}
