@@ -116,11 +116,11 @@ async function rewardedAd(ask){if(!adsReady())return'none';const was=phase;phase
 /* retake: once a day, paid for with a mulligan or an ad. The old score stands until the new one posts. */
 /* the Retake button: an ad icon when it'll cost an ad, a ball with your count when you have mulligans */
 const icoAd=`<svg viewBox="0 0 34 22" width="34" height="22" aria-hidden="true"><rect x="1" y="1" width="32" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 6l6 5-6 5z" fill="currentColor"/><text x="16" y="15.5" font-family="Archivo,sans-serif" font-weight="800" font-size="10" fill="currentColor">AD</text></svg>`;
-const icoMul=n=>`<span style="display:inline-flex;align-items:center;gap:4px"><svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#fff"/><g fill="#b9c7bd"><circle cx="7" cy="8" r="1.3"/><circle cx="11" cy="6" r="1.3"/><circle cx="15" cy="8" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="13" cy="12" r="1.3"/><circle cx="11" cy="16" r="1.3"/></g></svg><b style="color:var(--gold)">×${n}</b></span>`;
+const icoRetry=`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="var(--gold)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg>`;
 const retakeHTML=()=>{if(!mine||!profile)return'';
- if(mine.retake)return`<button disabled style="opacity:.45">Retake used today</button>`;
+ if(mine.retake)return'';
  const m=profile.mulligans||0;
- return`<button id="rtk" style="display:flex;align-items:center;justify-content:center;gap:10px" aria-label="Retake my shot${m?`, you have ${m} mulligan${m>1?'s':''}`:', watch an ad'}">Retake my shot ${m>0?icoMul(m):icoAd}</button><div id="rtc" style="display:flex;flex-direction:column;gap:10px"></div>`};
+ return`<button id="rtk" style="display:flex;align-items:center;justify-content:center;gap:10px" aria-label="Retake my shot${m?'':', watch an ad'}">Retake my shot ${m>0?icoRetry:icoAd}</button><div id="rtc" style="display:flex;flex-direction:column;gap:10px"></div>`};
 const bindRetake=()=>{const k=$('rtk');if(!k)return;k.onclick=()=>{const m=profile.mulligans||0,el=$('rtc');
  if(!m&&adsReady())return retake('ad');
  if(!m){el.innerHTML=`<div class="warn">You don't have any mulligans. Hole your daily shot to earn one.${cfg.ads_on?'':' Watching an ad to retake is coming soon.'}</div>`;return}
