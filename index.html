@@ -144,18 +144,18 @@ async function shareShot(){const b=$('sh'),label=b?b.textContent:'';if(b){b.disa
  if(place){c.fillStyle='#ffd23f';c.font='48px "Archivo Black",sans-serif';c.fillText(place,72,404)}
  const rr=(x,y,w,h,r)=>{c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h)};
  // the ball flight, drawn by the game's own renderer on a hidden canvas
- const fx=72,fy=450,fw=560,fh=672;
+ const fx=72,fy=520,fw=456,fh=548;
  if(mine.carry!=null){const s=fromRow(mine),tmp=document.createElement('canvas');tmp.style.cssText=`position:fixed;left:-9999px;top:0;width:${fw/2}px;height:${fh/2}px`;document.body.appendChild(tmp);
   const keep=cur;cur=TODAY;try{renderFlight(tmp,s,1,camAt(s,1))}finally{cur=keep}
   c.save();rr(fx,fy,fw,fh,36);c.clip();c.drawImage(tmp,fx,fy,fw,fh);c.restore();tmp.remove()}
  // the green: everyone's balls faint, yours gold
- const gx=880,gy=fy+190,k=5.2,cl=v=>Math.max(-28,Math.min(28,v))*k;
+ const k=10,gx=W-56-22*k,gy=fy+fh/2-20,cl=v=>Math.max(-24,Math.min(24,v))*k;
  c.fillStyle='#1d5c35';c.beginPath();c.arc(gx,gy,22*k,0,7);c.fill();c.fillStyle='#2f9a52';c.beginPath();c.arc(gx,gy,14*k,0,7);c.fill();
- c.fillStyle='#111';c.beginPath();c.arc(gx,gy,5,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.moveTo(gx,gy);c.lineTo(gx,gy-7*k);c.stroke();
+ c.fillStyle='#111';c.beginPath();c.arc(gx,gy,8,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=5;c.beginPath();c.moveTo(gx,gy);c.lineTo(gx,gy-7*k);c.stroke();
  c.fillStyle='#ff4250';c.beginPath();c.moveTo(gx,gy-7*k);c.lineTo(gx+4*k,gy-6*k);c.lineTo(gx,gy-5*k);c.fill();
- c.fillStyle='#ffffff66';for(const r of rows)if(!user||r.user_id!=user.id){c.beginPath();c.arc(gx+cl(+r.side||0),gy+cl(-(+r.long||0)),6,0,7);c.fill()}
- c.fillStyle='#ffd23f';c.strokeStyle='#0d2a1a';c.lineWidth=4;c.beginPath();c.arc(gx+cl(+mine.side||0),gy+cl(-(+mine.long||0)),12,0,7);c.fill();c.stroke();
- c.fillStyle='#a6c9b1';c.font='600 30px Archivo,sans-serif';c.textAlign='center';c.fillText('Where it finished',gx,gy+22*k+56);if(rows.length>1)c.fillText(`with ${rows.length-1} other${rows.length>2?'s':''}`,gx,gy+22*k+96);
+ c.fillStyle='#ffffff66';for(const r of rows)if(!user||r.user_id!=user.id){c.beginPath();c.arc(gx+cl(+r.side||0),gy+cl(-(+r.long||0)),10,0,7);c.fill()}
+ c.fillStyle='#ffd23f';c.strokeStyle='#0d2a1a';c.lineWidth=5;c.beginPath();c.arc(gx+cl(+mine.side||0),gy+cl(-(+mine.long||0)),20,0,7);c.fill();c.stroke();
+ c.fillStyle='#a6c9b1';c.font='600 30px Archivo,sans-serif';c.textAlign='center';c.fillText(rows.length>1?`Where it finished, with ${rows.length-1} other${rows.length>2?'s':''}`:'Where it finished',gx,gy+22*k+60);
  c.textAlign='left';c.fillStyle='#f3fff6';c.font='52px "Archivo Black",sans-serif';c.fillText('Can you get closer?',72,1232);
  c.fillStyle='#ffd23f';c.font='600 38px Archivo,sans-serif';c.fillText(url.replace(/^https?:\/\//,'').replace(/\/$/,''),72,1290);
  const text=`Daily pin ${day} ⛳ ${dist}${ace?'':' from the pin'}${place?` · ${place}`:''}\n${url}`;
