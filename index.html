@@ -64,6 +64,8 @@ tr.tap{cursor:pointer}tr.tap td.n::after{content:' ▶';color:var(--dim);font-si
 .note{font-size:13px;color:var(--dim)}
 .warn{background:#3a2a10;color:#ffe2a6;border-radius:12px;padding:10px 12px;font-size:14px}
 #rtc:empty{display:none!important}
+button.split{display:flex;flex-direction:row;align-items:stretch;padding:0;overflow:hidden}button.split .sa{flex:1;align-self:stretch;display:flex;align-items:center;justify-content:center;padding-left:52px}button.split .sb{width:52px;align-self:stretch;display:flex;align-items:center;justify-content:center;border-left:1px solid rgba(255,255,255,.14);color:var(--dim)}
+button.opt{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;padding:10px 16px;min-height:64px;text-align:left}button.opt .t{display:flex;flex-direction:column;gap:2px}button.opt small{font:500 13px/1.3 Archivo,sans-serif;color:var(--dim)}button.opt.main small{color:#3b5a47}button.opt:disabled{opacity:.45;cursor:default}
 .good{background:#123d22;color:#fff3b8;border:2px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:15px;font-weight:600;text-align:center}
 </style>
 <div id="top"><span>Daily pin · <b id="date"></b></span><span style="display:flex;align-items:center;gap:14px"><button id="bell" aria-label="Daily reminders" hidden></button><button id="acct"></button></span></div>
@@ -126,16 +128,17 @@ async function rewardedAd(ask){if(!adsReady())return'none';const was=phase;phase
 /* the Retake button: an ad icon when it'll cost an ad, a ball with your count when you have mulligans */
 const icoAd=`<svg viewBox="0 0 34 22" width="34" height="22" aria-hidden="true"><rect x="1" y="1" width="32" height="20" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 7l5.5 4-5.5 4z" fill="currentColor"/><text x="14" y="14.6" textLength="13" lengthAdjust="spacingAndGlyphs" font-family="Archivo,sans-serif" font-weight="800" font-size="10" fill="currentColor">AD</text></svg>`;
 const icoTrophy=n=>`<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path d="M8 4h16v7a8 8 0 0 1-16 0z" fill="var(--gold)"/><path d="M8 7H4.5v2a5 5 0 0 0 4.4 5M24 7h3.5v2a5 5 0 0 1-4.4 5" fill="none" stroke="var(--gold)" stroke-width="2.2"/><path d="M14 18.5h4v4h-4z" fill="var(--gold)"/><rect x="10" y="22.5" width="12" height="4" rx="1.5" fill="var(--gold)"/><text x="16" y="15" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="10.5" fill="#0d2a1a">${n>9?'9+':n}</text></svg>`;
-const retakeHTML=()=>{if(!mine||!profile)return'';
- if(mine.retake)return'';
- const m=profile.mulligans||0;
- return`<button id="rtk" style="display:flex;align-items:center;justify-content:center;gap:10px" aria-label="Retake my shot with a mulligan (you have ${m}) or by watching an ad">Retake my shot <span style="display:inline-flex;align-items:center;gap:7px"><span style="display:inline-flex;opacity:${m>0?1:.45}">${icoTrophy(m)}</span><span style="font:600 13px Archivo,sans-serif;color:var(--dim)">or</span>${icoAd}</span></button><div id="rtc" style="display:flex;flex-direction:column;gap:10px"></div>`};
-const bindRetake=()=>{const k=$('rtk');if(!k)return;k.onclick=()=>{const m=profile.mulligans||0,el=$('rtc');
- if(!m&&adsReady())return retake('ad');
- if(!m){el.innerHTML=`<div class="warn">You don't have any mulligans. Hole your daily shot to earn one.${cfg.ads_on?'':' Watching an ad to retake is coming soon.'}</div>`;return}
- k.style.display='none';
- el.innerHTML=`<p class="note" style="text-align:center">Your new shot replaces this one, even if it's worse.</p><button class="main" id="rm">Use a mulligan (${m} left)</button>${adsReady()?'<button id="ra">Watch an ad instead</button>':''}<button id="rx" style="background:none">Cancel</button>`;
- $('rm').onclick=()=>retake('mulligan');if($('ra'))$('ra').onclick=()=>retake('ad');$('rx').onclick=()=>{el.innerHTML='';k.style.display='flex'}}};
+const retakeHTML=()=>{if(!mine||!profile||mine.retake)return'';
+ return`<button id="rtk" class="split" aria-haspopup="dialog"><span class="sa">Retake my shot</span><span class="sb" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>`};
+// the choice screen: one retake a day, paid for with a mulligan or an ad
+const bindRetake=()=>{const k=$('rtk');if(!k)return;k.onclick=()=>{const m=profile.mulligans||0,adOK=adsReady();
+ const opt=(id,ico,t,sub,on,main)=>`<button id="${id}" class="opt${main?' main':''}"${on?'':' disabled'}>${ico}<span class="t">${t}<small>${sub}</small></span></button>`;
+ const d=sheet("Retake today's shot",`<p style="text-align:center;color:var(--dim);margin:0 0 4px">You get <b style="color:var(--ink)">one retake a day</b>, using a mulligan or an ad. Your new shot replaces this one, even if it's worse.</p>
+  ${opt('rm',icoTrophy(m),'Use a mulligan',m>0?`You have ${m} · you can use 1 today`:'You have 0 · hole your daily shot to earn one',m>0,m>0)}
+  ${opt('ra',icoAd,'Watch a short ad',adOK?'1 retake with an ad today':'Coming soon',adOK,!m&&adOK)}
+  <button id="rcl" style="background:none;color:var(--dim)">Cancel</button>`);
+ d.querySelector('h2').style.textAlign='center';
+ const go=via=>{d.remove();retake(via)};if(m>0)$('rm').onclick=()=>go('mulligan');if(adOK)$('ra').onclick=()=>go('ad')}};
 async function retake(via){for(const id of['rm','ra'])if($(id))$(id).disabled=true;
  // check the motion sensors before spending the ad or mulligan
  await askMotion();await new Promise(r=>setTimeout(r,700));
