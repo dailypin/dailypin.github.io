@@ -17,7 +17,7 @@ Deno.serve(async (req) => {
   if (kerr || !keys) return new Response("keys missing", { status: 500 });
   if (!keys.cron || req.headers.get("x-cron-secret") !== keys.cron) return new Response("forbidden", { status: 403 });
 
-  webpush.setVapidDetails("https://dailypin.github.io", keys.pub, keys.priv);
+  webpush.setVapidDetails("https://dailypin.uk", keys.pub, keys.priv);
   const day = new Date().toISOString().slice(0, 10);
   const [{ data: subs }, { data: played }] = await Promise.all([
     sb.from("push_subs").select("endpoint,p256dh,auth,user_id"),
