@@ -113,13 +113,15 @@ async function rewardedAd(ask){if(!adsReady())return'none';const was=phase;phase
    googletag.enableServices();googletag.display(slot)})});
  phase=was=='ad'?'idle':was;return out}
 /* retake: once a day, paid for with a mulligan or an ad. The old score stands until the new one posts. */
-const retakeHTML=()=>{if(!mine||!profile)return'';if(mine.retake)return`<p class="note" style="text-align:center">You've used today's retake.</p>`;
- const m=profile.mulligans||0,b=[];
- if(m>0)b.push(`<button id="rm">Use a mulligan to retake (you have ${m})</button>`);
- if(adsReady())b.push(`<button id="ra">Watch an ad to retake</button>`);
- if(!b.length)return`<p class="note" style="text-align:center">Hole your daily shot to earn a mulligan: a free retake you can save for another day.</p>`;
- return`<h2>Retake</h2><p class="note">One retake a day. ${mine.distance!=null?"Your new shot replaces this one, even if it's worse.":"Have another go at today's pin."}</p>${b.join('')}`};
-const bindRetake=()=>{const a=$('rm'),b=$('ra');if(a)a.onclick=()=>retake('mulligan');if(b)b.onclick=()=>retake('ad')};
+const retakeHTML=()=>{if(!mine||!profile)return'';const m=profile.mulligans||0,ml=`You have <b style="color:var(--gold)">${m}</b> mulligan${m==1?'':'s'}.`;
+ if(mine.retake)return`<h2>Retake</h2><p class="note">You've used today's retake. ${ml}</p>`;
+ return`<h2>Retake</h2><p class="note">One retake a day. ${mine.distance!=null?"Your new shot replaces this one, even if it's worse.":"Have another go at today's pin."} ${ml}</p><button id="rtk">Retake my shot</button><div id="rtc" style="display:flex;flex-direction:column;gap:10px"></div>`};
+const bindRetake=()=>{const k=$('rtk');if(!k)return;k.onclick=()=>{const m=profile.mulligans||0,el=$('rtc'),o=[];
+ if(m>0)o.push(`<button class="main" id="rm">Use a mulligan (${m} left)</button>`);
+ if(adsReady())o.push(`<button ${m>0?'':'class="main" '}id="ra">Watch an ad instead</button>`);
+ if(!o.length){el.innerHTML=`<div class="warn">You don't have any mulligans yet. Hole your daily shot to earn one, and save it for a day you want a second go.${cfg.ads_on?'':' Watching an ad to retake is coming soon.'}</div>`;return}
+ k.style.display='none';el.innerHTML=o.join('')+`<button id="rx" style="background:none">Cancel</button>`;
+ const a=$('rm'),b=$('ra');if(a)a.onclick=()=>retake('mulligan');if(b)b.onclick=()=>retake('ad');$('rx').onclick=()=>{el.innerHTML='';k.style.display=''}}};
 async function retake(via){for(const id of['rm','ra'])if($(id))$(id).disabled=true;
  // check the motion sensors before spending the ad or mulligan
  await askMotion();await new Promise(r=>setTimeout(r,700));
