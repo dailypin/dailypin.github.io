@@ -267,7 +267,7 @@ function signInView(){phase='idle';P(`<p>Pick a username and password. Your user
  $('bk').onclick=home;const go=async up=>{const un=$('un2').value.trim(),pw=$('pw').value;
   if(!/^[A-Za-z0-9_]{3,20}$/.test(un)){$('st').textContent='Username: 3 to 20 letters, numbers or _';return}if(up&&pw.length<8){$('st').textContent='New passwords need at least 8 characters.';return}if(!pw){$('st').textContent='Enter your password.';return}
   $('si').disabled=$('su').disabled=true;$('st').textContent=up?'Creating account…':'Signing in…';
-  if(up){const {data:taken}=await sb.from('profiles').select('id').ilike('name',un).maybeSingle();if(taken){$('si').disabled=$('su').disabled=false;$('st').textContent='That username is taken.';return}}
+  if(up){const {data:prob,error:ce}=await sb.rpc('check_name',{p_name:un});if(ce||prob){$('si').disabled=$('su').disabled=false;$('st').textContent=prob||'Couldn\'t check that username. Try again.';return}}
   const to=new Promise(r=>setTimeout(()=>r({data:{},error:{message:'No reply from the server. Reload the page and try again.'}}),12000));
   const {data,error}=await Promise.race([up?sb.auth.signUp({email:uMail(un),password:pw}):sb.auth.signInWithPassword({email:uMail(un),password:pw}),to]);$('si').disabled=$('su').disabled=false;
   if(error){$('st').textContent=/already registered|already exists/i.test(error.message)?'That username is taken. If it is yours, tap Sign in.':/invalid login/i.test(error.message)?'Wrong username or password. New here? Tap Create account.':error.message;return}
@@ -275,8 +275,9 @@ function signInView(){phase='idle';P(`<p>Pick a username and password. Your user
   if(up){const r=await sb.from('profiles').upsert({id:data.session.user.id,name:un});if(r.error){$('st').textContent=r.error.message;return}}
   await loadUser(data.session);home()};
  $('si').onclick=()=>go(false);$('su').onclick=()=>go(true)}
-function nameView(){P(`<p>Pick the name everyone sees on the leaderboard.</p><input id="nm" maxlength="20" placeholder="Your name"><button class="main" id="sv">Save</button><p id="st" class="note"></p>`);
- $('sv').onclick=async()=>{const n=$('nm').value.trim();if(n.length<2){$('st').textContent='At least 2 characters.';return}
+function nameView(){P(`<p>Pick the name everyone sees on the leaderboard.</p><input id="nm" maxlength="20" autocapitalize="off" spellcheck="false" placeholder="Your name"><button class="main" id="sv">Save</button><p id="st" class="note"></p>`);
+ $('sv').onclick=async()=>{const n=$('nm').value.trim();if(!/^[A-Za-z0-9_]{3,20}$/.test(n)){$('st').textContent='Usernames are 3 to 20 letters, numbers or _ (no spaces).';return}
+  {const {data:prob}=await sb.rpc('check_name',{p_name:n});if(prob){$('st').textContent=prob;return}}
   const {data,error}=await sb.from('profiles').upsert({id:user.id,name:n}).select().single();if(error){$('st').textContent=/duplicate|unique/i.test(error.message)?'That name is taken.':error.message;return}profile=data;home()}}
 function accountView(){P(`<p>Signed in as <b>${esc(profile?.name||'')}</b></p><p class="note">Mulligans saved: ${profile?.mulligans||0}</p><div id="roff"></div><button id="so">Sign out</button><button class="main" id="bk">Back</button><p id="st" class="note"></p>`);
  $('bk').onclick=home;$('so').onclick=async()=>{try{const sub=await mySub();if(sub)await sb.rpc('remove_push',{p_endpoint:sub.endpoint})}catch(e){}await sb.auth.signOut();user=profile=mine=null;home()};
