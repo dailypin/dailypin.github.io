@@ -77,7 +77,9 @@ button.opt{display:flex;flex-direction:row;align-items:center;justify-content:fl
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CLUBS=[['Driver',210],['3 wood',190],['5 iron',160],['6 iron',150],['7 iron',140],['8 iron',130],['9 iron',120],['PW',105],['GW',90],['SW',75],['LW',55]];
+// Clubs are set in yards (stored in metres for the ball physics). The 9-club set starts with the 15 Dec 2026 pin.
+const CLUBS=new Date().toISOString().slice(0,10)>='2026-12-15'?[['Driver',250],['3 wood',225],['Hybrid',205],['5 iron',185],['7 iron',165],['9 iron',140],['PW',115],['SW',90],['LW',65]].map(([n,y])=>[n,y*.9144])
+  :[['Driver',210],['3 wood',190],['5 iron',160],['6 iron',150],['7 iron',140],['8 iron',130],['9 iron',120],['PW',105],['GW',90],['SW',75],['LW',55]];
 const C=window.DAILY_CONFIG||{},online=C.url&&!/PASTE/.test(C.url)&&window.supabase;
 const sb=online?supabase.createClient(C.url,C.anonKey):null;
 /* today's course: same for everyone, from the UTC date */
