@@ -33,12 +33,13 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 #top b{color:var(--ink)}
 #bell{background:none;width:40px;min-height:40px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--dim)}#bell[hidden]{display:none}#bell.on{color:var(--gold)}
 #acct{background:none;min-height:36px;width:auto;padding:0;color:var(--dim);font-weight:600;font-size:14px;text-decoration:underline}
-#big{font:clamp(64px,26vw,120px)/1 'Archivo Black',sans-serif;margin:16px 0 4px;letter-spacing:-.02em}
+#big{font:clamp(56px,23vw,116px)/1 'Archivo Black',sans-serif;margin:16px 0 4px;letter-spacing:-.02em}
 #big small{font-size:.35em;color:var(--dim);margin-left:6px}
-#big .hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.wind{display:flex;align-items:center;gap:10px;font:15px/1.25 Archivo,sans-serif;letter-spacing:0;color:var(--dim);text-align:left}
-.wind b{display:block;color:var(--ink);font:800 20px/1.1 Archivo,sans-serif}
-.wind svg{flex:none}
+#big .hd{display:flex;align-items:center;justify-content:space-between;gap:.12em}
+#big .hd>span:first-child{flex:none}
+.wind{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.06em;box-sizing:border-box;height:.76em;min-width:.82em;padding:.08em .1em;border-radius:.16em;background:var(--chip);letter-spacing:0}
+.wind b{font:800 .16em/1 Archivo,sans-serif;color:var(--ink);white-space:nowrap}
+.wind svg{width:.4em;height:.4em}
 #sub{color:var(--dim);font-size:17px;min-height:24px}
 #panel{margin-top:20px;display:flex;flex-direction:column;gap:10px}
 #panel p{margin:0;color:var(--dim)}
@@ -234,9 +235,9 @@ const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const askMotion=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}beep(660,.04,.03)};
 /* helpers */
 // compact wind beside the distance: an arrow pointing the way it blows (up = towards the pin), the speed, and which way
-const windHTML=w=>{const[h,c]=w,sp=Math.hypot(h,c);if(sp<.5)return`<span class="wind" aria-label="No wind"><span><b>Calm</b>no wind</span></span>`;
- const deg=Math.atan2(-h,c)*180/Math.PI,d=[];if(Math.abs(h)>.4)d.push(h>0?'behind you':'into you');if(Math.abs(c)>.4)d.push(c>0?'left to right':'right to left');
- return`<span class="wind" aria-label="${esc(windTxt(w))}"><svg viewBox="-20 -20 40 40" width="44" height="44" aria-hidden="true"><circle r="19" fill="rgba(0,0,0,.3)"/><g transform="rotate(${deg.toFixed(0)})" fill="#fff" stroke="#fff" stroke-width="3" stroke-linecap="round"><line x1="-10" y1="0" x2="5" y2="0"/><path d="M12 0L3-7V7z" stroke-width="1"/></g></svg><span><b>${YD?(sp*2.237).toFixed(0)+' mph':sp.toFixed(0)+' m/s'}</b>${d.join(',<br>')}</span></span>`};
+const windHTML=w=>{const[h,c]=w,sp=Math.hypot(h,c);if(sp<.5)return`<span class="wind" aria-label="No wind"><b>Calm</b></span>`;
+ const deg=Math.atan2(-h,c)*180/Math.PI;
+ return`<span class="wind" role="img" aria-label="${esc(windTxt(w))}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><g transform="rotate(${deg.toFixed(0)})" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round"><line x1="-14" y1="0" x2="6" y2="0"/><path d="M15 0L4-8V8z" stroke-width="1"/></g></svg><b>${YD?(sp*2.237).toFixed(0)+' mph':sp.toFixed(0)+' m/s'}</b></span>`};
 const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d=[];if(Math.abs(h)>.4)d.push(h>0?'helping':'into you');if(Math.abs(c)>.4)d.push(c>0?'left to right':'right to left');return`Wind ${YD?(s*2.237).toFixed(0)+' mph':s.toFixed(0)+' m/s'} ${d.join(', ')}`};
 const suggest=c=>{let b=0,bd=1e9;CLUBS.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-c.pin);if(x<bd){bd=x;b=i}});return CLUBS[b][0]};
 let viewTag='',view='';
