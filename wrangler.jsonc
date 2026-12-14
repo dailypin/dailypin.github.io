@@ -1,0 +1,10 @@
+// Cloudflare Workers settings: serve this repo as a static site (no server code).
+// Cloudflare builds and deploys automatically on every push to main.
+{
+  "name": "dailypin",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./",
+    "html_handling": "auto-trailing-slash"
+  }
+}
