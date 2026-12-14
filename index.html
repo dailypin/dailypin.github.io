@@ -29,6 +29,7 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 <style>
 #top{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:14px;font-weight:600;gap:8px}
 #top b{color:var(--ink)}
+#bell{background:none;width:40px;min-height:40px;padding:0;display:flex;align-items:center;justify-content:center;color:var(--dim)}#bell[hidden]{display:none}#bell.on{color:var(--gold)}
 #acct{background:none;min-height:36px;width:auto;padding:0;color:var(--dim);font-weight:600;font-size:14px;text-decoration:underline}
 #big{font:clamp(64px,26vw,120px)/1 'Archivo Black',sans-serif;margin:16px 0 4px;letter-spacing:-.02em}
 #big small{font-size:.35em;color:var(--dim);margin-left:6px}
@@ -57,7 +58,7 @@ tr.tap{cursor:pointer}tr.tap td.n::after{content:' ▶';color:var(--dim);font-si
 #rtc:empty{display:none!important}
 .good{background:#123d22;color:#fff3b8;border:2px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:15px;font-weight:600;text-align:center}
 </style>
-<div id="top"><span>Daily pin · <b id="date"></b></span><button id="acct"></button></div>
+<div id="top"><span>Daily pin · <b id="date"></b></span><span style="display:flex;align-items:center;gap:14px"><button id="bell" aria-label="Daily reminders" hidden></button><button id="acct"></button></span></div>
 <div id="big">—</div><div id="sub"></div>
 <div id="panel"></div>
 
@@ -178,17 +179,30 @@ const swReady=()=>swP||(swP=navigator.serviceWorker.register('sw.js').then(()=>n
 const b64u=s=>{const b=atob((s+'='.repeat((4-s.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
 const mySub=async()=>{if(!pushOK())return null;const reg=await swReady();return reg?reg.pushManager.getSubscription():null};
 const savePush=sub=>{const j=sub.toJSON();return sb.rpc('save_push',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth})};
-async function remindBox(){const el=$('rem');if(!el||!user)return;
- if(!pushOK()){if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone)el.innerHTML=`<p class="note" style="text-align:center">Want a daily reminder? Add Daily pin to your Home Screen (tap Share, then Add to Home Screen), open it from there and turn reminders on.</p>`;return}
- if(Notification.permission=='denied')return;
+const bellSVG=on=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10z"/><path d="M10 19.5a2 2 0 0 0 4 0" fill="none"/></svg>`;
+const iPhoneTab=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone;
+// the bell in the top bar: gold and filled when reminders are on
+async function bellState(){const b=$('bell');if(!b)return;b.hidden=!(online&&user);if(b.hidden)return;
+ let sub=null;try{sub=pushOK()&&Notification.permission=='granted'?await mySub():null}catch(e){}
+ b.classList.toggle('on',!!sub);b.innerHTML=bellSVG(!!sub);b.onclick=reminderSheet;
+ if(sub)savePush(sub)} // keep this phone linked to whoever is signed in
+async function reminderSheet(){document.getElementById('pv')?.remove();const d=document.createElement('div');d.id='pv';
+ const show=h=>{d.innerHTML=`<div class="bx" role="dialog" aria-label="Daily reminders" style="text-align:left"><h2>Daily reminders</h2>${h}</div>`;const c=$('rcl');if(c)c.onclick=()=>d.remove()};
+ d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);
+ const close='<button id="rcl" style="background:none">Close</button>';
+ if(!pushOK()){
+  if(iPhoneTab())return show(`<p>Get a nudge each evening if you haven't taken your shot. On iPhone, reminders only work from the Home Screen:</p><ol style="margin:4px 0 8px;padding-left:22px;color:var(--dim);line-height:1.6"><li>Tap the <b style="color:var(--ink)">Share</b> button in Safari</li><li>Choose <b style="color:var(--ink)">Add to Home Screen</b></li><li>Open Daily pin from your Home Screen and tap the bell</li></ol><button class="main" id="rcl">Got it</button>`);
+  return show(`<p>This browser can't show reminders. Try Chrome or Safari on your phone.</p>${close}`)}
+ if(Notification.permission=='denied')return show(`<p>Notifications are blocked for Daily pin. Turn them on in your phone's settings, then come back and tap the bell.</p>${close}`);
  let sub=null;try{sub=await mySub()}catch(e){}
- if(sub){if(Notification.permission=='granted')savePush(sub);return} // already on: make sure it's linked to this account
- if($('rem')!==el)return;el.innerHTML=`<button id="rmd">Remind me to take my shot each day</button>`;$('rmd').onclick=remindOn}
-async function remindOn(){const b=$('rmd');if(b)b.disabled=true;const say=t=>{const el=$('rem');if(el)el.innerHTML=`<p class="note" style="text-align:center">${t}</p>`};
- try{if(await Notification.requestPermission()!='granted'){say('Reminders are off. You can turn them on later in your phone settings.');return}
-  const reg=await swReady();const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(C.vapidKey)});
-  const {error}=await savePush(sub);say(error?`Couldn't turn reminders on: ${esc(error.message)}`:"Reminders on. If you haven't played by the evening, we'll give you a nudge.")}
- catch(e){say("Couldn't turn reminders on on this phone.")}}
+ if(sub&&Notification.permission=='granted'){show(`<p>Reminders are on. If you haven't played by the evening, you'll get a nudge.</p><button id="roff2">Turn off reminders</button>${close}`);
+  $('roff2').onclick=async()=>{try{await sb.rpc('remove_push',{p_endpoint:sub.endpoint});await sub.unsubscribe()}catch(e){}d.remove();bellState()};return}
+ show(`<p>Get a nudge each evening if you haven't taken your shot yet.</p><button class="main" id="ron">Turn on reminders</button><button id="rcl" style="background:none">Not now</button>`);
+ $('ron').onclick=async()=>{$('ron').disabled=true;$('ron').textContent='Turning on…';
+  try{if(await Notification.requestPermission()!='granted'){show(`<p>Reminders are off. You can turn them on later in your phone's settings.</p>${close}`);return}
+   const reg=await swReady();const s2=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(C.vapidKey)});
+   const {error}=await savePush(s2);show(error?`<p>Couldn't turn reminders on: ${esc(error.message)}</p>${close}`:`<p>Reminders are on. If you haven't played by the evening, you'll get a nudge.</p><button class="main" id="rcl">Done</button>`);bellState()}
+  catch(e){show(`<p>Couldn't turn reminders on on this phone.</p>${close}`)}}}
 /* sensors */
 let lin=0,motOK=false,grav=null;
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
@@ -200,9 +214,9 @@ const askMotion=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.req
 /* helpers */
 const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d=[];if(Math.abs(h)>.4)d.push(h>0?'helping':'into you');if(Math.abs(c)>.4)d.push(c>0?'left to right':'right to left');return`Wind ${YD?(s*2.237).toFixed(0)+' mph':s.toFixed(0)+' m/s'} ${d.join(', ')}`};
 const suggest=c=>{let b=0,bd=1e9;CLUBS.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-c.pin);if(x<bd){bd=x;b=i}});return CLUBS[b][0]};
-const P=h=>{if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="games/" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();if($('rem'))remindBox();bindRetake()};
+const P=h=>{if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="games/" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();bindRetake()};
 function header(){$('big').innerHTML=`${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small>`;{const dr=cur.wind[1]*cur.pin/40;$('sub').textContent=windTxt(cur.wind)+(Math.abs(dr)>=2?` (it'll push the ball about ${U(Math.abs(dr))} ${dr>0?'right':'left'})`:'')+' · Caddie: '+suggest(cur)}
- $('acct').textContent=user?(profile?profile.name:'Account'):(online?'Sign in':'');$('acct').onclick=()=>user?accountView():signInView()}
+ $('acct').textContent=user?(profile?profile.name:'Account'):(online?'Sign in':'');$('acct').onclick=()=>user?accountView():signInView();bellState()}
 const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<1?'straight':`${U(Math.abs(s.side))} ${s.side>0?'right':'left'}`].join(', ');
 function green(shots,hl){const sc=v=>Math.max(-28,Math.min(28,v));return`<svg class="green" viewBox="-30 -30 60 60"><circle r="14" fill="#2f9a52"/><circle r="22" fill="none" stroke="#1d5c35" stroke-width=".5"/><circle r=".9" fill="#111"/><line x1="0" y1="0" x2="0" y2="-7" stroke="#fff" stroke-width=".4"/><path d="M0 -7 L4 -6 L0 -5Z" fill="#ff4250"/>${shots.map(s=>`<circle cx="${sc(+s.side||0).toFixed(1)}" cy="${sc(-(+s.long||0)).toFixed(1)}" r="${s===hl?1.5:.9}" fill="${s===hl?'#ffd23f':'#ffffff77'}"/>`).join('')}</svg>`}
 const untilNext=()=>{const n=new Date();const m=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n;const h=Math.floor(m/36e5),mi=Math.floor(m%36e5/6e4);return`${h}h ${mi}m`};
@@ -214,9 +228,9 @@ async function home(){practice=false;cur=TODAY;phase='idle';header();
  const open=mine&&(mine.distance==null||!!mine.retake_started),rt=mine&&mine.distance!=null;
  if(open&&!token&&savedTok()&&savedTok().pending){const st=savedTok();token=st.token;pending=st.pending;P(`<div id="msg">Your ${rt?'retake':'shot'} didn't post</div><p style="text-align:center">You swung but the score didn't reach the leaderboard. Sending it now…</p>`);post();return}
  if(open&&!token&&savedTok()){const st=savedTok(),left=Math.max(1,Math.round((9.5*6e4-(Date.now()-st.t))/6e4));P(`<div id="msg">Your ${rt?'retake':'shot'} is waiting</div><p style="text-align:center">You started ${rt?'your retake':"today's shot"} but haven't swung yet. You've got about ${left} min left.</p>${holePreview()}<button class="main" id="rs">Carry on with my shot</button>`);$('rs').onclick=async()=>{await askMotion();token=st.token;begin(false)};return}
- if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p>${retakeHTML()}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}<div id="rem"></div>`);$('pr').onclick=practiceGo;return}
- if(mine&&mine.distance!=null){P(`<div id="msg">${U(+mine.distance,1)} from the pin</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Replay my shot</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}<div id="rem"></div>`);$('pr').onclick=practiceGo;if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));$('sh').onclick=shareShot;return}
- P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or practise first if you want.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p>${pracBtn()}<div id="rem"></div>${await boardHTML(false)}`);
+ if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p>${retakeHTML()}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}`);$('pr').onclick=practiceGo;return}
+ if(mine&&mine.distance!=null){P(`<div id="msg">${U(+mine.distance,1)} from the pin</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Replay my shot</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}`);$('pr').onclick=practiceGo;if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));$('sh').onclick=shareShot;return}
+ P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or practise first if you want.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p>${pracBtn()}${await boardHTML(false)}`);
  $('go').onclick=startShot;$('pr').onclick=practiceGo}
 async function startShot(){const b=$('go');if(b)b.disabled=true;await askMotion();await new Promise(r=>setTimeout(r,700));if(!motOK){P(`<div class="warn">This page isn't getting your phone's motion sensors, so your shot hasn't started. Open it in Safari or Chrome on your phone and allow motion access.</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
  const {data,error}=await sb.rpc('start_shot');if(error){await loadMine();if(/already/.test(error.message)){home();return}P(`<div class="warn">Couldn't start: ${esc(error.message)}</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
