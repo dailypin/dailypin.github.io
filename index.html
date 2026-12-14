@@ -128,7 +128,7 @@ const icoTrophy=n=>`<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden=
 const retakeHTML=()=>{if(!mine||!profile)return'';
  if(mine.retake)return'';
  const m=profile.mulligans||0;
- return`<button id="rtk" style="display:flex;align-items:center;justify-content:center;gap:10px" aria-label="Retake my shot, you have ${m} mulligan${m==1?'':'s'}">Retake my shot ${icoTrophy(m)}</button><div id="rtc" style="display:flex;flex-direction:column;gap:10px"></div>`};
+ return`<button id="rtk" style="display:flex;align-items:center;justify-content:center;gap:10px" aria-label="Retake my shot with a mulligan (you have ${m}) or by watching an ad">Retake my shot <span style="display:inline-flex;align-items:center;gap:7px"><span style="display:inline-flex;opacity:${m>0?1:.45}">${icoTrophy(m)}</span><span style="font:600 13px Archivo,sans-serif;color:var(--dim)">or</span>${icoAd}</span></button><div id="rtc" style="display:flex;flex-direction:column;gap:10px"></div>`};
 const bindRetake=()=>{const k=$('rtk');if(!k)return;k.onclick=()=>{const m=profile.mulligans||0,el=$('rtc');
  if(!m&&adsReady())return retake('ad');
  if(!m){el.innerHTML=`<div class="warn">You don't have any mulligans. Hole your daily shot to earn one.${cfg.ads_on?'':' Watching an ad to retake is coming soon.'}</div>`;return}
