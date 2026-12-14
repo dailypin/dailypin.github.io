@@ -184,8 +184,8 @@ let instEvt=null;
 const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent),isAndroid=()=>/Android/.test(navigator.userAgent);
 const canInstall=()=>!isStandalone()&&(!!instEvt||isIOS()||isAndroid());
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e;if(phase=='idle'&&view=='home'&&!$('inst'))home()});
-addEventListener('appinstalled',()=>{instEvt=null;const b=$('inst');if(b)b.remove()});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e});
+addEventListener('appinstalled',()=>{instEvt=null;const b=$('rin');if(b)b.remove()});
 const shareStep=()=>/CriOS/.test(navigator.userAgent)?'Tap the <b style="color:var(--ink)">Share</b> button next to the address bar in Chrome':/FxiOS|EdgiOS/.test(navigator.userAgent)?'Tap the menu, then <b style="color:var(--ink)">Share</b>':'Tap the <b style="color:var(--ink)">Share</b> button in Safari';
 const sheet=(title,h)=>{document.getElementById('pv')?.remove();const d=document.createElement('div');d.id='pv';d.innerHTML=`<div class="bx" role="dialog" aria-label="${esc(title)}" style="text-align:left"><h2>${esc(title)}</h2>${h}</div>`;d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);const c=$('rcl');if(c)c.onclick=()=>d.remove();return d};
 async function installApp(){
@@ -201,7 +201,8 @@ async function bellState(){const b=$('bell');if(!b)return;b.hidden=!(online&&use
  b.classList.toggle('on',!!sub);b.innerHTML=bellSVG(!!sub);b.onclick=reminderSheet;
  if(sub)savePush(sub)} // keep this phone linked to whoever is signed in
 async function reminderSheet(){document.getElementById('pv')?.remove();const d=document.createElement('div');d.id='pv';
- const show=h=>{d.innerHTML=`<div class="bx" role="dialog" aria-label="Daily reminders" style="text-align:left"><h2>Daily reminders</h2>${h}</div>`;const c=$('rcl');if(c)c.onclick=()=>d.remove()};
+ const show=h=>{const inst=!isIOS()&&canInstall()?'<button id="rin" style="display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/></svg>Add Daily pin to your Home Screen</button>':'';
+  d.innerHTML=`<div class="bx" role="dialog" aria-label="Daily reminders" style="text-align:left"><h2>Daily reminders</h2>${h.replace(/(<button id="rcl"[^]*$)/,inst+'$1')}</div>`;const c=$('rcl');if(c)c.onclick=()=>d.remove();const r=$('rin');if(r)r.onclick=()=>{d.remove();installApp()}};
  d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);
  const close='<button id="rcl" style="background:none">Close</button>';
  if(!pushOK()){
@@ -229,7 +230,7 @@ const askMotion=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.req
 const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d=[];if(Math.abs(h)>.4)d.push(h>0?'helping':'into you');if(Math.abs(c)>.4)d.push(c>0?'left to right':'right to left');return`Wind ${YD?(s*2.237).toFixed(0)+' mph':s.toFixed(0)+' m/s'} ${d.join(', ')}`};
 const suggest=c=>{let b=0,bd=1e9;CLUBS.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-c.pin);if(x<bd){bd=x;b=i}});return CLUBS[b][0]};
 let viewTag='',view='';
-const P=h=>{view=viewTag;viewTag='';if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`${canInstall()?'<button id="inst" style="display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/></svg>Add Daily pin to your Home Screen</button>':''}<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="https://movement-games.github.io" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const ib=$('inst');if(ib)ib.onclick=installApp;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();bindRetake()};
+const P=h=>{view=viewTag;viewTag='';if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="https://movement-games.github.io" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();bindRetake()};
 function header(){$('big').innerHTML=`${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small>`;{const dr=cur.wind[1]*cur.pin/40;$('sub').textContent=windTxt(cur.wind)+(Math.abs(dr)>=2?` (it'll push the ball about ${U(Math.abs(dr))} ${dr>0?'right':'left'})`:'')+' · Caddie: '+suggest(cur)}
  $('acct').textContent=user?(profile?profile.name:'Account'):(online?'Sign in':'');$('acct').onclick=()=>user?accountView():signInView();bellState()}
 const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<1?'straight':`${U(Math.abs(s.side))} ${s.side>0?'right':'left'}`].join(', ');
