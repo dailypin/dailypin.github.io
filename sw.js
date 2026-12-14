@@ -8,7 +8,7 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification(d.title || 'Daily pin', {
     body: d.body || "Today's pin is waiting. You've got one shot.",
     icon: 'icon-192.png',
-    badge: 'icon-192.png',
+    badge: 'badge-96.png',
     tag: 'daily-pin',
     data: { url: d.url || './' }
   }));
