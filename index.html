@@ -214,14 +214,15 @@ const askMotion=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.req
 /* helpers */
 const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d=[];if(Math.abs(h)>.4)d.push(h>0?'helping':'into you');if(Math.abs(c)>.4)d.push(c>0?'left to right':'right to left');return`Wind ${YD?(s*2.237).toFixed(0)+' mph':s.toFixed(0)+' m/s'} ${d.join(', ')}`};
 const suggest=c=>{let b=0,bd=1e9;CLUBS.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-c.pin);if(x<bd){bd=x;b=i}});return CLUBS[b][0]};
-const P=h=>{if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="https://movement-games.github.io" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();bindRetake()};
+let viewTag='',view='';
+const P=h=>{view=viewTag;viewTag='';if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="https://movement-games.github.io" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();bindRetake()};
 function header(){$('big').innerHTML=`${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small>`;{const dr=cur.wind[1]*cur.pin/40;$('sub').textContent=windTxt(cur.wind)+(Math.abs(dr)>=2?` (it'll push the ball about ${U(Math.abs(dr))} ${dr>0?'right':'left'})`:'')+' · Caddie: '+suggest(cur)}
  $('acct').textContent=user?(profile?profile.name:'Account'):(online?'Sign in':'');$('acct').onclick=()=>user?accountView():signInView();bellState()}
 const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<1?'straight':`${U(Math.abs(s.side))} ${s.side>0?'right':'left'}`].join(', ');
 function green(shots,hl){const sc=v=>Math.max(-28,Math.min(28,v));return`<svg class="green" viewBox="-30 -30 60 60"><circle r="14" fill="#2f9a52"/><circle r="22" fill="none" stroke="#1d5c35" stroke-width=".5"/><circle r=".9" fill="#111"/><line x1="0" y1="0" x2="0" y2="-7" stroke="#fff" stroke-width=".4"/><path d="M0 -7 L4 -6 L0 -5Z" fill="#ff4250"/>${shots.map(s=>`<circle cx="${sc(+s.side||0).toFixed(1)}" cy="${sc(-(+s.long||0)).toFixed(1)}" r="${s===hl?1.5:.9}" fill="${s===hl?'#ffd23f':'#ffffff77'}"/>`).join('')}</svg>`}
 const untilNext=()=>{const n=new Date();const m=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n;const h=Math.floor(m/36e5),mi=Math.floor(m%36e5/6e4);return`${h}h ${mi}m`};
 /* views */
-async function home(){practice=false;cur=TODAY;phase='idle';header();
+async function home(){practice=false;cur=TODAY;phase='idle';viewTag='home';header();
  if(!online){P(`<div class="warn">Leaderboard isn't connected yet, so scores aren't saved. You can still play.</div><button class="main" id="go">Take today's shot</button>${pracBtn()}`);$('go').onclick=()=>begin(false);$('pr').onclick=practiceGo;return}
  if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score.</p><button class="main" id="si">Sign in to play</button>${pracBtn()}${await boardHTML(false)}`);$('si').onclick=signInView;$('pr').onclick=practiceGo;return}
  if(!profile){nameView();return}
@@ -244,8 +245,8 @@ const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%10
 const monday=()=>{const d=new Date(DAY+'T00:00:00Z'),w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-w);return d.toISOString().slice(0,10)};
 async function boardHTML(showAll){if(!online)return'';
  if(!showAll){const {count}=await sb.from('scores').select('id',{count:'exact',head:true}).eq('day',DAY).not('distance','is',null);
-  return`<h2>Leaderboard</h2><p class="note">${count?`${count} player${count>1?'s have':' has'} played today. Take your shot to see the board and where you rank.`:'No shots yet today. Be first.'}</p>`}
- return`<h2>Leaderboard</h2><div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div><div id="board">${await boardBody()}</div>`}
+  return`<h2 style="display:flex;justify-content:space-between;align-items:center">Leaderboard<button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0;color:var(--dim)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></h2><p class="note">${count?`${count} player${count>1?'s have':' has'} played today. Take your shot to see the board and where you rank.`:'No shots yet today. Be first.'}</p>`}
+ return`<h2 style="display:flex;justify-content:space-between;align-items:center">Leaderboard<button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0;color:var(--dim)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></h2><div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div><div id="board">${await boardBody()}</div>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==tab));$('board').innerHTML='<p class="note">Loading…</p>';$('board').innerHTML=await boardBody()});
 async function boardBody(){const meId=user&&user.id;
  if(tab=='today'){const {data,error}=await sb.from('scores').select('distance,club,carry,long,side,user_id,profiles(name)').eq('day',DAY).not('distance','is',null).order('distance',{ascending:true}).limit(500);
@@ -382,6 +383,22 @@ function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);flying--;res()}};requestAnimationFrame(step)})}
 async function loadMine(){if(!user){mine=null;return}const {data}=await sb.from('scores').select('*').eq('user_id',user.id).eq('day',DAY).maybeSingle();mine=data}
 async function loadUser(session){user=session?.user||null;profile=null;mine=null;if(user){const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=data;await loadMine()}}
+/* keeping the board fresh: the Home Screen app has no pull-to-refresh */
+const onHomeIdle=()=>view=='home'&&phase=='idle'&&!token&&!document.getElementById('pv')&&!(document.activeElement&&document.activeElement.tagName=='INPUT');
+let refreshing=false;
+async function refreshHome(){if(refreshing||!online||!onHomeIdle())return;refreshing=true;const b=$('rfb');if(b)b.style.opacity=.4;
+ try{if(user){const before=JSON.stringify(mine);await loadMine();const {data:pf}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(pf)profile=pf;
+   if(JSON.stringify(mine)!==before||!$('board')){const y=scrollY;await home();scrollTo(0,y);return}}
+  if($('board'))$('board').innerHTML=await boardBody();else{const y=scrollY;await home();scrollTo(0,y)}}
+ catch(e){}finally{refreshing=false;const x=$('rfb');if(x)x.style.opacity=''}}
+document.addEventListener('click',e=>{if(e.target.closest('#rfb'))refreshHome()});
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now();return}
+ const newDay=new Date().toISOString().slice(0,10)!=DAY,away=Date.now()-hiddenAt;
+ // a new day's pin, or away long enough that the game itself may have been updated: start fresh
+ if((newDay||(hiddenAt&&away>30*6e4))&&phase=='idle'&&!token&&!pending){location.reload();return}
+ refreshHome()});
+setInterval(()=>{if(!document.hidden)refreshHome()},60000);
 /* loop */
 let pt=performance.now();
 function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
