@@ -133,6 +133,8 @@ let mode=null,aimDeg=0;
 const modeName=()=>mode=='odd'?'Odd bag':mode=='shape'?'Shaped holes':'';
 const bag=()=>cur&&cur.bag?cur.bag:CLUBS;
 const rad=d=>d*Math.PI/180;
+// turn a shot's x (sideways) and y (along) by the aim angle A
+const rot=(x,y,A)=>[y*Math.sin(A)+x*Math.cos(A),y*Math.cos(A)-x*Math.sin(A)];
 function oddCourse(seed){const c=course(seed),r=rngFrom('bag'+seed),need=c.pin/(1+c.wind[0]*.012),gap=15*.9144;
  const ok=BAG9.filter(([,d])=>Math.abs(d-need)>gap),longer=ok.filter(([,d])=>d>need).sort((a,b)=>a[1]-b[1])[0]||BAG9[0],rest=ok.filter(x=>x!==longer);
  for(let i=rest.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
@@ -387,14 +389,15 @@ async function fullHome(){const s=fromRow(mine),canRt=!!retakeHTML(),board=await
 // Watch: everything but the hole fades away while the ball flies, then comes back
 async function fsWatch(s){if(fsWatching||flying)return;fsWatching=true;const b=document.body.classList,cv=$('fc');b.add('vw');await flyBall(s);await new Promise(r=>setTimeout(r,900));if($('fc')!==cv)return;fsWatching=false;b.remove('vw')}
 // Breakdown: how the curve and the wind added up to where it finished
-function breakdown(s){document.getElementById('pv')?.remove();const n=shapeName(s),lo=Math.min(0,s.curve,s.side),hi=Math.max(0,s.curve,s.side),k=Math.min(5.5,290/Math.max(1,hi-lo)),x=v=>172+(v-(lo+hi)/2)*k,lr=v=>Math.abs(v)<1?'None':`${U(Math.abs(v))} ${v>0?'right':'left'}`;
+function breakdown(s){document.getElementById('pv')?.remove();const n=shapeName(s),ao=s.aim?s.side-s.curve-s.drift:0,lo=Math.min(0,ao,ao+s.curve,s.side),hi=Math.max(0,ao,ao+s.curve,s.side),k=Math.min(5.5,290/Math.max(1,hi-lo)),x=v=>172+(v-(lo+hi)/2)*k,lr=v=>Math.abs(v)<1?'None':`${U(Math.abs(v))} ${v>0?'right':'left'}`;
  const arrow=(a,b,c)=>{const d=b>a?1:-1,h=Math.min(12,Math.abs(b-a));return h<3?'':`<path d="M${a} 9H${b-d*h}" stroke="${c}" stroke-width="6"/><path d="M${b} 9l${-d*h}-8v16z" fill="${c}"/>`};
  const lane=(t,v,g)=>`<div class="lane"><div><span>${t}</span><b>${v}</b></div><svg viewBox="0 0 345 18" aria-hidden="true"><path d="M0 9H345" stroke="#2b6141" stroke-width="2"/><path d="M${x(0)} 0V18" stroke="#dcebe6" stroke-width="2" stroke-dasharray="3 3"/>${g}</svg></div>`;
  const d=document.createElement('div');d.id='pv';d.className='bot';
  d.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-label="Shot breakdown"><div class="fstop"><h2>Shot breakdown</h2><button id="bdx" aria-label="Close" style="background:none;width:44px;min-height:44px;margin-right:-12px;padding:0"><svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></div>
   <div class="bd3"><div>Club<b>${esc(mine.club)}</b></div><div>Carried<b>${U(s.carry)}</b></div><div>${s.long<0?'Short of the pin':'Past the pin'}<b>${U(Math.abs(s.long))}</b></div></div>
-  ${lane(n=='Straight'?'You hit it straight':`Your ${n.toLowerCase()} curved it`,lr(s.curve),arrow(x(0),x(s.curve),'#ffd23f'))}
-  ${lane(Math.abs(s.drift)<1?'The wind barely moved it':s.drift*s.curve<0&&Math.abs(s.curve)>=1?'The wind pushed it back':'The wind pushed it',lr(s.drift),arrow(x(s.curve),x(s.side),'#8cc8ea'))}
+  ${Math.abs(ao)>=1?lane(`You aimed ${Math.abs(Math.round(s.aim))}° ${s.aim>0?'right':'left'}`,lr(ao),arrow(x(0),x(ao),'#ffffff')):''}
+  ${lane(n=='Straight'?'You hit it straight':`Your ${n.toLowerCase()} curved it`,lr(s.curve),arrow(x(ao),x(ao+s.curve),'#ffd23f'))}
+  ${lane(Math.abs(s.drift)<1?'The wind barely moved it':s.drift*s.curve<0&&Math.abs(s.curve)>=1?'The wind pushed it back':'The wind pushed it',lr(s.drift),arrow(x(ao+s.curve),x(s.side),'#8cc8ea'))}
   ${lane(s.water?'Where it went in the water':'Where it finished',Math.abs(s.side)<1?'In line':lr(s.side),`<circle cx="${x(s.side)}" cy="9" r="7" fill="#fff"/>`)}
   <p class="note">Dashed line: the line to the pin. ${esc(windTxt(cur.wind))}.</p></div>`;
  d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);$('bdx').onclick=()=>{d.remove();const b=$('bd');if(b)b.focus({preventScroll:true})};$('bdx').focus({preventScroll:true})}
@@ -484,9 +487,9 @@ function deleteView(){P(`<div id="msg">Delete your account?</div><p style="text-
   user=profile=mine=null;token=pending=null;flash='<div class="good">Your account and all your scores have been deleted.</div>';home()}}
 /* playing */
 async function begin(pr){practice=pr;aimDeg=0;cur=pr?(mode=='odd'?(k=>addWater(oddCourse(k),k))('o'+Math.random()):mode=='shape'?shapeCourse('s'+Math.random()):(k=>addWater(course(k),k))('p'+Math.random())):TODAY;header();await askMotion();if(!pr&&token&&!(history.state&&history.state.shot))history.pushState({shot:1},'');
- P(`<p>${mode?`<b style="color:var(--gold)">${modeName()}</b> (testing, not saved). ${mode=='odd'?'Only these clubs in the bag:':'Drag the dashed line to aim, then pick a club.'}`:pr?'Practice: this shot won\'t be saved.':mine&&mine.retake?'Your retake. Pick your club.':'Today\'s shot. Pick your club.'}</p>${holePreview()}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>${pr?'<button id="bk">Back</button>':''}`);
+ P(`<p>${mode?`<b style="color:var(--gold)">${modeName()}</b> (testing, not saved). ${mode=='odd'?'Only these clubs in the bag:':'Drag the dashed line to aim, then pick a club.'}`:(pr?'Practice: this shot won\'t be saved.':mine&&mine.retake?'Your retake.':'Today\'s shot.')+' Drag the dashed line to aim, then pick your club.'}</p>${holePreview()}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>${pr?'<button id="bk">Back</button>':''}`);
  document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));if(pr)$('bk').onclick=home;
- {const fc=$('fc');if(cur.shape&&fc){fc.style.touchAction='none';fc.style.cursor='ew-resize';let x0=null,a0=0;const toMap=e=>{const r=fc.getBoundingClientRect(),m=topMap;if(!m)return;const wx=(e.clientX-r.left-m.W/2)/m.sc+m.cx,wy=(m.H-m.oy-(e.clientY-r.top))/m.sc+m.y0;if(wy>2)aimDeg=Math.max(-40,Math.min(40,Math.atan2(wx,wy)*180/Math.PI))};
+ {const fc=$('fc');if(fc){fc.style.touchAction='none';fc.style.cursor='ew-resize';let x0=null,a0=0;const toMap=e=>{const r=fc.getBoundingClientRect(),m=topMap;if(!m)return;const wx=(e.clientX-r.left-m.W/2)/m.sc+m.cx,wy=(m.H-m.oy-(e.clientY-r.top))/m.sc+m.y0;if(wy>2)aimDeg=Math.max(-40,Math.min(40,Math.atan2(wx,wy)*180/Math.PI))};
   fc.onpointerdown=e=>{x0=e.clientX;a0=aimDeg;try{fc.setPointerCapture(e.pointerId)}catch(_){}if(topView)toMap(e)};fc.onpointermove=e=>{if(x0==null)return;if(topView)toMap(e);else aimDeg=Math.max(-30,Math.min(30,a0+(e.clientX-x0)*.15))};fc.onpointerup=fc.onpointercancel=()=>{x0=null}}}
  setTimeout(()=>{if(!motOK)P(`<div class="warn">This page isn't getting your phone's motion sensors. Open it in Safari or Chrome on your phone and allow motion access.${pr?'':' Today\'s shot is already used, sorry.'}</div><button class="main" id="bk">Back</button>`)||($('bk').onclick=()=>{token=null;home()})},900)}
 function address(i){club=i;phase='address';steady=0;P(`<div id="msg">${bag()[i][0]}</div><p style="text-align:center">Grip the phone like a club and hold still.</p><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}`);
@@ -510,7 +513,10 @@ async function shoot(){phase='result';
  const[cn,cd]=bag()[club],w=cur.wind,p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
  const carry=cd*Math.pow(eff,.9)*(1+w[0]*.012)*(1+(Math.random()*2-1)*.03),face=Math.max(-5,Math.min(5,sw.atPk[2]*.045+(Math.random()*2-1)*(1+over*5)));
  const curve=Math.sin(face*Math.PI/180)*carry,drift=w[1]*carry/40;
- const side=curve+drift,long=carry-cur.pin;let d=Math.hypot(long,side);const s={distance:d,club:cn,carry,long,side,curve,drift,face,water:!cur.shape&&inWater(cur,side,long)};
+ const side=curve+drift,long=carry-cur.pin;let d=Math.hypot(long,side);const s={distance:d,club:cn,carry,long,side,curve,drift,face,water:false};
+ // normal hole: the shot flies along your aim, measured to the pin straight ahead
+ if(!cur.shape){const a=rad(aimDeg),X=carry*Math.sin(a)+side*Math.cos(a),Y=carry*Math.cos(a)-side*Math.sin(a);
+  Object.assign(s,{side:X,long:Y-cur.pin,distance:Math.hypot(X,Y-cur.pin),aim:aimDeg,ce:carry,X,Y,water:inWater(cur,X,Y-cur.pin)});d=s.distance}
  // shaped hole: the shot flies along your aim, lands short on an uphill green (long downhill), measured to the angled pin
  if(cur.shape){const el=cur.shape.el,ce=Math.max(1,carry-el),a=rad(aimDeg);let X=ce*Math.sin(a)+side*Math.cos(a),Y=ce*Math.cos(a)-side*Math.sin(a);
   // follow the flight: does it clip a tree on the way?
@@ -525,7 +531,8 @@ async function shoot(){phase='result';
  const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`};
  if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
   P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:practice?(pracLeft()>0?`Another practice shot (${pracLeft()} left)`:adsReady()?'Watch an ad for another':'No practice left today'):'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>mode?startMode(mode):practice?practiceGo():begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);return}
- pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+long.toFixed(1),p_side:+side.toFixed(1),p_water:!!s.water};
+ if(!practice&&!mode)LSset('dp_aim',JSON.stringify({day:DAY,aim:aimDeg}));
+ pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+s.long.toFixed(1),p_side:+s.side.toFixed(1),p_water:!!s.water};
  {const st=savedTok();if(st){st.pending=pending;LSset('dp_tok',JSON.stringify(st))}}
  // post while the ball is in the air, so leaving the page early still saves the score
  P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);
@@ -537,7 +544,10 @@ async function posted({data,error}){
  token=null;pending=null;clearTok();if(data)mine=data;else await loadMine();
  if(mine&&mine.distance!=null&&+mine.distance<.6){const {data:pf}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(pf)profile=pf;flash=`<div class="good">Hole in one! You've earned a mulligan: a free retake for any day.</div>`}
  home()}
-const fromRow=r=>{const water=!!r.water,carry=+r.carry,side=+r.side,drift=TODAY.wind[1]*carry/40,curve=side-drift;return{water,carry,side,long:+r.long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI}};
+// the server keeps where your ball finished, not your aim, so this phone remembers today's aim for your own shot
+const myAim=r=>{try{const v=JSON.parse(LS('dp_aim')||'null');return v&&v.day==DAY&&(r===mine||(user&&r.user_id==user.id))?+v.aim||0:null}catch(e){return null}};
+const fromRow=r=>{const water=!!r.water,carry=+r.carry,side=+r.side,long=+r.long,drift=TODAY.wind[1]*carry/40,aim=myAim(r),a=rad(aim||0),Y=long+TODAY.pin,off=aim==null?side:side*Math.cos(a)-Y*Math.sin(a),curve=off-drift;
+ const s={water,carry,side,long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI};return aim==null?s:Object.assign(s,{aim,ce:carry,X:side,Y})};
 const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="fw">${flightSVG(s,true)}</div><button id="rp">Watch my shot</button>`;
 let todayRows=[];
 document.addEventListener('click',e=>{const tr=e.target.closest('tr.tap[data-k]');if(tr&&todayRows[+tr.dataset.k])watch(todayRows[+tr.dataset.k])});
@@ -655,11 +665,12 @@ function mapBits(c,M,sc,o={}){const P=cur.pin,[wa,wc]=cur.wind,tm=performance.no
  {const p=M(0,P),h=o.flag||22,sd=wc<-.4?-1:1;sh(p[0]+h*.3,p[1]-h*.14,h*.34,h*.05);c.fillStyle='#12301d';c.beginPath();c.arc(p[0],p[1],Math.max(2,sc*.35),0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[0],p[1]-h);c.stroke();const A=h*.62,F=h*.36,w=t=>Math.sin(t*4-tm*(2+ws*.6))*F*.12*t;['#ff5a58','#d92f3f','#f5484e'].forEach((col,i)=>{const a=i/3,b=(i+1)/3+.02,y=p[1]-h;c.fillStyle=col;c.beginPath();c.moveTo(p[0]+sd*A*a,y+w(a));c.lineTo(p[0]+sd*A*b,y+w(b));c.lineTo(p[0]+sd*A*b,y+F+w(b));c.lineTo(p[0]+sd*A*a,y+F+w(a));c.fill()})}}
 const mapBall=(c,x,y,R,col)=>{c.fillStyle=col||'#fff';c.beginPath();c.arc(x,y,R,0,7);c.fill();c.fillStyle='rgba(60,90,90,.28)';c.beginPath();c.arc(x,y,R,-.5,1.9);c.arc(x-R*.35,y-R*.3,R*1.02,1.45,-.1,true);c.fill()};
 function renderMap(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=Math.min(3,devicePixelRatio||1);if(!W)return;const w=Math.round(W*dp),h=Math.round(H*dp);if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);
- const P=cur.pin,[wa,wc]=cur.wind,ws=Math.hypot(wa,wc),tm=performance.now()/1000,E=k>0?ball3({...s,xm:1},1):[0,P,0];let y0=-13,y1=Math.max(P+32,k>0?E[1]+12:0),xr=Math.max(44,Math.abs(E[0])+10);const sc=Math.min((H-16)/(y1-y0),W/2/xr),cy=(y0+y1)/2,M=(x,y)=>[W/2+x*sc,H/2-(y-cy)*sc];
+ const P=cur.pin,[wa,wc]=cur.wind,ws=Math.hypot(wa,wc),tm=performance.now()/1000,E=k>0?flatXY(s,1):[0,P,0];let y0=-13,y1=Math.max(P+32,k>0?E[1]+12:0),xr=Math.max(44,Math.abs(E[0])+10);const sc=Math.min((H-16)/(y1-y0),W/2/xr),cy=(y0+y1)/2,M=(x,y)=>[W/2+x*sc,H/2-(y-cy)*sc];topMap={W,H,sc,cx:0,oy:H/2,y0:cy};
  if(!paintLand3(c,W,H,{hz:0,f:1,CH:1,camY:0,pin:P,FW:fairwayShape(),top:[0,cy,sc,1]}))return renderTop(cv,s,k);
  c.setLineDash([4,6]);c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=1.2;{const a=M(0,0),b=M(0,P);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([]);mapBits(c,M,sc,{trees:1,posts:1});
+ {const A=rad(k>0&&s.aim!=null?s.aim:aimDeg),a=M(0,0),b=M(Math.sin(A)*P,Math.cos(A)*P);c.setLineDash([6,5]);c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([]);const g=Math.atan2(b[1]-a[1],b[0]-a[0]);c.fillStyle='#fff';c.beginPath();c.moveTo(b[0]+Math.cos(g)*9,b[1]+Math.sin(g)*9);c.lineTo(b[0]+Math.cos(g+2.5)*8,b[1]+Math.sin(g+2.5)*8);c.lineTo(b[0]+Math.cos(g-2.5)*8,b[1]+Math.sin(g-2.5)*8);c.fill()}
  if(ws>=.5){const ux=wc/ws,uy=-wa/ws,n=Math.round(4+ws*.5);c.lineCap='round';for(let i=0;i<n;i++){const r1=((i*7919+13)%997)/997,r2=((i*104729+7)%991)/991,l=(tm*(.14+ws*.022)+r1)%1,L=16+ws*3,x=r1*W+ux*l*90-ux*45,y=r2*H+uy*l*90-uy*45,g=c.createLinearGradient(x,y,x-ux*L,y-uy*L+.01);g.addColorStop(0,`rgba(255,255,255,${(Math.sin(l*Math.PI)*.42).toFixed(3)})`);g.addColorStop(1,'rgba(255,255,255,0)');c.strokeStyle=g;c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.lineTo(x-ux*L,y-uy*L);c.stroke()}}
- if(k>0){const N=50,A=[];for(let i=0;i<=N;i++){const b=ball3({...s,xm:1},k*i/N);A.push([...M(b[0],b[1]),b[2]])}c.lineCap=c.lineJoin='round';for(const[col,lw]of[['rgba(14,50,28,.45)',5],['#ffd23f',2.8]]){c.strokeStyle=col;c.lineWidth=lw;c.beginPath();A.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke()}
+ if(k>0){const N=50,A=[];for(let i=0;i<=N;i++){const b=ball3({...s,xm:1},k*i/N);A.push([...M(...flatXY(s,k*i/N)),b[2]])}c.lineCap=c.lineJoin='round';for(const[col,lw]of[['rgba(14,50,28,.45)',5],['#ffd23f',2.8]]){c.strokeStyle=col;c.lineWidth=lw;c.beginPath();A.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke()}
   const e=A[N],z=e[2],R=4.4+z*.13;c.fillStyle='rgba(14,50,28,.4)';c.beginPath();c.ellipse(e[0]+2+z*.45,e[1]-1-z*.25,R*.95,R*.8,-.5,0,7);c.fill();if(!(k>=1&&s.water))mapBall(c,e[0],e[1],R);if(k>=1){c.strokeStyle='#fff';c.lineWidth=1.8;for(const m of s.water?[1,1.8]:[1]){c.globalAlpha=1/m;c.beginPath();c.arc(e[0],e[1],9*m,0,7);c.stroke()}c.globalAlpha=1}}
  else{const b=M(0,0);c.fillStyle='rgba(14,50,28,.4)';c.beginPath();c.ellipse(b[0]+3,b[1]-2,5,3.6,-.5,0,7);c.fill();mapBall(c,b[0],b[1],4.4)}
  windBadge(c,wa,wc,ws)}
@@ -777,21 +788,21 @@ function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,FS=full&
  if(!solid)quad([[-1.5,-1],[1.5,-1],[1.5,1],[-1.5,1]],'#5ed17e');
  if(solid)teeKit(c,pr,camY,k);
  // target line
- if(SH){// your aim: a bright dashed arrow you can drag sideways
+ if(!SH){c.setLineDash([3,4]);c.strokeStyle='#ffffff40';c.lineWidth=1;const a=pr(0,y0),b=pr(0,pin);if(a&&b){c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([])}
+ {// your aim: a bright dashed arrow you can drag sideways
   const A=rad(k>0&&s.aim!=null?s.aim:aimDeg),L=Math.max(pin,40),ex=Math.sin(A)*L,ey=Math.cos(A)*L,a=pr(Math.sin(A)*1.5,Math.cos(A)*1.5),b=pr(ex,ey,EL*.9);
   if(k<=0){const tb=pr(0,0,.25),ts=pr(0,0);if(tb&&ts){c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(ts[0],ts[1],Math.max(3,ts[2]*.35),Math.max(1.2,ts[2]*.12),0,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(tb[0],tb[1],Math.max(3,tb[2]*.25),0,7);c.fill()}}
   if(a&&b){c.setLineDash([6,5]);c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([]);const g=Math.atan2(b[1]-a[1],b[0]-a[0]);c.fillStyle='#fff';c.beginPath();c.moveTo(b[0]+Math.cos(g)*9,b[1]+Math.sin(g)*9);c.lineTo(b[0]+Math.cos(g+2.5)*8,b[1]+Math.sin(g+2.5)*8);c.lineTo(b[0]+Math.cos(g-2.5)*8,b[1]+Math.sin(g-2.5)*8);c.fill()}
   if(k<=0){const ad=Math.round(aimDeg);c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.roundRect?c.roundRect(W/2-74,H-34,148,24,12):c.rect(W/2-74,H-34,148,24);c.fill();c.fillStyle='#fff';c.font='700 12px Archivo,sans-serif';c.textAlign='center';c.fillText(`Aim ${ad?Math.abs(ad)+'° '+(ad>0?'right':'left'):'straight'}`,W/2,H-18);for(const sd of[-1,1]){const x=W/2+sd*62,y=H-22;c.beginPath();c.moveTo(x+sd*5,y);c.lineTo(x-sd*2,y-5);c.lineTo(x-sd*2,y+5);c.closePath();c.fill()}}
- }else{
- c.setLineDash([3,4]);c.strokeStyle='#ffffff40';c.lineWidth=1;const a=pr(0,y0),b=pr(0,pin);if(a&&b){c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([]);}
+ }
  // flag: a little bigger, and it flies harder in more wind
  {const b=pr(PX,PY,EL);if(b){const h=Math.max(b[2]*2.6,24),sd=wc<-.4?-1:1,A=h*.55,F=h*.32,am=F*(.06+Math.min(1,ws/8)*.14),sag=Math.max(0,1-ws/4)*F,y=b[1]-h;c.fillStyle='#111';c.beginPath();c.ellipse(b[0],b[1],Math.max(1.5,b[2]*.12),Math.max(.8,b[2]*.04),0,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=Math.max(1.3,h*.035);c.beginPath();c.moveTo(b[0],b[1]);c.lineTo(b[0],y);c.stroke();
   const p=(t,v)=>[b[0]+sd*A*t,y+F*v*(1-t*.25)+F*.12*t+sag*t*t+Math.sin(t*4-tm*(2+ws*.6))*am*t];if(D3){const q=[0,.3,.62,1],C=['#ff5a58','#d92f3f','#f5484e'];for(let i=0;i<3;i++){c.fillStyle=C[i];c.beginPath();c.moveTo(...p(q[i],0));c.lineTo(...p(q[i+1]+(i<2?.02:0),0));c.lineTo(...p(q[i+1]+(i<2?.02:0),1));c.lineTo(...p(q[i],1));c.fill()}}else{c.fillStyle='#ff4250';c.beginPath();for(let i=0;i<=10;i++)c.lineTo(...p(i/10,0));for(let i=10;i>=0;i--)c.lineTo(...p(i/10,1));c.fill()}}}
  if(!SH)windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm);
  if(k<=0){windBadge(c,wa,wc,ws);return}
  // shadow on the ground, then the ball's path through the air
- const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=SH?rad(s.aim||0):0,
-  W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}return SH?[y*Math.sin(A)+x*Math.cos(A),y*Math.cos(A)-x*Math.sin(A),z+EL*t]:[x,y,z+(D3?moundAt(...ball3(sb,1))*t*t:0)]};
+ const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=rad(s.aim||0),E1=ball3(sb,1),
+  W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}const[X,Y]=rot(x,y,A);return[X,Y,SH?z+EL*t:z+(D3?moundAt(...rot(E1[0],E1[1],A))*t*t:0)]};
  for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
  // full screen: the flight fades out below your numbers, and goes altogether on the leaderboard
  const ink=(col,clear)=>{if(!FS||fsWatching)return col;const g=c.createLinearGradient(0,fsFade,0,fsFade+70);g.addColorStop(0,clear);g.addColorStop(1,col);return g};
@@ -862,19 +873,19 @@ function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=
  if(!SH)for(let y=50;y<pin;y+=50)for(const sd of[-1,1]){const v=pr(sd*(fw+1.5),y),t=pr(sd*(fw+1.5),y,1.2);if(v&&t){c.strokeStyle=y%100?'#fff':'#ffd23f';c.lineWidth=Math.max(1.2,v[2]*.12);c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(t[0],t[1]);c.stroke()}}
  quad([[-1.5,-1],[1.5,-1],[1.5,1],[-1.5,1]],'#5ed17e');
  // target line
- if(SH){// your aim: a bright dashed arrow you can drag sideways
+ if(!SH){c.setLineDash([3,4]);c.strokeStyle='#ffffff40';c.lineWidth=1;const a=pr(0,y0),b=pr(0,pin);if(a&&b){c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([])}
+ {// your aim: a bright dashed arrow you can drag sideways
   const A=rad(k>0&&s.aim!=null?s.aim:aimDeg),L=Math.max(pin,40),ex=Math.sin(A)*L,ey=Math.cos(A)*L,a=pr(Math.sin(A)*1.5,Math.cos(A)*1.5),b=pr(ex,ey,EL*.9);
   if(k<=0){const tb=pr(0,0,.25),ts=pr(0,0);if(tb&&ts){c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(ts[0],ts[1],Math.max(3,ts[2]*.35),Math.max(1.2,ts[2]*.12),0,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(tb[0],tb[1],Math.max(3,tb[2]*.25),0,7);c.fill()}}
   if(a&&b){c.setLineDash([6,5]);c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([]);const g=Math.atan2(b[1]-a[1],b[0]-a[0]);c.fillStyle='#fff';c.beginPath();c.moveTo(b[0]+Math.cos(g)*9,b[1]+Math.sin(g)*9);c.lineTo(b[0]+Math.cos(g+2.5)*8,b[1]+Math.sin(g+2.5)*8);c.lineTo(b[0]+Math.cos(g-2.5)*8,b[1]+Math.sin(g-2.5)*8);c.fill()}
   if(k<=0){const ad=Math.round(aimDeg);c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.roundRect?c.roundRect(W/2-74,H-34,148,24,12):c.rect(W/2-74,H-34,148,24);c.fill();c.fillStyle='#fff';c.font='700 12px Archivo,sans-serif';c.textAlign='center';c.fillText(`Aim ${ad?Math.abs(ad)+'° '+(ad>0?'right':'left'):'straight'}`,W/2,H-18);for(const sd of[-1,1]){const x=W/2+sd*62,y=H-22;c.beginPath();c.moveTo(x+sd*5,y);c.lineTo(x-sd*2,y-5);c.lineTo(x-sd*2,y+5);c.closePath();c.fill()}}
- }else{
- c.setLineDash([3,4]);c.strokeStyle='#ffffff40';c.lineWidth=1;const a=pr(0,y0),b=pr(0,pin);if(a&&b){c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([]);}
+ }
  // flag
  const fb=pr(PX,PY,EL),ft=pr(PX,PY,EL+2.4);if(fb&&ft){c.fillStyle='#111';c.beginPath();c.ellipse(fb[0],fb[1],Math.max(1.5,fb[2]*.12),Math.max(.8,fb[2]*.04),0,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=Math.max(1,fb[2]*.05);c.beginPath();c.moveTo(fb[0],fb[1]);c.lineTo(ft[0],ft[1]);c.stroke();const fd=Math.abs(wc)<.4?1:Math.sign(wc),fl=pr(PX,PY,EL+1.9),fx=pr(PX+fd*(1.1+Math.sin(tm*8)*.08),PY,EL+2.15);if(fl&&fx){c.fillStyle='#ff4250';c.beginPath();c.moveTo(ft[0],ft[1]);c.lineTo(fx[0],fx[1]);c.lineTo(fl[0],fl[1]);c.fill()}}
  if(k<=0){windBadge(c,wa,wc,ws);return}
  // shadow on the ground, then the ball's path through the air
- const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=SH?rad(s.aim||0):0,
-  W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}return SH?[y*Math.sin(A)+x*Math.cos(A),y*Math.cos(A)-x*Math.sin(A),z+EL*t]:[x,y,z]};
+ const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=rad(s.aim||0),E1=ball3(sb,1),
+  W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}const[X,Y]=rot(x,y,A);return[X,Y,SH?z+EL*t:z]};
  for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
  const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const v=pr(x,y,air?h:0);if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
  c.lineCap='round';if(!SH)path(false,'rgba(0,0,0,.3)',1.5);
@@ -886,7 +897,7 @@ function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=
  windBadge(c,wa,wc,ws);
  if(k>=1&&sh){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2)*m,Math.max(2.5,sh[2]*.4)*m,0,0,7);c.stroke()}}else{c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}}
 // where the ball is (true scale, metres from the tee) at time t of the flight
-function flatXY(s,t){if(cur.shape&&s.ce!=null){const sb={...s,carry:s.ce,xm:1},A=rad(s.aim||0),tt=s.hitT!=null?Math.min(t,s.hitT):t,[x,y]=ball3(sb,tt);return[y*Math.sin(A)+x*Math.cos(A),y*Math.cos(A)-x*Math.sin(A)]}
+function flatXY(s,t){if(s.aim!=null&&s.ce!=null){const sb={...s,carry:s.ce,xm:1},A=rad(s.aim||0),tt=s.hitT!=null?Math.min(t,s.hitT):t,[x,y]=ball3(sb,tt);return[y*Math.sin(A)+x*Math.cos(A),y*Math.cos(A)-x*Math.sin(A)]}
  const[x,y]=ball3({...s,xm:1},t);return[x,y]}
 let topMap=null;
 function renderTop(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
@@ -918,8 +929,8 @@ function renderTop(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePix
  // flag
  {const v=M(PX,PY);c.fillStyle='#111';c.beginPath();c.arc(v[0],v[1],2.2,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(v[0],v[1]-14);c.stroke();c.fillStyle='#ff4250';c.beginPath();c.moveTo(v[0],v[1]-14);c.lineTo(v[0]+9,v[1]-11);c.lineTo(v[0],v[1]-8);c.fill()}
  // aim (shaped holes) or the target line
- {const A=rad(SH?(k>0&&s.aim!=null?s.aim:aimDeg):0),L=Math.hypot(PX,PY),a=M(0,0),b=M(Math.sin(A)*L,Math.cos(A)*L);c.setLineDash([6,5]);c.strokeStyle=SH?'rgba(255,255,255,.9)':'rgba(255,255,255,.35)';c.lineWidth=SH?2:1;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([]);
-  if(SH){const g=Math.atan2(b[1]-a[1],b[0]-a[0]);c.fillStyle='#fff';c.beginPath();c.moveTo(b[0]+Math.cos(g)*9,b[1]+Math.sin(g)*9);c.lineTo(b[0]+Math.cos(g+2.5)*8,b[1]+Math.sin(g+2.5)*8);c.lineTo(b[0]+Math.cos(g-2.5)*8,b[1]+Math.sin(g-2.5)*8);c.fill()}}
+ {const A=rad(k>0&&s.aim!=null?s.aim:aimDeg),L=Math.hypot(PX,PY),a=M(0,0),b=M(Math.sin(A)*L,Math.cos(A)*L);if(!SH){const p=M(PX,PY);c.setLineDash([3,4]);c.strokeStyle='rgba(255,255,255,.3)';c.lineWidth=1;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(p[0],p[1]);c.stroke()}c.setLineDash([6,5]);c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([]);
+  {const g=Math.atan2(b[1]-a[1],b[0]-a[0]);c.fillStyle='#fff';c.beginPath();c.moveTo(b[0]+Math.cos(g)*9,b[1]+Math.sin(g)*9);c.lineTo(b[0]+Math.cos(g+2.5)*8,b[1]+Math.sin(g+2.5)*8);c.lineTo(b[0]+Math.cos(g-2.5)*8,b[1]+Math.sin(g-2.5)*8);c.fill()}}
  // the shot
  if(k>0&&s.carry!=null){const N=Math.max(2,Math.round(k*60)),P=[];for(let i=0;i<=N;i++)P.push(M(...flatXY(s,k*i/N)));
   c.lineCap='round';c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=4;c.beginPath();P.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.stroke();
@@ -932,7 +943,7 @@ function windBadge(c,wa,wc,ws){c.save();c.translate(30,30);c.fillStyle='rgba(0,0
  if(ws>=.5){c.rotate(Math.atan2(-wa,wc));c.strokeStyle='#fff';c.fillStyle='#fff';c.lineWidth=2.5;c.beginPath();c.moveTo(-11,0);c.lineTo(7,0);c.stroke();c.beginPath();c.moveTo(13,0);c.lineTo(4,-6);c.lineTo(4,6);c.fill()}
  c.restore();c.fillStyle='#fff';c.font='800 11px Archivo,sans-serif';c.textAlign='center';c.fillText(ws<.5?'calm':(YD?(ws*2.237).toFixed(0)+' mph':ws.toFixed(0)+' m/s'),30,66)}
 // the camera starts behind the tee, waits for the ball to climb, then tracks it down the fairway
-const camAt=(s,k)=>{const lx=Math.abs(ball3(s,1)[0]),end=cur.shape?Math.max(-30,Math.min(s.Y!=null?s.Y:s.carry,pinXY(cur)[1])*.4-25):Math.max(-30,Math.min(s.carry,cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75),c0=camStart();return c0+(Math.max(end,c0)-c0)*(e*e*(3-2*e))};
+const camAt=(s,k)=>{const lx=Math.abs(s.X!=null?s.X:ball3(s,1)[0]),end=cur.shape?Math.max(-30,Math.min(s.Y!=null?s.Y:s.carry,pinXY(cur)[1])*.4-25):Math.max(-30,Math.min(s.carry,cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75),c0=camStart();return c0+(Math.max(end,c0)-c0)*(e*e*(3-2*e))};
 const camStart=()=>cur&&cur.shape?-70:-30;
 let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(full&&((odd^=1)||(fsV=='x'&&fsT==1))))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
 function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3000,t0=performance.now();
