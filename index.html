@@ -124,7 +124,7 @@ const holeDesc=c=>{if(!c.shape)return'';const{th,el}=c.shape,a=Math.abs(th)<3?'S
 const testerHTML=()=>isTester()&&online?`<h2 style="margin-top:22px">Tester modes</h2><p class="note">Only testers can see these. Unlimited goes on random holes, nothing is saved.</p><button id="m1">Odd bag: 3 random clubs</button><button id="m2">Shaped holes: doglegs and slopes</button>`:'';
 function startMode(m){mode=m;begin(true)}
 /* water: a pond somewhere around the green. x = metres right of the pin, y = metres past it */
-const PONDS=[[-18,-16,7,6,'front left of the green'],[18,-16,7,6,'front right of the green'],[-24,2,6,10,'left of the green'],[24,2,6,10,'right of the green'],[-16,19,7,6,'back left of the green'],[16,19,7,6,'back right of the green']];
+const PONDS=[[-12,-23,12,6,'front left of the green'],[12,-23,12,6,'front right of the green'],[-25,0,7,11,'left of the green'],[25,0,7,11,'right of the green'],[-12,24,12,6,'back left of the green'],[12,24,12,6,'back right of the green']];
 function addWater(c,seed){const r=rngFrom('water-'+seed),[x,y,rx,ry,where]=PONDS[Math.floor(r()*PONDS.length)];c.water={x,y,rx,ry,where};return c}
 const inWater=(c,side,long)=>!!(c&&c.water)&&((side-c.water.x)/c.water.rx)**2+((long-c.water.y)/c.water.ry)**2<1;
 const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-time averages
@@ -432,7 +432,7 @@ let replaying=false;async function replay(s){if(replaying)return;replaying=true;
 /* ball flight: top-down, tee at the bottom, sideways movement drawn 3x so draws and fades are easy to see */
 const shapeName=s=>{const f=s.face;return Math.abs(f)<1.5?'Straight':f>0?(f>7?'Slice':'Fade'):(f<-7?'Hook':'Draw')};
 function shapeLine(s){const n=shapeName(s),c=Math.abs(s.curve),w=s.drift;let t=n=='Straight'?'Hit it straight':`${n}: curved ${U(c)} ${s.curve>0?'right':'left'}`;if(Math.abs(w)>=1)t+=` · wind pushed it ${U(Math.abs(w))} ${w>0?'right':'left'}`;return t}
-/* 3D ball flight: a TV camera behind the tee looking down the hole. Sideways movement is doubled so shapes read clearly. */
+/* 3D ball flight: a TV camera behind the tee looking down the hole, drawn at true scale so it matches the top-down map. */
 let fcShot=null;
 // the hole from the tee before the shot: flag, distance markers and the wind blowing
 /* view switch: the 3D view from the tee, or a top-down map of the whole hole. Icons like a video player's. */
@@ -444,7 +444,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.zbtn');if(!b)re
  document.querySelectorAll('.zbtn').forEach(x=>{x.innerHTML=zIcon();x.setAttribute('aria-label',topView?'Zoom in to the 3D view':'Zoom out to the top-down map')});const f=$('fc');if(f)f.classList.toggle('top',topView)});
 function holePreview(){fcShot={s:{carry:cur.pin,curve:0,drift:0,face:0},still:false};return`<div class="fwrap"><canvas id="fc" class="flight pre${topView?' top':''}" role="img" aria-label="The hole from the tee: ${esc(windTxt(cur.wind))}"></canvas>${zBtn()}</div>`}
 function flightSVG(s,still){fcShot={s,still};return`<div class="fwrap"><canvas id="fc" class="flight${topView?' top':''}" role="img" aria-label="${shapeName(s)} ball flight"></canvas>${zBtn()}</div>`}
-const ball3=(s,t)=>{const x=(s.xm||2)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s.carry*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
+const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s.carry*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
 function renderFlight(cv,s,k,camY){if(topView&&cv.id==='fc')return renderTop(cv,s,k);const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
  const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=H*(SH?.25:.4),f=W*1.25,CH=SH?20:12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:0;
  const camX=SH&&s.X!=null?s.X*Math.max(0,Math.min(1,(camY+70)/(Math.max(s.Y,1)+70))):0;
@@ -483,7 +483,7 @@ function renderFlight(cv,s,k,camY){if(topView&&cv.id==='fc')return renderTop(cv,
  }else{
  quad([[-fw,y0],[fw,y0],[fw,far],[-fw,far]],'#2f8a4c');
  for(let y=Math.ceil(y0/40)*40;y<far;y+=40)quad([[-fw,Math.max(y,y0)],[fw,Math.max(y,y0)],[fw,Math.min(y+20,far)],[-fw,Math.min(y+20,far)]],'#34965a');}
- if(!SH&&cur.water){const w=cur.water;pond(w.x,pin+w.y,w.rx,w.ry,0,2)}
+ if(!SH&&cur.water){const w=cur.water;pond(w.x,pin+w.y,w.rx,w.ry,0,1)}
  disc(PX,PY,16.5,'#3aa860',EL);disc(PX,PY,14,'#4cc36e',EL);
  if(SH){// trees: trunk plus a layered crown, far ones first
   const tree=(tr)=>{const b=pr(tr.x,tr.y),t=pr(tr.x,tr.y,tr.h);if(!b||!t)return;const hgt=b[1]-t[1],rw=Math.max(2,tr.r*b[2]);
