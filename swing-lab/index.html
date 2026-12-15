@@ -98,8 +98,6 @@ const L = SwingLab;
 const YD = (() => { try { return localStorage.getItem('dp_units') !== 'm'; } catch (e) { return true; } })();
 const UNIT = YD ? 'yd' : 'm', toU = m => YD ? m * 1.0936 : m;
 const CLUBS = [['Driver', 250], ['3 wood', 225], ['Hybrid', 205], ['5 iron', 185], ['7 iron', 165], ['9 iron', 140], ['PW', 115], ['SW', 90], ['LW', 65]].map(([n, y]) => [n, y * .9144]);
-// iPhones and iPads (including iPads that call themselves a Mac) report rotation in a different order
-const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let hand = 1; try { hand = +(localStorage.getItem('lab_hand') || 1); } catch (e) {}
 
 /* ---------- small helpers ---------- */
@@ -162,7 +160,7 @@ function loop(now) {
     if (noGyro) { status('This phone has no gyroscope, so the lab can’t track the club.'); }
     else {
       status('Swing recorded. Tap to record another');
-      show({ v: 1, hand, axes: APPLE ? 'xyz' : 'zxy', tArm, tEnd: tEndDet, at: new Date().toISOString(), ua: navigator.userAgent, samples: buf.filter(s => s.t >= tArm - 600) });
+      show({ v: 1, hand, tArm, tEnd: tEndDet, at: new Date().toISOString(), ua: navigator.userAgent, samples: buf.filter(s => s.t >= tArm - 600) });
     }
   }
   if (playing) stepPlay(now);
@@ -243,7 +241,7 @@ function renderQual() {
     ['Impact found by the club swinging back through address', A.impact.found ? 'Yes' : 'No, best guess used'],
     ['Movement while holding still', `${A.stillMove.toFixed(2)} m/s²`],
     ['Gravity reported upside down (normal on some phones)', A.gravityFlipped ? 'Yes' : 'No'],
-    ['How this phone reports rotation', (A.axes === 'xyz' ? 'iPhone order (x, y, z)' : 'Standard order (z, x, y)') + (A.gyroSign < 0 ? ', reversed' : '') + (A.gyroGuessed ? ', picked by the tracking check' : '')],
+    ['How this phone reports rotation', (A.axes === 'xyz' ? 'x, y, z order (usual)' : 'z, x, y order') + (A.gyroSign < 0 ? ', reversed' : '') + (A.gyroGuessed ? ', picked by the tracking check' : '')],
     ['Phone', rec.demo ? 'Made-up swing' : (rec.ua || '').replace(/^Mozilla\/5\.0 /, '').slice(0, 80)],
   ];
   $('qual').innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
@@ -352,7 +350,7 @@ function renderShot() {
     `<b>Start line:</b> ${M.startFace} × face (${deg(A.face)}) + ${M.startPath} × path (${deg(A.path)}) = ${deg(S.start)}, so the ball is ${side(S.startSide)} of the target line by landing if it didn't curve.`,
     `<b>Curve:</b> ${M.curveK} × sin(face-to-path ${deg(A.faceToPath)}) × carry = ${side(S.curve)}.`,
     `<b>Finish (new model):</b> ${side(S.side)} of the target line, carrying ${d(S.carry)}. Shape: ${shapeName(S).toLowerCase()}.`,
-    `<b>Current game, same swing:</b> twist ${A.old.twist.toFixed(0)}° × 0.045 = face ${deg(A.old.face)} (limited to ±5°), curving it ${side(S.old.curve)}. It has no start line, so every shot starts at the target.${A.axes === 'xyz' ? ' On iPhones the game’s twist reading is really spin about the screen, which is mostly the swing itself, not twist about the shaft.' : ''}`,
+    `<b>Current game, same swing:</b> twist ${A.old.twist.toFixed(0)}° × 0.045 = face ${deg(A.old.face)} (limited to ±5°), curving it ${side(S.old.curve)}. It has no start line, so every shot starts at the target. Note the game’s twist reading (gamma) is really spin about the screen axis, which is mostly the swing itself, not twist about the shaft.`,
     `Angles here are + for right of target. In the game, wind, ±3% carry and a random face wobble of ±1° (more when over-swinging) go on top. They're left out here so you only see the swing.`,
   ].map(s => `<li>${s}</li>`).join('');
   drawFlight(S, cd);

@@ -65,12 +65,12 @@
     return qnorm(q);
   }
 
-  // rotationRate (deg/s) -> device-frame vector (rad/s). Browsers disagree on which reading is which axis:
-  //   'zxy' (the standard, Chrome on Android): alpha = about z, beta = about x, gamma = about y
-  //   'xyz' (Safari's iOS code, so every iPhone browser): alpha = about x, beta = about y, gamma = about z
+  // rotationRate (deg/s) -> device-frame vector (rad/s).
+  //   'xyz': alpha = about x, beta = about y, gamma = about z. This is what both Chrome (device_motion_event_pump.cc)
+  //          and Safari on iOS (WebCoreMotionManager.mm) actually send, so it's the default for every phone.
+  //   'zxy': alpha = about z, beta = about x, gamma = about y, as the spec's wording suggests. Kept only as a fallback.
   const RATE = { zxy: r => [r[1] * D, r[2] * D, r[0] * D], xyz: r => [r[0] * D, r[1] * D, r[2] * D] };
-  const isApple = ua => /iPhone|iPad|iPod/.test(ua || '');
-  const axesFor = rec => rec.axes || (isApple(rec.ua) ? 'xyz' : 'zxy');
+  const axesFor = () => 'xyz';
   const SHAFT = [0, -1, 0];  // out of the bottom of the phone, towards the ball
   const FACE = [0, 0, 1];    // out of the screen
 
@@ -295,9 +295,10 @@
       const acc = mul(add(sub(pos(t + h), mul(pos(t), 2)), pos(t - h)), 1 / (h * h));
       const aD = qrot(qconj(q), acc), gD = qrot(qconj(q), add(acc, [0, 0, G]));
       const n3 = () => noise * rnd();
-      // iPhone-style output: rotation readings in x, y, z order and gravity the other way round
-      const r = o.ios ? [wb[0] / D + gyroBias[0] + n3(), wb[1] / D + gyroBias[1] + n3(), wb[2] / D + gyroBias[2] + n3()]
-                      : [wb[2] / D + gyroBias[0] + n3(), wb[0] / D + gyroBias[1] + n3(), wb[1] / D + gyroBias[2] + n3()];
+      // rotation readings in x, y, z order like real browsers; o.specOrder gives the z, x, y order instead.
+      // o.ios also reports gravity the other way round, as iPhones do
+      const r = !o.specOrder ? [wb[0] / D + gyroBias[0] + n3(), wb[1] / D + gyroBias[1] + n3(), wb[2] / D + gyroBias[2] + n3()]
+                             : [wb[2] / D + gyroBias[0] + n3(), wb[0] / D + gyroBias[1] + n3(), wb[1] / D + gyroBias[2] + n3()];
       const gOut = o.flipGravity || o.ios ? mul(gD, -1) : gD;
       samples.push({ t: Math.round(t * 1000 * 100) / 100, iv: 1000 / hz, g: gOut, a: aD, r, lin: len(aD) });
     }
