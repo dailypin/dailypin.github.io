@@ -28,6 +28,7 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="config.js?v=3"></script>
+<script src="swing-guide.js?v=1" defer></script>
 </head><body>
 <style>
 #top{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:14px;font-weight:600;gap:8px}
@@ -62,6 +63,11 @@ tr.tap{cursor:pointer}tr.tap td.n::after{content:' ▶';color:var(--dim);font-si
 #pv{position:fixed;inset:0;z-index:9;background:rgba(6,20,12,.92);display:flex;align-items:center;justify-content:center;padding:16px}
 #pv .bx{background:var(--bg);border-radius:20px;padding:16px;width:min(380px,100%);box-shadow:0 0 0 2px var(--line);display:flex;flex-direction:column;gap:8px;text-align:center}
 #pv h2{margin:0}#pv p{margin:0;color:var(--dim)}
+.howto{position:fixed;inset:0;z-index:9;background:rgba(6,20,12,.88);display:flex;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));overflow:auto}
+.howto .bx{margin:auto;width:min(390px,100%);background:var(--bg);border-radius:20px;box-shadow:0 0 0 2px var(--line);overflow:hidden}
+.howto svg{display:block;width:100%;height:min(360px,44vh);height:min(360px,44dvh);background:#0d2a1a}
+.howto .tx{padding:18px;display:flex;flex-direction:column;gap:10px}.howto h2{font-size:27px;margin:0;text-wrap:balance}.howto p{margin:0 0 6px;color:var(--dim);font-size:17px}
+@media (max-height:640px){.howto svg{height:36vh}.howto .tx{padding:12px 14px;gap:8px}.howto h2{font-size:21px}.howto p{font-size:15px;margin:0}.howto button{min-height:46px}}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}.tabs button{min-height:44px;font-size:15px}.tabs button.on{background:#fff;color:#0d2a1a}
 .rank{font:20px/1.2 'Archivo Black',sans-serif;color:var(--ink)!important;text-align:center;margin:8px 0!important}.rank b{color:var(--gold)}
 .note{font-size:13px;color:var(--dim)}
@@ -323,7 +329,7 @@ async function startShot(){const b=$('go');if(b)b.disabled=true;await askMotion(
 // a started shot survives going back or reloading for as long as the server keeps it open (10 minutes)
 const savedTok=()=>{try{const v=JSON.parse(LS('dp_tok')||'null');return v&&v.day==DAY&&Date.now()-v.t<9.5*6e4?v:null}catch(e){return null}};
 const clearTok=()=>{try{localStorage.removeItem('dp_tok')}catch(e){}};
-addEventListener('popstate',()=>{if(token&&!practice&&(phase=='idle'||phase=='address'||phase=='swing')){history.pushState({shot:1},'');begin(false)}});
+addEventListener('popstate',()=>{if(token&&!practice&&(phase=='idle'||phase=='address'||phase=='swing'||phase=='howto')){closeHow();phase='idle';history.pushState({shot:1},'');begin(false)}});
 addEventListener('beforeunload',e=>{if(token&&!practice&&pending==null){e.preventDefault();e.returnValue=''}});
 const ord=n=>n+(['th','st','nd','rd'][(n%100-20)%10]||['th','st','nd','rd'][n%100]||'th');
 const monday=()=>{const d=new Date(DAY+'T00:00:00Z'),w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-w);return d.toISOString().slice(0,10)};
@@ -397,7 +403,15 @@ async function begin(pr){practice=pr;aimDeg=0;cur=pr?(mode=='odd'?(k=>addWater(o
  {const fc=$('fc');if(cur.shape&&fc){fc.style.touchAction='none';fc.style.cursor='ew-resize';let x0=null,a0=0;const toMap=e=>{const r=fc.getBoundingClientRect(),m=topMap;if(!m)return;const wx=(e.clientX-r.left-m.W/2)/m.sc+m.cx,wy=(m.H-m.oy-(e.clientY-r.top))/m.sc+m.y0;if(wy>2)aimDeg=Math.max(-40,Math.min(40,Math.atan2(wx,wy)*180/Math.PI))};
   fc.onpointerdown=e=>{x0=e.clientX;a0=aimDeg;try{fc.setPointerCapture(e.pointerId)}catch(_){}if(topView)toMap(e)};fc.onpointermove=e=>{if(x0==null)return;if(topView)toMap(e);else aimDeg=Math.max(-30,Math.min(30,a0+(e.clientX-x0)*.15))};fc.onpointerup=fc.onpointercancel=()=>{x0=null}}}
  setTimeout(()=>{if(!motOK)P(`<div class="warn">This page isn't getting your phone's motion sensors. Open it in Safari or Chrome on your phone and allow motion access.${pr?'':' Today\'s shot is already used, sorry.'}</div><button class="main" id="bk">Back</button>`)||($('bk').onclick=()=>{token=null;home()})},900)}
-function address(i){club=i;phase='address';steady=0;P(`<div id="msg">${bag()[i][0]}</div><p style="text-align:center">Grip the phone like a club and hold still.</p><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>`)}
+function address(i){club=i;phase='address';steady=0;P(`<div id="msg">${bag()[i][0]}</div><p style="text-align:center">Grip the phone like a club and hold still.</p><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}`);
+ if(!calib){$('hs').onclick=()=>{if(phase=='address')howTo()};if(LS('dp_howto')!='off')howTo()}}
+/* how-to-swing pop-up: the game waits (phase 'howto') until it's closed, so the ring can't fill while someone is reading */
+let howStop=null;
+function closeHow(){const o=$('how');if(howStop){howStop();howStop=null}if(o)o.remove()}
+function howTo(){closeHow();phase='howto';steady=0;const a=$('arc');if(a)a.style.strokeDashoffset=276.5;const o=document.createElement('div');o.id='how';o.className='howto';
+ o.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-labelledby="howh"><svg viewBox="-6 -20 322 324" role="img" aria-label="A golfer holding a phone in both hands and making a full golf swing"></svg><div class="tx"><h2 id="howh">Swing your phone like a golf club</h2><p>Hold still until the ring fills. When it says Swing, make this move and keep a firm grip on your phone.</p><button class="main" id="howok">Okay, I'm ready</button><button id="howoff">Don't show me again</button></div></div>`;
+ document.body.appendChild(o);if(window.SwingGuide)howStop=SwingGuide.play(o.querySelector('svg'));
+ const done=()=>{closeHow();if(phase=='howto'){phase='address';steady=0}};$('howok').onclick=done;$('howoff').onclick=()=>{LSset('dp_howto','off');done()};$('howok').focus({preventScroll:true})}
 const getCal=()=>null;
 function swingPower(s){const c=getCal(),g=s.gpk||0;const p=c?.85*Math.max(s.peak/c.a,g/c.g):Math.max((s.peak-6)/19,(g-150)/950);return Math.max(0,p)}
 let calib=null;
