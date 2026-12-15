@@ -65,8 +65,12 @@
     return qnorm(q);
   }
 
-  // rotationRate {alpha: about z, beta: about x, gamma: about y} in deg/s -> device-frame vector in rad/s
-  const rate = r => [r[1] * D, r[2] * D, r[0] * D];
+  // rotationRate (deg/s) -> device-frame vector (rad/s). Browsers disagree on which reading is which axis:
+  //   'zxy' (the standard, Chrome on Android): alpha = about z, beta = about x, gamma = about y
+  //   'xyz' (Safari's iOS code, so every iPhone browser): alpha = about x, beta = about y, gamma = about z
+  const RATE = { zxy: r => [r[1] * D, r[2] * D, r[0] * D], xyz: r => [r[0] * D, r[1] * D, r[2] * D] };
+  const isApple = ua => /iPhone|iPad|iPod/.test(ua || '');
+  const axesFor = rec => rec.axes || (isApple(rec.ua) ? 'xyz' : 'zxy');
   const SHAFT = [0, -1, 0];  // out of the bottom of the phone, towards the ball
   const FACE = [0, 0, 1];    // out of the screen
 
@@ -110,17 +114,26 @@
     let gSign = 1, U = norm(mean(still.map(s => s.g)));
     if (U[1] < 0) { U = mul(U, -1); gSign = -1; }
     if (U[1] < 0.3) warnings.push('The phone was nearly flat at address. Hold it upright like a grip, top end at your hands.');
-    let bias = mean(still.map(s => rate(s.r)));
-    if (len(bias) > 5 * D) { bias = [0, 0, 0]; warnings.push('The phone moved while you were holding still, so readings may drift.'); }
     const stillMove = Math.max(...still.map(s => s.lin || 0));
-
-    const run = gyroSign => track(S, i0, U, bias, gyroSign, hand, stepMs, gSign, rec);
-    let A = run(1);
+    let moved = false;
+    const run = (axes, gyroSign) => {
+      let bias = mean(still.map(s => RATE[axes](s.r)));
+      if (len(bias) > 5 * D) { bias = [0, 0, 0]; moved = true; }
+      const R = track(S, i0, U, bias, gyroSign, hand, stepMs, gSign, rec, RATE[axes]);
+      R.axes = axes; R.gyroSign = gyroSign; return R;
+    };
+    const axes0 = axesFor(rec);
+    let A = run(axes0, 1);
     if (A.error) return A;
+    // if the tracking check is poor, try the other ways a phone might report rotation and keep whichever tracks best
     if (A.check != null && A.check > 30) {
-      const B = run(-1);
-      if (!B.error && B.check != null && B.check < 15) { B.gyroFlipped = true; A = B; warnings.push('This phone reports rotation the other way round, so it was flipped.'); }
+      for (const [ax, sg] of [[axes0, -1], [axes0 === 'xyz' ? 'zxy' : 'xyz', 1], [axes0 === 'xyz' ? 'zxy' : 'xyz', -1]]) {
+        const B = run(ax, sg);
+        if (!B.error && B.check != null && B.check < A.check) A = B;
+      }
+      if (A.axes !== axes0 || A.gyroSign !== 1) { A.gyroGuessed = true; warnings.push('This phone reported rotation in an unexpected way. The lab picked the reading that tracked best.'); }
     }
+    if (moved) warnings.push('The phone moved while you were holding still, so readings may drift.');
     if (A.check != null && A.check > 20) warnings.push(`Tracking check is ${A.check.toFixed(0)}° out, so treat these numbers with caution.`);
     if (A.maxSpin > 1900) warnings.push(`Spin reached ${A.maxSpin.toFixed(0)}°/s, near what most phone gyros can measure. Readings may have been cut off.`);
     if (A.returnErr > 25) warnings.push(`The club came back ${A.returnErr.toFixed(0)}° away from where it started, so impact is a best guess.`);
@@ -135,7 +148,7 @@
     return A;
   }
 
-  function track(S, i0, Ud, bias, gyroSign, hand, stepMs, gSign, rec) {
+  function track(S, i0, Ud, bias, gyroSign, hand, stepMs, gSign, rec, rate) {
     // world axes in device coordinates at address
     const s0d = SHAFT;
     let toBall = sub(s0d, mul(Ud, dot(s0d, Ud)));
@@ -281,12 +294,15 @@
       const wb = mul(ax, (dq[0] < 0 ? ang - 2 * Math.PI : ang) / (2 * h));     // body rate, rad/s
       const acc = mul(add(sub(pos(t + h), mul(pos(t), 2)), pos(t - h)), 1 / (h * h));
       const aD = qrot(qconj(q), acc), gD = qrot(qconj(q), add(acc, [0, 0, G]));
-      const r = [wb[2] / D + gyroBias[0] + noise * rnd(), wb[0] / D + gyroBias[1] + noise * rnd(), wb[1] / D + gyroBias[2] + noise * rnd()];
-      const gOut = o.flipGravity ? mul(gD, -1) : gD;
+      const n3 = () => noise * rnd();
+      // iPhone-style output: rotation readings in x, y, z order and gravity the other way round
+      const r = o.ios ? [wb[0] / D + gyroBias[0] + n3(), wb[1] / D + gyroBias[1] + n3(), wb[2] / D + gyroBias[2] + n3()]
+                      : [wb[2] / D + gyroBias[0] + n3(), wb[0] / D + gyroBias[1] + n3(), wb[1] / D + gyroBias[2] + n3()];
+      const gOut = o.flipGravity || o.ios ? mul(gD, -1) : gD;
       samples.push({ t: Math.round(t * 1000 * 100) / 100, iv: 1000 / hz, g: gOut, a: aD, r, lin: len(aD) });
     }
     return {
-      v: 1, demo: true, hand, tArm: Math.round(t1 * 1000) - 200, tEnd: Math.round((t4 + 0.5) * 1000), samples,
+      v: 1, demo: true, hand, ua: o.ios ? 'Made-up swing (iPhone) iPhone' : 'Made-up swing (Android)', tArm: Math.round(t1 * 1000) - 200, tEnd: Math.round((t4 + 0.5) * 1000), samples,
       truth: { path: hAng(d), face: hAng(qrot(pose(t3 + tDs * uImp), FACE)) - hAng(zD), faceToPath: (o.faceToPath || 0) },
     };
   }
