@@ -66,22 +66,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border
  <h2>On the range</h2>
  <label class="note" for="club">Club</label>
  <select id="club"></select>
- <label class="note" for="help" style="display:block;margin-top:12px">Help: <b id="helpv"></b></label>
- <input type="range" id="help" min="0" max="100" step="5">
- <p class="note">Moves the face part of the way towards the face that would finish on the target line. 0% is pure physics, 50% halves every miss sideways, 100% finishes every shot on the line. Distance still comes from how hard you swing.</p>
- <label class="note" for="fade" style="display:block;margin-top:12px">Help fades out on wild swings: <b id="fadev"></b></label>
- <input type="range" id="fade" min="2" max="20" step="1">
- <p class="note">Full help while the swing path is within this many degrees either way, fading to none at twice that. Beyond it the ball keeps its natural shape, so a comical in-to-out swing still hooks.</p>
- <label class="note" for="sens" style="display:block;margin-top:12px">Face sensitivity: <b id="sensv"></b></label>
- <input type="range" id="sens" min="10" max="100" step="5">
- <p class="note">A phone rolls far more freely in your hands than a clubhead, so only this share of the measured face counts. 100% is the face exactly as measured.</p>
- <label class="note" for="fmax" style="display:block;margin-top:12px">Biggest face angle: <b id="fmaxv"></b></label>
- <input type="range" id="fmax" min="2" max="30" step="1">
- <p class="note">A soft limit: small faces pass through almost unchanged, big ones level off towards this angle instead of sending the ball into the next field. Help is applied after this.</p>
+ <label class="note" for="lim" style="display:block;margin-top:12px">Face limit: <b id="limv"></b></label>
+ <input type="range" id="lim" min="1" max="20" step="1">
+ <p class="note">The one game rule on top of the physics. For your swing path there's a face that would have hit the target; this limits how far your face can be from it. Small errors pass through almost unchanged, a crazy face levels off, so the worst miss is capped. Shape still comes from your real path: in-to-out still draws or hooks, out-to-in still fades or slices. Lower is kinder.</p>
  <canvas id="cr" role="img" aria-label="The shot flying down a driving range, seen from behind the tee" style="margin-top:10px"></canvas>
  <div class="row" style="align-items:center"><button id="rplay">Hit it again</button></div>
- <div class="row"><label class="btn" for="ghostRaw" style="gap:8px;font-size:14px"><input type="checkbox" id="ghostRaw" checked style="width:20px;height:20px;accent-color:var(--blue)"> Without help</label><label class="btn" for="ghost" style="gap:8px;font-size:14px"><input type="checkbox" id="ghost" style="width:20px;height:20px;accent-color:var(--gold)"> Current game</label></div>
- <p class="note">Same swing, same model as the numbers: no wind and no randomness. The flag is at the club's full distance. The blue ball is the same swing with no help; the grey one is where the current game would send it.</p>
+ <div class="row"><label class="btn" for="ghostRaw" style="gap:8px;font-size:14px"><input type="checkbox" id="ghostRaw" checked style="width:20px;height:20px;accent-color:var(--blue)"> Without limit</label><label class="btn" for="ghost" style="gap:8px;font-size:14px"><input type="checkbox" id="ghost" style="width:20px;height:20px;accent-color:var(--gold)"> Current game</label></div>
+ <p class="note">Same swing, same model as the numbers: no wind and no randomness. The flag is at the club's full distance. The blue ball is the same swing with no limit (pure physics); the grey one is where the current game would send it.</p>
 
  <h2>Replay</h2>
  <div class="seg" role="group" aria-label="Camera"><button data-v="dtl">Down the line</button><button data-v="face">Face on</button><button data-v="top">From above</button></div>
@@ -225,7 +216,7 @@ function show(r) {
   renderNums(); renderWarn(); renderQual();
   const sc = $('scrub'); sc.min = A.i0; sc.max = Math.min(A.t.length - 1, A.iEnd + 6); sc.value = cur = A.impact.k;
   if (!$('club').options.length) { CLUBS.forEach(([n, d], i) => $('club').add(new Option(`${n} (${toU(d).toFixed(0)} ${UNIT})`, i))); $('club').value = 4; }
-  draw3(); drawTime(); renderShot(); startRange();
+  draw3(); drawTime(); renderShot(); startRange(); limLabel();
 }
 const dirWord = (v, pos, neg, d = 1) => Math.abs(v) < 0.5 ? `${fmt(Math.abs(v), d)}° (neutral)` : `${fmt(Math.abs(v), d)}° ${v > 0 ? pos : neg}`;
 
@@ -237,14 +228,13 @@ function shapeName(S) {
 }
 
 function renderNums() {
-  const h = hand, S = L.shot(A, CLUBS[+$('club').value || 4][1], HELP());
+  const h = hand, S = L.shot(A, CLUBS[+$('club').value || 4][1], LIM());
   const cards = [
     ['Swing path', dirWord(h * A.path, 'in-to-out', 'out-to-in'), 'Which way the club was travelling at impact', true],
     ['Face to target', dirWord(h * A.face, 'open', 'closed'), 'Where the face pointed at impact. Mostly sets the start line', true],
     ['Face to path', dirWord(h * A.faceToPath, 'open', 'closed'), 'Open to the path curves it away (fade), closed curves it in (draw)', true],
-    ['Face the game uses', dirWord(h * S.gameFace, 'open', 'closed'), `Measured ${dirWord(h * A.face, 'open', 'closed')}, scaled and softly limited`],
-    ['Face after help', dirWord(h * S.face, 'open', 'closed'), `${Math.round(S.used * 100)}% of the way to ${dirWord(h * S.ideal, 'open', 'closed')}, the face that finds the target`],
-    ['Shot shape', shapeName(S), `With ${Math.round(S.used * 100)}% help. Without: ${shapeName(S.raw).toLowerCase()}`],
+    ['Face error', dirWord(h * S.errorUsed, 'open', 'closed'), `How far the face was from the ${dirWord(h * S.ideal, 'open', 'closed')} that would hit the target. Measured ${dirWord(h * S.error, 'open', 'closed')}, limited towards ${S.limit}°`, true],
+    ['Shot shape', shapeName(S), `With the face limit. Without: ${shapeName(S.raw).toLowerCase()}`],
     ['Club speed', `${(A.clubSpeed * (YD ? 2.237 : 3.6)).toFixed(0)} ${YD ? 'mph' : 'km/h'}`, 'At the end of a 1 m virtual club'],
     ['Swing plane', `${A.planeAngle.toFixed(0)}°`, 'Tilt of the swing from the ground'],
     ['Attack angle', dirWord(A.attack, 'up', 'down'), 'Clubhead moving up or down at impact'],
@@ -362,19 +352,18 @@ function drawTime() {
 }
 
 /* ---------- shot breakdown ---------- */
-$('club').onchange = () => { renderNums(); renderShot(); startRange(); };
+$('club').onchange = () => { renderNums(); renderShot(); startRange(); limLabel(); };
 function renderShot() {
-  const [cn, cd] = CLUBS[+$('club').value], S = L.shot(A, cd, HELP()), M = L.MODEL, h = hand;
+  const [cn, cd] = CLUBS[+$('club').value], S = L.shot(A, cd, LIM()), M = L.MODEL, h = hand;
   const d = m => `${toU(Math.abs(m)).toFixed(1)} ${UNIT}`, side = m => Math.abs(toU(m)) < 0.5 ? 'on the target line' : `${d(m)} ${m > 0 ? 'right' : 'left'}`;
   const deg = v => `${fmt(v)}°`;
   const sideOf = m => Math.abs(toU(m)) < 0.5 ? 'on the target line' : `${side(m)} of the target line`;
   $('steps').innerHTML = [
     `<b>Power:</b> peak acceleration ${A.old.peakAccel.toFixed(1)} m/s² and peak spin ${A.old.peakSpin.toFixed(0)}°/s give power ${(S.power * 100).toFixed(0)}% (the current game's formula). Carry = ${cn} ${d(cd)} × (power ÷ 85%)<sup>0.9</sup>, capped at 112% = <b>${d(S.carry)}</b>.`,
-    `<b>Face:</b> measured ${deg(A.face)} × ${Math.round(+$('sens').value)}% sensitivity = ${deg(A.face * +$('sens').value / 100)}, softly limited towards ${$('fmax').value}° = <b>${deg(S.gameFace)}</b>.`,
-    `<b>Help:</b> with a ${deg(A.path)} path, a face of ${deg(S.ideal)} would finish on the target line. Help ${Math.round(S.help * 100)}%${S.share < 1 ? `, cut to ${Math.round(S.used * 100)}% because the path is ${fmt(Math.abs(A.path))}° off (it fades out on wild swings)` : ''}, moves the face from ${deg(S.gameFace)} to ${deg(S.face)}, so face-to-path goes from ${deg(S.raw.faceToPath)} to ${deg(S.faceToPath)}.`,
+    `<b>Face limit:</b> with a ${deg(A.path)} path, a face of ${deg(S.ideal)} would have finished on the target line. Your face (${deg(A.face)}) was ${deg(S.error)} from that, which levels off towards ${S.limit}° = <b>${deg(S.errorUsed)}</b>. So the face the game uses is ${deg(S.face)}.`,
     `<b>Start line:</b> ${M.startFace} × face (${deg(S.face)}) + ${M.startPath} × path (${deg(A.path)}) = ${deg(S.start)}, so by landing the ball would be ${sideOf(S.startSide)} if it didn't curve.`,
     `<b>Curve:</b> ${M.curveK} × sin(face-to-path ${deg(S.faceToPath)}) × carry = ${side(S.curve)}.`,
-    `<b>Finish (new model):</b> ${sideOf(S.side)}, carrying ${d(S.carry)}. Shape: ${shapeName(S).toLowerCase()}. With no help it would finish ${side(S.raw.side)}.`,
+    `<b>Finish (new model):</b> ${sideOf(S.side)}, carrying ${d(S.carry)}. Shape: ${shapeName(S).toLowerCase()}. With no face limit it would finish ${sideOf(S.raw.side)}.`,
     `<b>Current game, same swing:</b> twist ${A.old.twist.toFixed(0)}° × 0.045 = face ${deg(A.old.face)} (limited to ±5°), curving it ${side(S.old.curve)}. It has no start line, so every shot starts at the target. Note the game’s twist reading (gamma) is really spin about the screen axis, which is mostly the swing itself, not twist about the shaft.`,
     `Angles here are + for right of target. In the game, wind, ±3% carry and a random face wobble of ±1° (more when over-swinging) go on top. They're left out here so you only see the swing.`,
   ].map(s => `<li>${s}</li>`).join('');
@@ -416,19 +405,18 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let rng = { on: false, t0: 0 };
 function startRange() {
   if (!A) return;
-  const i = +$('club').value, S = L.shot(A, CLUBS[i][1], HELP());
+  const i = +$('club').value, S = L.shot(A, CLUBS[i][1], LIM());
   rng = { on: true, t0: REDUCED ? -1e9 : performance.now(), S, cd: CLUBS[i][1], name: CLUBS[i][0], apex: APEX[i], dur: 1600 + S.carry / 120 * 1000 };
   drawRange(performance.now());
 }
 $('rplay').onclick = startRange;
 $('ghost').onchange = $('ghostRaw').onchange = () => drawRange(performance.now());
-// help settings, kept between visits
-const HELP = () => ({ help: +$('help').value / 100, full: +$('fade').value, gone: 2 * +$('fade').value, sens: +$('sens').value / 100, max: +$('fmax').value });
-const helpLabels = () => { $('sensv').textContent = $('sens').value + '%'; $('fmaxv').textContent = $('fmax').value + '°'; $('helpv').textContent = $('help').value + '%'; $('fadev').textContent = `full help within ${$('fade').value}°, none beyond ${2 * $('fade').value}°`; };
-try { $('sens').value = localStorage.getItem('lab_sens') ?? Math.round(L.MODEL.faceSens * 100); $('fmax').value = localStorage.getItem('lab_fmax') ?? L.MODEL.faceMax; } catch (e) { $('sens').value = 40; $('fmax').value = 8; }
-try { $('help').value = localStorage.getItem('lab_help') ?? Math.round(L.MODEL.help * 100); $('fade').value = localStorage.getItem('lab_fade') ?? L.MODEL.helpFull; } catch (e) { $('help').value = 50; $('fade').value = 6; }
-helpLabels();
-$('help').oninput = $('fade').oninput = $('sens').oninput = $('fmax').oninput = () => { helpLabels(); try { localStorage.setItem('lab_sens', $('sens').value); localStorage.setItem('lab_fmax', $('fmax').value); localStorage.setItem('lab_help', $('help').value); localStorage.setItem('lab_fade', $('fade').value); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
+// face limit, kept between visits
+const LIM = () => ({ limit: +$('lim').value });
+try { $('lim').value = localStorage.getItem('lab_lim') ?? L.MODEL.faceLimit; } catch (e) { $('lim').value = 6; }
+const limLabel = () => { const S = A && L.shot(A, CLUBS[+$('club').value || 4][1], LIM()); $('limv').textContent = $('lim').value + '°' + (S ? ` (misses level off around ${toU(S.worst).toFixed(0)} ${UNIT} with this club and swing)` : ''); };
+limLabel();
+$('lim').oninput = () => { limLabel(); try { localStorage.setItem('lab_lim', $('lim').value); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
 // where the ball is a share u of the way through its flight (metres: x right, y down the range, z up)
 function ballAt(u, which) {
   const S = rng.S, F = which === 'old' ? null : which === 'raw' ? S.raw : S;
@@ -486,7 +474,7 @@ function drawRange(now) {
     x.font = '600 13px Archivo,sans-serif'; x.fillStyle = '#ffd23f';
     x.fillText(`Carry ${toU(S.carry).toFixed(0)} ${UNIT}, ${side(S.side)}`, 12, 42);
     let ly = 61;
-    if ($('ghostRaw').checked) { x.fillStyle = '#7fb7ff'; x.fillText(`No help: ${side(S.raw.side)}`, 12, ly); ly += 18; }
+    if ($('ghostRaw').checked) { x.fillStyle = '#7fb7ff'; x.fillText(`No limit: ${side(S.raw.side)}`, 12, ly); ly += 18; }
     if ($('ghost').checked) { x.fillStyle = '#a6c9b1'; x.fillText(`Current game: ${side(S.old.side)}`, 12, ly); }
   }
   if (u >= 1) rng.on = false;

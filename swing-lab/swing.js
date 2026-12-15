@@ -17,11 +17,7 @@
     startFace: 0.8,   // start line = startFace x face + startPath x path
     startPath: 0.2,
     curveK: 1.3,      // sideways curve at landing = curveK x sin(face-to-path) x carry
-    help: 0.5,        // game help: share of the way the face is moved towards the face that finishes on the target line
-    helpFull: 6,      // full help up to this much swing path (degrees either way)...
-    helpGone: 12,     // ...fading to no help by this much, so wild swings keep their natural shape
-    faceSens: 0.4,    // a phone rolls far more freely than a clubhead, so only this share of the measured face counts...
-    faceMax: 8,       // ...and big faces level off towards this many degrees instead of growing without end
+    faceLimit: 6,     // game limit: the face error levels off towards this many degrees, so a crazy face can't send the ball miles
   };
 
   /* ---------- vectors ---------- */
@@ -270,8 +266,8 @@
     const startSide = Math.sin(start * D) * carry, curve = MODEL.curveK * Math.sin(faceToPath * D) * carry;
     return { face, faceToPath, start, startSide, curve, side: startSide + curve };
   }
-  // The face that would finish exactly on the target line for this path: start line and curve cancel out.
-  // Finish offset grows steadily with face, so halve the range until it's found.
+  // The face that would finish exactly on the target line for this path (start line and curve cancel out).
+  // The finish moves steadily with the face, so halve the range until it's found.
   function idealFace(path) {
     const p = Math.max(-40, Math.min(40, path));
     const off = f => Math.sin((MODEL.startFace * f + MODEL.startPath * p) * D) + MODEL.curveK * Math.sin((f - p) * D);
@@ -279,31 +275,20 @@
     for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (off(m) > 0) hi = m; else lo = m; }
     return (lo + hi) / 2;
   }
-  // How much of the help applies for this path: all of it up to helpFull, none from helpGone, smooth in between.
-  function helpShare(path, full = MODEL.helpFull, gone = MODEL.helpGone) {
-    const a = Math.abs(path);
-    if (a <= full) return 1;
-    if (a >= gone) return 0;
-    const t = (a - full) / (gone - full);
-    return 1 - t * t * (3 - 2 * t);
-  }
-  // Game help: move the face part of the way towards the face that finds the target line.
-  // 0 = pure physics, 1 = every shot finishes on the target line (distance still comes from power).
-  // It never over-corrects, and it fades out on wild swing paths so a comical in-to-out swing still hooks.
-  // Face as the game uses it: scaled by faceSens, then softly limited so it levels off towards faceMax.
-  function gameFace(face, sens = MODEL.faceSens, max = MODEL.faceMax) {
-    const f = face * sens;
-    return max > 0 ? max * Math.tanh(f / max) : f;
-  }
+  // The one game rule on top of the physics: the face error (your face minus the face that would have hit the
+  // target with your path) is softly limited. Small errors pass through almost unchanged, a crazy face levels off,
+  // so the worst miss is capped. The real path still sets the shape, and a bigger limit never gives a smaller miss.
+  const soft = (x, max) => max > 0 ? max * Math.tanh(x / max) : x;
   function shot(A, clubM, o = {}) {
-    const help = o.help != null ? o.help : MODEL.help;
+    const limit = o.limit != null ? o.limit : MODEL.faceLimit;
     const eff = Math.min(A.old.power / 0.85, 1.12), carry = clubM * Math.pow(eff, 0.9);
-    const face = gameFace(A.face, o.sens, o.max);
-    const ideal = idealFace(A.path), share = helpShare(A.path, o.full, o.gone), used = help * share;
+    const ideal = idealFace(A.path), error = A.face - ideal, errorUsed = soft(error, limit);
     const oldCurve = Math.sin(A.old.face * D) * carry;
-    return Object.assign(flight(face + used * (ideal - face), A.path, carry), {
-      help, share, used, ideal, measuredFace: A.face, gameFace: face, power: A.old.power, eff, carry,
-      raw: flight(face, A.path, carry),
+    return Object.assign(flight(ideal + errorUsed, A.path, carry), {
+      limit, ideal, error, errorUsed, power: A.old.power, eff, carry,
+      raw: flight(A.face, A.path, carry),
+      // the biggest miss this limit allows with this club, for the label
+      worst: Math.abs(flight(limit, 0, carry).side),
       old: { face: A.old.face, curve: oldCurve, side: oldCurve },
     });
   }
@@ -360,6 +345,6 @@
     };
   }
 
-  const api = { MODEL, analyze, shot, idealFace, helpShare, gameFace, makeSwing, wrap };
+  const api = { MODEL, analyze, shot, idealFace, makeSwing, wrap };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SwingLab = api;
 })(typeof self !== 'undefined' ? self : this);
