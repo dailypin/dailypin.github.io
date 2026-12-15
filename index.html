@@ -96,8 +96,11 @@ body.full #msg{text-align:left;font-size:27px}#fsi p{font-size:15px;margin-top:4
 #fsb tr.tap td.n::after{content:none}#fsb tr.tap td.n b::after{content:' ▶';color:var(--dim);font-size:10px}
 #fsb tr.me td{position:sticky;top:0;bottom:0;z-index:1;background:var(--gold);color:#0d2a1a;border-bottom:0}#fsb tr.me td.n small,#fsb tr.me td.n b::after{color:#3a3a12}#fsb tr.me td:first-child{border-radius:14px 0 0 14px}#fsb tr.me td:last-child{border-radius:0 14px 14px 0}
 body.full #top,body.full #big,body.full #sub,#fsi,#fsa,#fsh{transition:opacity .25s ease,transform .55s cubic-bezier(.22,1,.36,1),visibility 0s}
-#fsb{transition:transform .55s cubic-bezier(.22,1,.36,1),visibility 0s}
-body.full:not(.vb) #fsh{opacity:0;visibility:hidden;transform:translateY(40px);transition-delay:0s,0s,.3s}body.full:not(.vb) #fsb{transform:translateY(100%);visibility:hidden;transition-delay:0s,.55s}
+#fsb{transition:transform .55s cubic-bezier(.22,1,.36,1),visibility 0s,top .5s cubic-bezier(.22,1,.36,1),padding-top .5s cubic-bezier(.22,1,.36,1),border-radius .5s}
+/* pulled up again: the leaderboard covers the hole, with its title on top */
+body.vx #fsh{z-index:3}body.vx #fsb{border-radius:0}
+#fsgr{background:none;min-height:24px;height:24px;margin:-6px 0 0;padding:0;touch-action:none;display:flex;align-items:center;justify-content:center}#fsgr::before{content:'';width:40px;height:5px;border-radius:3px;background:#5f8a70}#fsb .tabs{margin-top:0;touch-action:none}
+body.full:not(.vb) #fsh{opacity:0;visibility:hidden;transform:translateY(40px);transition-delay:0s,0s,.3s}body.full:not(.vb) #fsb{transform:translateY(100%);visibility:hidden;transition-delay:0s,.55s,0s,0s,0s}
 body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;transition-delay:0s,0s,.3s}body.full.vb :is(#top,#big,#sub,#fsi,#fsa){transform:translateY(-50px)}
 #pv.bot{align-items:flex-end;padding:0;background:rgba(6,20,12,.5);touch-action:none;animation:fsf .25s}#pv.bot .bx{width:100%;max-width:560px;border-radius:24px 24px 0 0;box-shadow:none;text-align:left;padding:10px 24px max(28px,env(safe-area-inset-bottom));gap:16px;animation:fsu .45s cubic-bezier(.22,1,.36,1)}
 @keyframes fsf{from{opacity:0}}@keyframes fsu{from{transform:translateY(100%)}}
@@ -356,13 +359,16 @@ async function home(){practice=false;mode=null;cur=TODAY;phase='idle';viewTag='h
 /* full-screen result: after today's shot the real hole fills the screen. Swipe up for the leaderboard, down to come back.
    Phones without the 3D hole keep the older page above. */
 let full=false,fsNext=false,fsV='r',fsT=0,fsWatching=false,fsHz=0,fsFade=0;
-function setFull(on){const b=document.body.classList;full=on;b.toggle('full',on);b.remove('vw');fsWatching=false;if(!on){fsV='r';fsT=0;b.remove('vb')}document.querySelector('meta[name="theme-color"]').content=on?'#10273f':'#0d2a1a';if(on)scrollTo(0,0)}
-const fsGo=(v,key)=>{if(!full||fsWatching||fsV==v)return;fsV=v;document.body.classList.toggle('vb',v=='b');fsPlace();if(key)$(v=='b'?'fsbk':'fsup').focus({preventScroll:true})};
+function setFull(on){const b=document.body.classList;full=on;b.toggle('full',on);b.remove('vw');fsWatching=false;if(!on){fsV='r';fsT=0;b.remove('vb','vx')}document.querySelector('meta[name="theme-color"]').content=on?'#10273f':'#0d2a1a';if(on)scrollTo(0,0)}
+const fsGo=(v,key)=>{if(!full||fsWatching||fsV==v)return;fsV=v;{const b=document.body.classList;b.toggle('vb',v!='r');b.toggle('vx',v=='x')}fsPlace();if(key)$(v=='r'?'fsup':v=='x'?'fsgr':'fsbk').focus({preventScroll:true})};
+// one step per swipe: your shot, the half-screen leaderboard, the full-screen leaderboard
+const fsStep=up=>fsGo(up?(fsV=='r'?'b':'x'):(fsV=='x'?'b':'r'));
 // where the horizon goes: below the numbers on the result, higher up (by sliding the picture) on the leaderboard
 function fsPlace(){const el=$('fs'),cv=$('fc');if(!full||!el||!cv)return;const H=el.clientHeight,i=$('fsi'),r=i.getBoundingClientRect(),y=new DOMMatrix(getComputedStyle(i).transform).m42;
  fsFade=r.bottom-y+6;fsHz=Math.round(Math.min(H*.62,Math.max(H*.53,fsFade+58)));
  const up=Math.round(fsHz-Math.max(H*.29,$('fsh').offsetTop+$('fsh').offsetHeight+46)),top=Math.round(H*.515);
- cv.style.height=H+Math.max(0,up)+'px';cv.style.transform=fsV=='b'?`translateY(${-up}px)`:'none';$('fsb').style.top=top+'px'}
+ cv.style.height=H+Math.max(0,up)+'px';cv.style.transform=fsV!='r'?`translateY(${-up}px)`:'none';
+ const x=fsV=='x',b=$('fsb'),g=$('fsgr');b.style.top=(x?0:top)+'px';b.style.paddingTop=x?$('fsh').offsetTop+$('fsh').offsetHeight+10+'px':'';g.setAttribute('aria-label',x?'Show the hole again':'Make the leaderboard full screen')}
 addEventListener('resize',fsPlace);try{document.fonts.ready.then(fsPlace)}catch(e){}
 const fsRank=()=>{const i=user?todayRows.findIndex(r=>r.user_id==user.id):-1;return i>=0?`You're ${ord(i+1)} of ${todayRows.length} today`:''};
 const fsIco=d=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${d}</svg>`;
@@ -373,10 +379,10 @@ async function fullHome(){const s=fromRow(mine),canRt=!!retakeHTML(),board=await
   <div id="fsi"><div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p>${esc(mine.club)} · ${lrls(mine)}</p></div>
   <div id="fsa"><div class="fsbar">${bar.map(([n,a,d])=>`<button ${a}>${fsIco(d)}<span class="lb">${n}</span></button>`).join('')}</div><button class="fsup" id="fsup"><svg viewBox="0 0 18 10" width="18" height="10" aria-hidden="true"><path d="M2 8l7-6 7 6"/></svg>Leaderboard</button></div>
   <div id="fsh"><div class="fstop"><button class="fsback" id="fsbk"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2L2 8l6 6"/></svg>My shot</button><button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></div><h2>Leaderboard</h2><p id="fsrank">${fsRank()}</p></div>
-  <div id="fsb"><div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div><div id="fsl"><div id="board">${board}</div><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${pracBtn()}${testerHTML()}</div></div>`);
+  <div id="fsb"><button id="fsgr"></button><div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div><div id="fsl"><div id="board">${board}</div><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${pracBtn()}${testerHTML()}</div></div>`);
  // the units switch and page links that P adds go at the end of the leaderboard
  {const l=$('fsl'),u=$('un');if(u){const n=u.nextElementSibling;l.append(u);if(n)l.append(n)}}
- $('pr').onclick=practiceGo;$('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);$('sh').onclick=shareShot;$('fsup').onclick=e=>fsGo('b',!e.detail);$('fsbk').onclick=e=>fsGo('r',!e.detail);
+ $('pr').onclick=practiceGo;$('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);$('sh').onclick=shareShot;$('fsup').onclick=e=>fsGo('b',!e.detail);$('fsbk').onclick=e=>fsGo('r',!e.detail);$('fsgr').onclick=e=>fsGo(fsV=='x'?'b':'x',!e.detail);
  $('sub').innerHTML=$('sub').innerHTML.replace(' · ','<br>');fsPlace()}
 // Watch: everything but the hole fades away while the ball flies, then comes back
 async function fsWatch(s){if(fsWatching||flying)return;fsWatching=true;const b=document.body.classList,cv=$('fc');b.add('vw');await flyBall(s);await new Promise(r=>setTimeout(r,900));if($('fc')!==cv)return;fsWatching=false;b.remove('vw')}
@@ -393,11 +399,11 @@ function breakdown(s){document.getElementById('pv')?.remove();const n=shapeName(
   <p class="note">Dashed line: the line to the pin. ${esc(windTxt(cur.wind))}.</p></div>`;
  d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);$('bdx').onclick=()=>{d.remove();const b=$('bd');if(b)b.focus({preventScroll:true})};$('bdx').focus({preventScroll:true})}
 // swipes: a short flick is enough. On the leaderboard a swipe down scrolls the list first, and only goes back from the very top
-{let y0=null,x0=0,inList=false;
+{let y0=null,x0=0,inList=false,wt=0;
  addEventListener('touchstart',e=>{y0=null;if(!full||e.touches.length>1)return;const pv=document.getElementById('pv');if(pv&&!pv.classList.contains('bot'))return;const l=$('fsl');inList=!!(l&&l.contains(e.target));if(inList&&l.scrollTop>0)return;y0=e.touches[0].clientY;x0=e.touches[0].clientX},{passive:true});
  addEventListener('touchmove',e=>{if(y0==null)return;const d=e.touches[0].clientY-y0,dx=e.touches[0].clientX-x0;if(Math.abs(d)<(inList?56:28)||Math.abs(d)<Math.abs(dx))return;y0=null;
-  const pv=document.getElementById('pv');if(pv){if(d>0)pv.remove();return}if(inList&&$('fsl').scrollTop>0)return;fsGo(d<0?'b':'r')},{passive:true});
- addEventListener('wheel',e=>{if(!full||document.getElementById('pv')||Math.abs(e.deltaY)<8)return;const l=$('fsl');if(l&&l.contains(e.target)&&(e.deltaY>0||l.scrollTop>0))return;fsGo(e.deltaY>0?'b':'r')},{passive:true})}
+  const pv=document.getElementById('pv');if(pv){if(d>0)pv.remove();return}if(inList){const l=$('fsl');if(l.scrollTop>0||(d<0&&l.scrollHeight>l.clientHeight+1))return}fsStep(d<0)},{passive:true});
+ addEventListener('wheel',e=>{if(!full||document.getElementById('pv')||Math.abs(e.deltaY)<8)return;const l=$('fsl');if(l&&l.contains(e.target)&&(e.deltaY>0||l.scrollTop>0))return;const n=Date.now(),busy=n-wt<250;wt=n;if(!busy)fsStep(e.deltaY>0)},{passive:true})}
 // the leading shots and yours, numbered by place, drawn on the hole
 function fsMarks(c,pr,W){if(fsT<=0||!user)return;const i=todayRows.findIndex(r=>r.user_id==user.id),M=[];
  todayRows.forEach((r,k)=>{if((k>4&&k!=i)||r.carry==null)return;const x=+r.side,y=cur.pin+ +r.long,v=pr(x,y,moundAt(x,y));if(v)M.push({n:k+1,me:k==i,x:Math.max(18,Math.min(W-18,v[0])),y:v[1]})});
@@ -789,7 +795,7 @@ function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,FS=full&
  for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
  // full screen: the flight fades out below your numbers, and goes altogether on the leaderboard
  const ink=(col,clear)=>{if(!FS||fsWatching)return col;const g=c.createLinearGradient(0,fsFade,0,fsFade+70);g.addColorStop(0,clear);g.addColorStop(1,col);return g};
- if(FS){const to=fsV=='b'?1:0;fsT=Math.abs(to-fsT)<.04?to:fsT+(to-fsT)*.16;c.globalAlpha=1-fsT}
+ if(FS){const to=fsV!='r'?1:0;fsT=Math.abs(to-fsT)<.04?to:fsT+(to-fsT)*.16;c.globalAlpha=1-fsT}
  const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const v=pr(x,y,air?h:SH?0:moundAt(x,y));if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
  c.lineCap='round';if(!SH)path(false,'rgba(0,0,0,.3)',1.5);
  if(Math.abs(s.drift)>=1){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);path(true,ink('rgba(255,255,255,.55)','rgba(255,255,255,0)'),FS?2:1.4);c.setLineDash([]);pts.length=0;pts.push(...keep)}
@@ -928,7 +934,7 @@ function windBadge(c,wa,wc,ws){c.save();c.translate(30,30);c.fillStyle='rgba(0,0
 // the camera starts behind the tee, waits for the ball to climb, then tracks it down the fairway
 const camAt=(s,k)=>{const lx=Math.abs(ball3(s,1)[0]),end=cur.shape?Math.max(-30,Math.min(s.Y!=null?s.Y:s.carry,pinXY(cur)[1])*.4-25):Math.max(-30,Math.min(s.carry,cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75),c0=camStart();return c0+(Math.max(end,c0)-c0)*(e*e*(3-2*e))};
 const camStart=()=>cur&&cur.shape?-70:-30;
-let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(full&&(odd^=1)))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
+let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(full&&((odd^=1)||(fsV=='x'&&fsT==1))))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
 function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3000,t0=performance.now();
  return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);flying--;res()}};requestAnimationFrame(step)})}
