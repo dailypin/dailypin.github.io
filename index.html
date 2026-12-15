@@ -676,8 +676,8 @@ function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devic
  if(bv){c.fillStyle='#fff';c.beginPath();c.arc(bv[0],bv[1],Math.max(2.2,bv[2]*.3),0,7);c.fill()}
  windBadge(c,wa,wc,ws);
  if(k>=1&&sh){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2)*m,Math.max(2.5,sh[2]*.4)*m,0,0,7);c.stroke()}}else{c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}}
-// testers get the 3D hole. Everyone else, shaped holes, and phones without WebGL2 get the classic one
-const look3D=()=>isTester()&&!!cur&&!cur.shape&&start3D();
+// everyone gets the 3D hole. Shaped holes, and phones without WebGL2, get the classic one
+const look3D=()=>!!cur&&!cur.shape&&start3D();
 function renderFlight(cv,s,k,camY){D3=look3D();const map=topView&&cv.id==='fc';
  if(!D3)return map?renderTop(cv,s,k):renderClassic(cv,s,k,camY);
  if(map)return renderMap(cv,s,k);
