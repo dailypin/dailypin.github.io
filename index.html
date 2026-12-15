@@ -29,6 +29,7 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="config.js?v=3"></script>
 <script src="swing-guide.js?v=1" defer></script>
+<script src="swing-lab/swing.js?v=1"></script>
 </head><body>
 <style>
 #top{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:14px;font-weight:600;gap:8px}
@@ -130,7 +131,7 @@ function course(seed){const r=rngFrom(seed);return{pin:Math.round(55+r()*165),wi
 /* tester modes. 'odd' = Odd bag: 3 random clubs, none close to what the hole needs.
    'shape' = Shaped holes: doglegs and slopes, aim by dragging the dashed line. */
 let mode=null,aimDeg=0;
-const modeName=()=>mode=='odd'?'Odd bag':mode=='shape'?'Shaped holes':'';
+const modeName=()=>mode=='odd'?'Odd bag':mode=='shape'?'Shaped holes':mode=='range'?'Driving range':'';
 const bag=()=>cur&&cur.bag?cur.bag:CLUBS;
 const rad=d=>d*Math.PI/180;
 // turn a shot's x (sideways) and y (along) by the aim angle A
@@ -186,12 +187,36 @@ const adsReady=()=>!!(cfg.ads_on&&C.adUnit);
 const pracGet=()=>{try{const v=JSON.parse(LS('dp_prac')||'null');if(v&&v.day==DAY)return v}catch(e){}return{day:DAY,n:0,extra:0}};
 const pracLeft=()=>{const v=pracGet();return Math.max(0,cfg.free_practice+v.extra-v.n)};
 const pracBump=k=>{const v=pracGet();v[k]++;LSset('dp_prac',JSON.stringify(v))};
-const pracBtn=()=>{const l=pracLeft();return`<button id="pr">${l>0?`Practice on a random pin <small style="font-weight:400;color:var(--dim)">(${l} left today)</small>`:adsReady()?'Watch an ad for another practice shot':'Practice: none left today'}</button>`};
+const pracBtn=()=>{const l=pracLeft();return`<button id="pr">${l>0?`Practice on a random pin <small style="font-weight:400;color:var(--dim)">(${l} left today)</small>`:adsReady()?'Watch an ad for another practice shot':'Practice: none left today'}</button><button id="rng">Driving range <small style="font-weight:400;color:var(--dim)">(new swing, uses a practice shot)</small></button>`};
 async function practiceGo(){if(pracLeft()>0)return begin(true);
  if(!adsReady()){P(`<div id="msg">That's practice done</div><p style="text-align:center">You get ${cfg.free_practice} free practice shots a day. More tomorrow.</p><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
  const r=await rewardedAd('Watch a short ad for another practice shot?');
  // no ad available (or an ad blocker): practice isn't scored, so let them have it
  if(r=='granted'||r=='none'){pracBump('extra');begin(true)}else home()}
+/* driving range: the new swing maths (swing-lab/swing.js) on a flat range with no wind. Each swing uses a practice shot */
+const RANGE_LIMIT=4;// degrees: how far the face can end up from the face that would hit the target
+const myHand=()=>LS('dp_hand')=='L'?-1:1;
+const handBtn=()=>`<button id="hd" style="min-height:40px;font-size:14px">${myHand()>0?'Right-handed':'Left-handed'} <small style="font-weight:400;color:var(--dim)">· tap to switch</small></button>`;
+async function rangeGo(){if(pracLeft()>0)return startMode('range');
+ if(!adsReady()){P(`<div id="msg">That's practice done</div><p style="text-align:center">The range uses your practice shots, and you get ${cfg.free_practice} free a day. More tomorrow.</p><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
+ const r=await rewardedAd('Watch a short ad for another range shot?');
+ if(r=='granted'||r=='none'){pracBump('extra');startMode('range')}else home()}
+document.addEventListener('click',e=>{if(e.target.closest('#rng'))rangeGo();const h=e.target.closest('#hd');if(h){LSset('dp_hand',myHand()>0?'L':'R');h.outerHTML=handBtn()}});
+// the shape in golfer's terms: start line (push or pull) and curve (fade or draw), flipped for left-handers
+const labShape=(S,h)=>{const st=h*S.start,f=h*S.faceToPath,a=st>1.5?'Push':st<-1.5?'Pull':'Straight',b=f>6?'slice':f>1?'fade':f<-6?'hook':f<-1?'draw':'';return b?(a=='Straight'?b[0].toUpperCase()+b.slice(1):`${a} ${b}`):a};
+// every motion reading, so the whole swing can be worked out afterwards
+let mbuf=[],tsSame=null,swArmT=0;
+const recPush=(e,lin)=>{const g=e.accelerationIncludingGravity,a=e.acceleration,r=e.rotationRate,now=performance.now();if(tsSame==null)tsSame=Math.abs(e.timeStamp-now)<1000;
+ const x={t:tsSame?e.timeStamp:now,iv:e.interval||0,g:[g.x,g.y,g.z],a:a&&a.x!=null?[a.x,a.y,a.z]:null,r:r&&r.alpha!=null?[r.alpha||0,r.beta||0,r.gamma||0]:null,lin};
+ mbuf.push(x);const keep=phase=='swing'||phase=='result'?12000:3000;while(mbuf.length&&mbuf[0].t<x.t-keep)mbuf.shift()};
+const rangeRead=()=>{if(!window.SwingLab)return{error:'The swing maths didn\'t load. Reload the page and try again.'};
+ const rec={v:1,hand:myHand(),tArm:swArmT,tEnd:mbuf.length?mbuf[mbuf.length-1].t:0,at:new Date().toISOString(),ua:navigator.userAgent,samples:mbuf.filter(x=>x.t>=swArmT-600)};
+ const A=SwingLab.analyze(rec,{hand:rec.hand});A.rec=rec;return A};
+let rangeA=null;
+// the full swing analysis (the swing lab page, without its test controls) over the game
+function swingView(){document.getElementById('pv')?.remove();const d=document.createElement('div');d.id='pv';
+ d.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-label="Swing analysis" style="width:min(720px,100%);max-height:100%;padding:0;gap:0;text-align:left"><div style="display:flex;justify-content:space-between;align-items:center;padding:6px 6px 6px 16px"><h2>Swing analysis</h2><button id="sax" aria-label="Close" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></div><iframe src="swing-lab/?embed=1" title="Swing analysis" style="width:100%;height:min(80vh,900px);border:0;display:block"></iframe></div>`;
+ d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);$('sax').onclick=()=>d.remove();$('sax').focus({preventScroll:true})}
 /* rewarded ads (Google Ad Manager). Resolves 'granted', 'closed' (stopped early), 'declined' or 'none' (no ad). */
 let gptP=null;
 const loadGPT=()=>gptP||(gptP=new Promise((res,rej)=>{const s=document.createElement('script');s.async=true;s.src='https://securepubads.g.doubleclick.net/tag/js/gpt.js';s.onload=res;s.onerror=()=>{gptP=null;rej()};document.head.appendChild(s)}));
@@ -324,7 +349,7 @@ async function reminderSheet(){document.getElementById('pv')?.remove();const d=d
 let lin=0,motOK=false,grav=null;
 addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
  if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
- lin=Math.hypot(...L);if(phase=='swing'){const rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);if(rr){sw.ia+=(rr.alpha||0)*dt;sw.ib+=(rr.beta||0)*dt;sw.ig+=(rr.gamma||0)*dt;if(lin>sw.lpk){sw.lpk=lin;sw.atPk=[sw.ia,sw.ib,sw.ig]}}const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=performance.now();if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=performance.now();if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
+ lin=Math.hypot(...L);recPush(e,lin);if(phase=='swing'){const rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);if(rr){sw.ia+=(rr.alpha||0)*dt;sw.ib+=(rr.beta||0)*dt;sw.ig+=(rr.gamma||0)*dt;if(lin>sw.lpk){sw.lpk=lin;sw.atPk=[sw.ia,sw.ib,sw.ig]}}const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=performance.now();if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=performance.now();if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
 let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 const askMotion=async()=>{try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission)await DeviceMotionEvent.requestPermission()}catch(e){}beep(660,.04,.03)};
@@ -340,7 +365,7 @@ const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d
 const suggest=c=>{const L=c.bag||CLUBS,need=playsLike(c);let b=0,bd=1e9;L.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-need);if(x<bd){bd=x;b=i}});return L[b][0]};
 let viewTag='',view='';
 const P=h=>{setFull(fsNext);fsNext=false;view=viewTag;viewTag='';if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="how-to-play.html" style="color:var(--dim)">How to play</a> · <a href="https://movement-games.github.io" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();bindRetake();{const a=$('m1'),b=$('m2');if(a)a.onclick=()=>startMode('odd');if(b)b.onclick=()=>startMode('shape')}};
-function header(){document.body.classList.toggle('v3',look3D());$('big').innerHTML=`<span class="hd"><span>${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small></span>${windHTML(cur.wind)}</span>`;fitHeader();$('sub').textContent=cur.shape?`${holeDesc(cur)} · Caddie: ${suggest(cur)}`:'Caddie suggests: '+suggest(cur)+(cur.water?` · Water ${cur.water.where}`:'')
+function header(){document.body.classList.toggle('v3',look3D());$('big').innerHTML=`<span class="hd"><span>${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small></span>${windHTML(cur.wind)}</span>`;fitHeader();$('sub').textContent=cur.range?'Driving range · the flag is at your club\'s full distance':cur.shape?`${holeDesc(cur)} · Caddie: ${suggest(cur)}`:'Caddie suggests: '+suggest(cur)+(cur.water?` · Water ${cur.water.where}`:'')
  $('acct').textContent=user?(profile?profile.name:'Account'):(online?'Sign in':'');$('acct').onclick=()=>user?accountView():signInView();bellState()}
 const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<1?'straight':`${U(Math.abs(s.side))} ${s.side>0?'right':'left'}`].join(', ');
 function green(shots,hl){if(look3D())return green3(shots,hl);const sc=v=>Math.max(-28,Math.min(28,v)),w=cur&&cur.water;return`<svg class="green" viewBox="-30 -30 60 60">${w?`<polygon points="${pondEdge(w).map(([x,y])=>x.toFixed(2)+','+(-y).toFixed(2)).join(' ')}" fill="#2f78a8"/><ellipse cx="${w.x-w.rx*.25}" cy="${-w.y-w.ry*.3}" rx="${w.rx*.45}" ry="${w.ry*.2}" fill="#5fa3cf" opacity=".6"/>`:''}<circle r="14" fill="#2f9a52"/><circle r="22" fill="none" stroke="#1d5c35" stroke-width=".5"/><circle r=".9" fill="#111"/><line x1="0" y1="0" x2="0" y2="-7" stroke="#fff" stroke-width=".4"/><path d="M0 -7 L4 -6 L0 -5Z" fill="#ff4250"/>${shots.map(s=>`<circle cx="${sc(+s.side||0).toFixed(1)}" cy="${sc(-(+s.long||0)).toFixed(1)}" r="${s===hl?1.5:.9}" fill="${s===hl?'#ffd23f':'#ffffff77'}"/>`).join('')}</svg>`}
@@ -486,13 +511,13 @@ function deleteView(){P(`<div id="msg">Delete your account?</div><p style="text-
   for(const k of['dp_tok','dp_prac'])try{localStorage.removeItem(k)}catch(e){}
   user=profile=mine=null;token=pending=null;flash='<div class="good">Your account and all your scores have been deleted.</div>';home()}}
 /* playing */
-async function begin(pr){practice=pr;aimDeg=0;cur=pr?(mode=='odd'?(k=>addWater(oddCourse(k),k))('o'+Math.random()):mode=='shape'?shapeCourse('s'+Math.random()):(k=>addWater(course(k),k))('p'+Math.random())):TODAY;header();await askMotion();if(!pr&&token&&!(history.state&&history.state.shot))history.pushState({shot:1},'');
- P(`<p>${mode?`<b style="color:var(--gold)">${modeName()}</b> (testing, not saved). ${mode=='odd'?'Only these clubs in the bag:':'Drag the dashed line to aim, then pick a club.'}`:(pr?'Practice: this shot won\'t be saved.':mine&&mine.retake?'Your retake.':'Today\'s shot.')+' Drag the dashed line to aim, then pick your club.'}</p>${holePreview()}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>${pr?'<button id="bk">Back</button>':''}`);
+async function begin(pr){practice=pr;aimDeg=0;cur=pr?(mode=='range'?{pin:150,wind:[0,0],range:1}:mode=='odd'?(k=>addWater(oddCourse(k),k))('o'+Math.random()):mode=='shape'?shapeCourse('s'+Math.random()):(k=>addWater(course(k),k))('p'+Math.random())):TODAY;header();await askMotion();if(!pr&&token&&!(history.state&&history.state.shot))history.pushState({shot:1},'');
+ P(`<p>${mode=='range'?`<b style="color:var(--gold)">Driving range</b>: the new swing, with a full swing analysis after each shot. Each swing uses a practice shot (${pracLeft()} left today). Drag the dashed line to aim, then pick a club.</p><p>${handBtn()}`:mode?`<b style="color:var(--gold)">${modeName()}</b> (testing, not saved). ${mode=='odd'?'Only these clubs in the bag:':'Drag the dashed line to aim, then pick a club.'}`:(pr?'Practice: this shot won\'t be saved.':mine&&mine.retake?'Your retake.':'Today\'s shot.')+' Drag the dashed line to aim, then pick your club.'}</p>${holePreview()}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>${pr?'<button id="bk">Back</button>':''}`);
  document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));if(pr)$('bk').onclick=home;
  {const fc=$('fc');if(fc){fc.style.touchAction='none';fc.style.cursor='ew-resize';let x0=null,a0=0;const toMap=e=>{const r=fc.getBoundingClientRect(),m=topMap;if(!m)return;const wx=(e.clientX-r.left-m.W/2)/m.sc+m.cx,wy=(m.H-m.oy-(e.clientY-r.top))/m.sc+m.y0;if(wy>2)aimDeg=Math.max(-40,Math.min(40,Math.atan2(wx,wy)*180/Math.PI))};
   fc.onpointerdown=e=>{x0=e.clientX;a0=aimDeg;try{fc.setPointerCapture(e.pointerId)}catch(_){}if(topView)toMap(e)};fc.onpointermove=e=>{if(x0==null)return;if(topView)toMap(e);else aimDeg=Math.max(-30,Math.min(30,a0+(e.clientX-x0)*.15))};fc.onpointerup=fc.onpointercancel=()=>{x0=null}}}
  setTimeout(()=>{if(!motOK)P(`<div class="warn">This page isn't getting your phone's motion sensors. Open it in Safari or Chrome on your phone and allow motion access.${pr?'':' Today\'s shot is already used, sorry.'}</div><button class="main" id="bk">Back</button>`)||($('bk').onclick=()=>{token=null;home()})},900)}
-function address(i){club=i;phase='address';steady=0;P(`<div id="msg">${bag()[i][0]}</div><p style="text-align:center">Grip the phone like a club and hold still.</p><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}`);
+function address(i){club=i;if(mode=='range'){cur.pin=Math.round(bag()[i][1]);header()}phase='address';steady=0;P(`<div id="msg">${bag()[i][0]}</div><p style="text-align:center">Grip the phone like a club and hold still.</p><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}`);
  if(!calib){$('hs').onclick=()=>{if(phase=='address')howTo()};if(LS('dp_howto')!='off')howTo()}}
 /* how-to-swing pop-up: the game waits (phase 'howto') until it's closed, so the ring can't fill while someone is reading */
 let howStop=null;
@@ -509,13 +534,19 @@ async function shoot(){phase='result';
  if(calib){calib.push({a:sw.peak,g:sw.gpk||0});beep(500,.1);if(calib.length<3){address(4);$('msg').textContent=`Calibration ${calib.length+1} of 3: same full swing`;return}
   const a=calib.reduce((x,c)=>x+c.a,0)/3,g=calib.reduce((x,c)=>x+c.g,0)/3;try{localStorage.setItem('swing_cal',JSON.stringify({a:Math.max(a,8),g:Math.max(g,200)}))}catch(e){}
   calib=null;phase='idle';P(`<div id="msg">Swing calibrated</div><p style="text-align:center">A swing like those now hits each club its full distance. Swing softer to hit it shorter, harder and it may spray.</p><button class="main" id="bk">Done</button>`);$('bk').onclick=home;return}
- if(practice&&!mode)pracBump('n');
+ if(mode=='range'){const m=$('msg');if(m)m.textContent='Hold your finish…';await new Promise(r=>setTimeout(r,700));rangeA=rangeRead();
+  if(rangeA.error){P(`<div id="msg">Couldn't read that swing</div><p style="text-align:center">${esc(rangeA.error)}</p><p class="note" style="text-align:center">This one didn't use a practice shot.</p><button class="main" id="ag">Try again</button><button id="bk">Back</button>`);$('ag').onclick=()=>address(club);$('bk').onclick=home;return}}
+ if(practice&&(!mode||mode=='range'))pracBump('n');
  const[cn,cd]=bag()[club],w=cur.wind,p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
  const carry=cd*Math.pow(eff,.9)*(1+w[0]*.012)*(1+(Math.random()*2-1)*.03),face=Math.max(-5,Math.min(5,sw.atPk[2]*.045+(Math.random()*2-1)*(1+over*5)));
  const curve=Math.sin(face*Math.PI/180)*carry,drift=w[1]*carry/40;
  const side=curve+drift,long=carry-cur.pin;let d=Math.hypot(long,side);const s={distance:d,club:cn,carry,long,side,curve,drift,face,water:false};
+ // driving range: start line and curve come from your swing path and face (swing-lab/swing.js), along your aim
+ if(mode=='range'){const A=rangeA,h=A.rec.hand,S=SwingLab.shot(A,cd,{limit:RANGE_LIMIT}),cv=S.curve*carry/(S.carry||carry),dir=aimDeg+S.start,a=rad(dir),X=carry*Math.sin(a)+cv*Math.cos(a),Y=carry*Math.cos(a)-cv*Math.sin(a);
+  Object.assign(s,{curve:cv,drift:0,face:S.faceToPath,side:X,long:Y-cur.pin,distance:Math.hypot(X,Y-cur.pin),aim:aimDeg,dir,ce:carry,X,Y,water:false,shapeTxt:labShape(S,h)});d=s.distance;
+  LSset('dp_swing_view',JSON.stringify({rec:A.rec,club:cn,limit:RANGE_LIMIT,hand:h}))}
  // normal hole: the shot flies along your aim, measured to the pin straight ahead
- if(!cur.shape){const a=rad(aimDeg),X=carry*Math.sin(a)+side*Math.cos(a),Y=carry*Math.cos(a)-side*Math.sin(a);
+ else if(!cur.shape){const a=rad(aimDeg),X=carry*Math.sin(a)+side*Math.cos(a),Y=carry*Math.cos(a)-side*Math.sin(a);
   Object.assign(s,{side:X,long:Y-cur.pin,distance:Math.hypot(X,Y-cur.pin),aim:aimDeg,ce:carry,X,Y,water:inWater(cur,X,Y-cur.pin)});d=s.distance}
  // shaped hole: the shot flies along your aim, lands short on an uphill green (long downhill), measured to the angled pin
  if(cur.shape){const el=cur.shape.el,ce=Math.max(1,carry-el),a=rad(aimDeg);let X=ce*Math.sin(a)+side*Math.cos(a),Y=ce*Math.cos(a)-side*Math.sin(a);
@@ -530,7 +561,7 @@ async function shoot(){phase='result';
  const verdict=s.hitT?'Hit the trees':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';
  const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`};
  if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
-  P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:practice?(pracLeft()>0?`Another practice shot (${pracLeft()} left)`:adsReady()?'Watch an ad for another':'No practice left today'):'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>mode?startMode(mode):practice?practiceGo():begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);return}
+  P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}${mode=='range'?'<button id="sa">Swing analysis</button>':''}<button class="main" id="ag">${mode=='range'?(pracLeft()>0?`Hit another (${pracLeft()} left)`:adsReady()?'Watch an ad for another':'No practice left today'):mode?`Another ${modeName()} hole`:practice?(pracLeft()>0?`Another practice shot (${pracLeft()} left)`:adsReady()?'Watch an ad for another':'No practice left today'):'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>mode=='range'?rangeGo():mode?startMode(mode):practice?practiceGo():begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);if($('sa'))$('sa').onclick=swingView;return}
  if(!practice&&!mode)LSset('dp_aim',JSON.stringify({day:DAY,aim:aimDeg}));
  pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+s.long.toFixed(1),p_side:+s.side.toFixed(1),p_water:!!s.water};
  {const st=savedTok();if(st){st.pending=pending;LSset('dp_tok',JSON.stringify(st))}}
@@ -557,7 +588,7 @@ function watch(r){const s=fromRow(r),d=document.createElement('div');d.id='pv';
  d.onclick=e=>{if(e.target===d)d.remove()};$('pcl').onclick=()=>d.remove();$('prp').onclick=go;renderFlight($('pc'),s,0,-30);go()}
 let replaying=false;async function replay(s){if(replaying)return;replaying=true;$('fw').innerHTML=flightSVG(s,true);drawStill();$('rp').disabled=true;$('rp').textContent='Playing…';await flyBall(s);replaying=false;const b=$('rp');if(b){b.disabled=false;b.textContent='Watch my shot'}}
 /* ball flight: top-down, tee at the bottom, sideways movement drawn 3x so draws and fades are easy to see */
-const shapeName=s=>{const f=s.face;return Math.abs(f)<1.5?'Straight':f>0?(f>7?'Slice':'Fade'):(f<-7?'Hook':'Draw')};
+const shapeName=s=>{if(s.shapeTxt)return s.shapeTxt;const f=s.face;return Math.abs(f)<1.5?'Straight':f>0?(f>7?'Slice':'Fade'):(f<-7?'Hook':'Draw')};
 function shapeLine(s){const n=shapeName(s),c=Math.abs(s.curve),w=s.drift;let t=n=='Straight'?'Hit it straight':`${n}: curved ${U(c)} ${s.curve>0?'right':'left'}`;if(Math.abs(w)>=1)t+=` · wind pushed it ${U(Math.abs(w))} ${w>0?'right':'left'}`;return t}
 /* 3D ball flight: a TV camera behind the tee looking down the hole, drawn at true scale so it matches the top-down map. */
 let fcShot=null;
@@ -801,7 +832,7 @@ function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,FS=full&
  if(!SH)windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm);
  if(k<=0){windBadge(c,wa,wc,ws);return}
  // shadow on the ground, then the ball's path through the air
- const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=rad(s.aim||0),E1=ball3(sb,1),
+ const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=rad(s.dir!=null?s.dir:s.aim||0),E1=ball3(sb,1),
   W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}const[X,Y]=rot(x,y,A);return[X,Y,SH?z+EL*t:z+(D3?moundAt(...rot(E1[0],E1[1],A))*t*t:0)]};
  for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
  // full screen: the flight fades out below your numbers, and goes altogether on the leaderboard
@@ -884,7 +915,7 @@ function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=
  const fb=pr(PX,PY,EL),ft=pr(PX,PY,EL+2.4);if(fb&&ft){c.fillStyle='#111';c.beginPath();c.ellipse(fb[0],fb[1],Math.max(1.5,fb[2]*.12),Math.max(.8,fb[2]*.04),0,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=Math.max(1,fb[2]*.05);c.beginPath();c.moveTo(fb[0],fb[1]);c.lineTo(ft[0],ft[1]);c.stroke();const fd=Math.abs(wc)<.4?1:Math.sign(wc),fl=pr(PX,PY,EL+1.9),fx=pr(PX+fd*(1.1+Math.sin(tm*8)*.08),PY,EL+2.15);if(fl&&fx){c.fillStyle='#ff4250';c.beginPath();c.moveTo(ft[0],ft[1]);c.lineTo(fx[0],fx[1]);c.lineTo(fl[0],fl[1]);c.fill()}}
  if(k<=0){windBadge(c,wa,wc,ws);return}
  // shadow on the ground, then the ball's path through the air
- const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=rad(s.aim||0),E1=ball3(sb,1),
+ const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=rad(s.dir!=null?s.dir:s.aim||0),E1=ball3(sb,1),
   W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}const[X,Y]=rot(x,y,A);return[X,Y,SH?z+EL*t:z]};
  for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
  const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const v=pr(x,y,air?h:0);if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
@@ -897,7 +928,7 @@ function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=
  windBadge(c,wa,wc,ws);
  if(k>=1&&sh){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2)*m,Math.max(2.5,sh[2]*.4)*m,0,0,7);c.stroke()}}else{c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}}
 // where the ball is (true scale, metres from the tee) at time t of the flight
-function flatXY(s,t){if(s.aim!=null&&s.ce!=null){const sb={...s,carry:s.ce,xm:1},A=rad(s.aim||0),tt=s.hitT!=null?Math.min(t,s.hitT):t,[x,y]=ball3(sb,tt);return[y*Math.sin(A)+x*Math.cos(A),y*Math.cos(A)-x*Math.sin(A)]}
+function flatXY(s,t){if(s.aim!=null&&s.ce!=null){const sb={...s,carry:s.ce,xm:1},A=rad(s.dir!=null?s.dir:s.aim||0),tt=s.hitT!=null?Math.min(t,s.hitT):t,[x,y]=ball3(sb,tt);return[y*Math.sin(A)+x*Math.cos(A),y*Math.cos(A)-x*Math.sin(A)]}
  const[x,y]=ball3({...s,xm:1},t);return[x,y]}
 let topMap=null;
 function renderTop(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
@@ -971,7 +1002,7 @@ setInterval(()=>{if(!document.hidden)refreshHome()},60000);
 let pt=performance.now();
 function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
  if(phase=='address'){steady=lin<1?steady+dt:Math.max(0,steady-dt*2);const a=$('arc');if(a)a.style.strokeDashoffset=276.5*(1-Math.min(1,steady/1.2));
-  if(steady>1.2){phase='swing';armT=now;sw={t:0,peak:0,gpk:0,yaw:0,ia:0,ib:0,ig:0,lpk:0,atPk:[0,0,0]};$('msg').textContent='Swing!';if(a)a.style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
+  if(steady>1.2){phase='swing';armT=now;swArmT=mbuf.length?mbuf[mbuf.length-1].t:0;sw={t:0,peak:0,gpk:0,yaw:0,ia:0,ib:0,ig:0,lpk:0,atPk:[0,0,0]};$('msg').textContent='Swing!';if(a)a.style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
  else if(phase=='swing'){if(sw.t&&((now-sw.t>350&&now-(sw.act||sw.t)>250)||now-sw.t>2500))shoot();else if(now-armT>6000){phase='address';steady=0;$('msg').textContent='Too slow. Hold still again';const a=$('arc');if(a)a.style.stroke='#fff'}}
  requestAnimationFrame(loop)}
 (async()=>{header();requestAnimationFrame(loop);

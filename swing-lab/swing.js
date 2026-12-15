@@ -17,7 +17,7 @@
     startFace: 0.8,   // start line = startFace x face + startPath x path
     startPath: 0.2,
     curveK: 1.3,      // sideways curve at landing = curveK x sin(face-to-path) x carry
-    faceLimit: 6,     // game limit: the face error levels off towards this many degrees, so a crazy face can't send the ball miles
+    faceLimit: 4,     // game limit: the face error levels off towards this many degrees, so a crazy face can't send the ball miles
   };
 
   /* ---------- vectors ---------- */

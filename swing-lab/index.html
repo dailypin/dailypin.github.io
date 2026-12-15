@@ -38,12 +38,13 @@ ol{padding-left:22px}ol li{margin:8px 0}ol b{color:var(--gold)}
 #demoNote{background:#2a2410;border-radius:12px;padding:10px 14px;color:#ffe9a0}#demoNote:empty{display:none}
 table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right;color:var(--dim)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+body.embed{padding:8px 16px 24px}body.embed .lab,.embed-only{display:none!important}body.embed .embed-only{display:block!important}body.embed h2:first-of-type{margin-top:8px}
 </style></head>
 <body><main>
-<h1>Swing lab</h1>
-<p class="note">A test bench for the phone swing. Swings here aren't scored and aren't saved anywhere unless you save them.</p>
+<h1 class="lab">Swing lab</h1>
+<p class="note lab">A test bench for the phone swing. Swings here aren't scored and aren't saved anywhere unless you save them.</p>
 
-<section id="ctl">
+<section id="ctl" class="lab">
  <div class="seg" role="group" aria-label="Which way you swing"><button id="hR">Right-handed</button><button id="hL">Left-handed</button></div>
  <div id="status">Tap below, then swing</div>
  <div id="bar" aria-hidden="true"><i></i></div>
@@ -58,11 +59,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border
 </section>
 
 <section id="res" hidden>
+ <p class="note embed-only" id="embNote"></p>
  <p id="demoNote"></p>
  <h2>The numbers</h2>
  <div id="nums" class="grid"></div>
  <ul id="warn"></ul>
 
+ <div class="lab">
  <h2>On the range</h2>
  <label class="note" for="club">Club</label>
  <select id="club"></select>
@@ -73,6 +76,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border
  <div class="row" style="align-items:center"><button id="rplay">Hit it again</button></div>
  <div class="row"><label class="btn" for="ghostRaw" style="gap:8px;font-size:14px"><input type="checkbox" id="ghostRaw" checked style="width:20px;height:20px;accent-color:var(--blue)"> Without limit</label><label class="btn" for="ghost" style="gap:8px;font-size:14px"><input type="checkbox" id="ghost" style="width:20px;height:20px;accent-color:var(--gold)"> Current game</label></div>
  <p class="note">Same swing, same model as the numbers: no wind and no randomness. The flag is at the club's full distance. The blue ball is the same swing with no limit (pure physics); the grey one is where the current game would send it.</p>
+ </div>
 
  <h2>Replay</h2>
  <div class="seg" role="group" aria-label="Camera"><button data-v="dtl">Down the line</button><button data-v="face">Face on</button><button data-v="top">From above</button></div>
@@ -87,15 +91,17 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border
  <p class="note">Tap the graph to jump the replay to that moment.</p>
 
  <h2>How the shot was worked out</h2>
- <p class="note">Using the club picked on the range above.</p>
+ <div class="lab"><p class="note">Using the club picked on the range above.</p>
  <canvas id="cf" role="img" aria-label="Ball flight from above: new model and current game" style="margin-top:10px"></canvas>
- <div class="key-list"><span><i style="background:var(--gold)"></i>New model (face and path)</span><span><i style="background:var(--dim)"></i>Current game (twist only)</span><span>Sideways distances drawn ×3</span></div>
+ <div class="key-list"><span><i style="background:var(--gold)"></i>New model (face and path)</span><span><i style="background:var(--dim)"></i>Current game (twist only)</span><span>Sideways distances drawn ×3</span></div></div>
  <ol id="steps"></ol>
 
+ <div class="lab">
  <h2>Save this swing</h2>
  <p class="note">Saves the raw readings as a small file you can send to whoever is tuning the swing.</p>
  <input type="text" id="label" placeholder="What were you trying to hit? e.g. small fade">
  <div class="row"><button id="save">Save swing file</button></div>
+ </div>
 
  <details><summary>Reading quality</summary><table id="qual"></table></details>
 </section>
@@ -109,6 +115,8 @@ const YD = (() => { try { return localStorage.getItem('dp_units') !== 'm'; } cat
 const UNIT = YD ? 'yd' : 'm', toU = m => YD ? m * 1.0936 : m;
 const CLUBS = [['Driver', 250], ['3 wood', 225], ['Hybrid', 205], ['5 iron', 185], ['7 iron', 165], ['9 iron', 140], ['PW', 115], ['SW', 90], ['LW', 65]].map(([n, y]) => [n, y * .9144]);
 let hand = 1; try { hand = +(localStorage.getItem('lab_hand') || 1); } catch (e) {}
+// ?embed=1: the game shows its last range swing here, without the lab's test controls
+const EMBED = new URLSearchParams(location.search).has('embed');
 
 /* ---------- small helpers ---------- */
 let ac = null;
@@ -216,7 +224,7 @@ function show(r) {
   renderNums(); renderWarn(); renderQual();
   const sc = $('scrub'); sc.min = A.i0; sc.max = Math.min(A.t.length - 1, A.iEnd + 6); sc.value = cur = A.impact.k;
   if (!$('club').options.length) { CLUBS.forEach(([n, d], i) => $('club').add(new Option(`${n} (${toU(d).toFixed(0)} ${UNIT})`, i))); $('club').value = 4; }
-  draw3(); drawTime(); renderShot(); startRange(); limLabel();
+  draw3(); drawTime(); renderShot(); if (!EMBED) startRange(); limLabel();
 }
 const dirWord = (v, pos, neg, d = 1) => Math.abs(v) < 0.5 ? `${fmt(Math.abs(v), d)}° (neutral)` : `${fmt(Math.abs(v), d)}° ${v > 0 ? pos : neg}`;
 
@@ -413,7 +421,7 @@ $('rplay').onclick = startRange;
 $('ghost').onchange = $('ghostRaw').onchange = () => drawRange(performance.now());
 // face limit, kept between visits
 const LIM = () => ({ limit: +$('lim').value });
-try { $('lim').value = localStorage.getItem('lab_lim') ?? L.MODEL.faceLimit; } catch (e) { $('lim').value = 6; }
+try { $('lim').value = localStorage.getItem('lab_lim') ?? L.MODEL.faceLimit; } catch (e) { $('lim').value = L.MODEL.faceLimit; }
 const limLabel = () => { const S = A && L.shot(A, CLUBS[+$('club').value || 4][1], LIM()); $('limv').textContent = $('lim').value + '°' + (S ? ` (misses level off around ${toU(S.worst).toFixed(0)} ${UNIT} with this club and swing)` : ''); };
 limLabel();
 $('lim').oninput = () => { limLabel(); try { localStorage.setItem('lab_lim', $('lim').value); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
@@ -480,5 +488,17 @@ function drawRange(now) {
   if (u >= 1) rng.on = false;
 }
 setHand(hand);
+if (EMBED) {
+  document.body.classList.add('embed');
+  try {
+    const v = JSON.parse(localStorage.getItem('dp_swing_view'));
+    hand = v.hand || 1;
+    if (!$('club').options.length) CLUBS.forEach(([n, d], i) => $('club').add(new Option(`${n} (${toU(d).toFixed(0)} ${UNIT})`, i)));
+    const ci = CLUBS.findIndex(c => c[0] === v.club); $('club').value = ci < 0 ? 4 : ci;
+    $('lim').value = v.limit != null ? v.limit : L.MODEL.faceLimit;
+    $('embNote').textContent = `${v.club}, ${hand > 0 ? 'right' : 'left'}-handed. Angles are measured from the line you aimed down. The shot steps use the game's ${$('lim').value}° face limit and leave out the wind.`;
+    show(v.rec);
+  } catch (e) { document.querySelector('main').innerHTML = '<p>No swing to show yet. Hit a shot on the driving range first.</p>'; }
+}
 </script>
 </body></html>
