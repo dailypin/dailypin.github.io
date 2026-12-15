@@ -117,6 +117,8 @@ body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
+// test copies (Cloudflare previews of branches, a local server) never touch the real leaderboard: no sign-in, nothing saved
+const TESTCOPY=/\.workers\.dev$|^localhost$|^127\./.test(location.hostname);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // The 9-club bag the new tester modes use (yards, stored in metres)
@@ -124,7 +126,7 @@ const BAG9=[['Driver',250],['3 wood',225],['Hybrid',205],['5 iron',185],['7 iron
 // Clubs are set in yards (stored in metres for the ball physics). The 9-club set starts with the 15 Dec 2026 pin.
 const CLUBS=new Date().toISOString().slice(0,10)>='2026-12-15'?[['Driver',250],['3 wood',225],['Hybrid',205],['5 iron',185],['7 iron',165],['9 iron',140],['PW',115],['SW',90],['LW',65]].map(([n,y])=>[n,y*.9144])
   :[['Driver',210],['3 wood',190],['5 iron',160],['6 iron',150],['7 iron',140],['8 iron',130],['9 iron',120],['PW',105],['GW',90],['SW',75],['LW',55]];
-const C=window.DAILY_CONFIG||{},online=C.url&&!/PASTE/.test(C.url)&&window.supabase;
+const C=window.DAILY_CONFIG||{},online=C.url&&!/PASTE/.test(C.url)&&window.supabase&&!TESTCOPY;
 const sb=online?supabase.createClient(C.url,C.anonKey):null;
 /* today's course: same for everyone, from the UTC date */
 const DAY=new Date().toISOString().slice(0,10);
@@ -187,7 +189,7 @@ const isTester=()=>!!(profile&&profile.tester);
 const adsReady=()=>!!(cfg.ads_on&&C.adUnit);
 /* practice: a few free swings a day, then one rewarded ad per extra swing. Counted on this phone. */
 const pracGet=()=>{try{const v=JSON.parse(LS('dp_prac')||'null');if(v&&v.day==DAY)return v}catch(e){}return{day:DAY,n:0,extra:0}};
-const pracLeft=()=>{const v=pracGet();return Math.max(0,cfg.free_practice+v.extra-v.n)};
+const pracLeft=()=>{const v=pracGet();return TESTCOPY?99:Math.max(0,cfg.free_practice+v.extra-v.n)};
 const pracBump=k=>{const v=pracGet();v[k]++;LSset('dp_prac',JSON.stringify(v))};
 const pracBtn=()=>{const l=pracLeft();return`<button id="pr">${l>0?`Practice on a random pin <small style="font-weight:400;color:var(--dim)">(${l} left today)</small>`:adsReady()?'Watch an ad for another practice shot':'Practice: none left today'}</button><button id="rng">Driving range <small style="font-weight:400;color:var(--dim)">(${rangeLeft()} balls left today)</small></button>`};
 async function practiceGo(){if(pracLeft()>0)return begin(true);
@@ -202,7 +204,7 @@ const myHand=()=>LS('dp_hand')=='L'?-1:1;
 const handBtn=()=>`<button id="hd" style="min-height:40px;font-size:14px">${myHand()>0?'Right-handed':'Left-handed'} <small style="font-weight:400;color:var(--dim)">· tap to switch</small></button>`;
 // driving range: 20 balls a day, flat, no wind, targets every 50
 const RANGE_FREE=20,rangeGet=()=>{try{const v=JSON.parse(LS('dp_range')||'null');if(v&&v.day==DAY)return v}catch(e){}return{day:DAY,n:0}},
- rangeLeft=()=>Math.max(0,RANGE_FREE-rangeGet().n),rangeBump=()=>{const v=rangeGet();v.n++;LSset('dp_range',JSON.stringify(v))},
+ rangeLeft=()=>TESTCOPY?99:Math.max(0,RANGE_FREE-rangeGet().n),rangeBump=()=>{const v=rangeGet();v.n++;LSset('dp_range',JSON.stringify(v))},
  rangeT=()=>[50,100,150,200,250].map(y=>YD?y*.9144:y);
 let rangeShots=[];
 function rangeGo(){if(rangeLeft()>0)return startMode('range');
@@ -407,7 +409,7 @@ function green(shots,hl){if(look3D())return green3(shots,hl);const sc=v=>Math.ma
 const untilNext=()=>{const n=new Date();const m=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n;const h=Math.floor(m/36e5),mi=Math.floor(m%36e5/6e4);return`${h}h ${mi}m`};
 /* views */
 async function home(){practice=false;mode=null;rangeShots=[];cur=TODAY;phase='idle';viewTag='home';header();
- if(!online){P(`<div class="warn">Leaderboard isn't connected yet, so scores aren't saved. You can still play.</div><button class="main" id="go">Take today's shot</button>${pracBtn()}`);$('go').onclick=()=>begin(false);$('pr').onclick=practiceGo;return}
+ if(!online){P(`<div class="warn">${TESTCOPY?'Test copy: the leaderboard is switched off here, so nothing is saved. Play as much as you like.':'Leaderboard isn\'t connected yet, so scores aren\'t saved. You can still play.'}</div><button class="main" id="go">Take today's shot</button>${pracBtn()}`);$('go').onclick=()=>begin(false);$('pr').onclick=practiceGo;return}
  if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p><button class="main" id="si">Sign in to play</button>${pracBtn()}${await boardHTML(false)}`);$('si').onclick=signInView;$('pr').onclick=practiceGo;return}
  if(!profile){nameView();return}
  const open=mine&&(mine.distance==null||!!mine.retake_started),rt=mine&&mine.distance!=null;
