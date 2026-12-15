@@ -77,6 +77,32 @@ tr.tap{cursor:pointer}tr.tap td.n::after{content:' ▶';color:var(--dim);font-si
 button.split{display:flex;flex-direction:row;align-items:stretch;padding:0;overflow:hidden}button.split .sa{flex:1;align-self:stretch;display:flex;align-items:center;justify-content:center;padding-left:52px}button.split .sb{width:52px;align-self:stretch;display:flex;align-items:center;justify-content:center;border-left:1px solid rgba(255,255,255,.14);color:var(--dim)}
 button.opt{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;padding:10px 16px;min-height:64px;text-align:left}button.opt .t{display:flex;flex-direction:column;gap:2px}button.opt small{font:500 13px/1.3 Archivo,sans-serif;color:var(--dim)}button.opt.main small{color:#3b5a47}button.opt:disabled{opacity:.45;cursor:default}
 .good{background:#123d22;color:#fff3b8;border:2px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:15px;font-weight:600;text-align:center}
+/* full-screen result: the hole fills the phone, your numbers sit in the sky, the leaderboard slides up over the fairway */
+body.full{height:100dvh;overflow:hidden;overscroll-behavior:none;background:#10273f;--dim:#dcebe6}
+body.full #top,body.full #big,body.full #sub,#fsi,body.full #panel>.good,body.full #panel>.warn{position:relative;z-index:1}
+body.full #big{margin:8px 0 2px}body.full #sub{font-size:15px;line-height:21px;text-wrap:balance}body.full #panel{margin-top:14px}
+body.full #msg{text-align:left;font-size:27px}#fsi p{font-size:15px;margin-top:4px}
+#fs{position:fixed;inset:0;overflow:hidden;touch-action:none}#fs .flight{position:absolute;left:0;top:0;width:100%;margin:0;border-radius:0;aspect-ratio:auto;will-change:transform;transition:transform .55s cubic-bezier(.22,1,.36,1)}
+#fs::after{content:'';position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(transparent,rgba(10,32,20,.85));pointer-events:none}
+#fsa{position:fixed;z-index:1;left:16px;right:16px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;touch-action:none}
+.fsbar{display:flex;background:#12382a;border-radius:20px}.fsbar button{flex:1 1 0;min-height:68px;padding:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600;line-height:16px}.fsbar button:disabled{opacity:.4;cursor:default}
+.fsbar svg,.fsup svg,.fsback svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.fsup{background:none;width:180px;min-height:48px;align-self:center;font-size:15px;font-weight:600;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+#fsh{position:fixed;z-index:2;left:16px;right:16px;top:max(8px,env(safe-area-inset-top));touch-action:none}#fsh h2{font-size:34px;margin:0}#fsh p{margin:4px 0 0;color:#eef7f3;font-size:15px}
+.fstop{display:flex;justify-content:space-between;align-items:center}.fsback{background:none;width:auto;padding:0;min-height:44px;display:flex;align-items:center;gap:7px;font-size:15px;font-weight:600}
+#fsb{position:fixed;z-index:2;left:0;right:0;bottom:0;background:var(--bg);border-radius:24px 24px 0 0;padding:8px 12px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;--dim:#a6c9b1}
+#fsl{flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px}#fsl>*{flex:none}
+#fsb td{padding:8px 4px}#fsb td:first-child{padding-left:10px;width:2.6em}#fsb td:last-child{padding-right:10px}#fsb td.n small{display:block;font-size:13px;font-weight:400;color:var(--dim);overflow:hidden;text-overflow:ellipsis}#fsb td.n b{font-weight:800}
+#fsb tr.tap td.n::after{content:none}#fsb tr.tap td.n b::after{content:' ▶';color:var(--dim);font-size:10px}
+#fsb tr.me td{position:sticky;top:0;bottom:0;z-index:1;background:var(--gold);color:#0d2a1a;border-bottom:0}#fsb tr.me td.n small,#fsb tr.me td.n b::after{color:#3a3a12}#fsb tr.me td:first-child{border-radius:14px 0 0 14px}#fsb tr.me td:last-child{border-radius:0 14px 14px 0}
+body.full #top,body.full #big,body.full #sub,#fsi,#fsa,#fsh{transition:opacity .25s ease,transform .55s cubic-bezier(.22,1,.36,1),visibility 0s}
+#fsb{transition:transform .55s cubic-bezier(.22,1,.36,1),visibility 0s}
+body.full:not(.vb) #fsh{opacity:0;visibility:hidden;transform:translateY(40px);transition-delay:0s,0s,.3s}body.full:not(.vb) #fsb{transform:translateY(100%);visibility:hidden;transition-delay:0s,.55s}
+body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;transition-delay:0s,0s,.3s}body.full.vb :is(#top,#big,#sub,#fsi,#fsa){transform:translateY(-50px)}
+#pv.bot{align-items:flex-end;padding:0;background:rgba(6,20,12,.5);touch-action:none;animation:fsf .25s}#pv.bot .bx{width:100%;max-width:560px;border-radius:24px 24px 0 0;box-shadow:none;text-align:left;padding:10px 24px max(28px,env(safe-area-inset-bottom));gap:16px;animation:fsu .45s cubic-bezier(.22,1,.36,1)}
+@keyframes fsf{from{opacity:0}}@keyframes fsu{from{transform:translateY(100%)}}
+.bd3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--dim)}.bd3 b{display:block;font-size:20px;color:var(--ink)}
+.lane>div{display:flex;justify-content:space-between;gap:12px;font-size:15px;margin-bottom:6px}.lane>div span{color:var(--dim)}.lane svg{display:block;width:100%}
 </style>
 <div id="top"><span>Daily pin · <b id="date"></b></span><span style="display:flex;align-items:center;gap:14px"><button id="bell" aria-label="Daily reminders" hidden></button><button id="acct"></button></span></div>
 <div id="big">—</div><div id="sub"></div>
@@ -205,7 +231,7 @@ async function retake(via){for(const id of['rm','ra'])if($(id))$(id).disabled=tr
  if(error){flash=`<div class="warn">Couldn't start your retake: ${esc(error.message)}</div>`;await loadUser((await sb.auth.getSession()).data.session);return home()}
  token=data;LSset('dp_tok',JSON.stringify({day:DAY,token:data,t:Date.now()}));if(via=='mulligan')profile.mulligans=Math.max(0,(profile.mulligans||1)-1);await loadMine();begin(false)}
 /* share: a picture of your shot's flight, where it finished on the green, and your place today */
-async function shareShot(){const b=$('sh'),label=b?b.textContent:'';if(b){b.disabled=true;b.textContent='Making your picture…'}
+async function shareShot(){const b=$('sh'),lb=x=>x.querySelector('.lb')||x,label=b?lb(b).textContent:'';if(b){b.disabled=true;lb(b).textContent=b.querySelector('.lb')?'Making…':'Making your picture…'}
  try{await document.fonts.ready}catch(e){}
  const d=+mine.distance,ace=d<.6,rows=todayRows||[],i=user?rows.findIndex(r=>r.user_id==user.id):-1,place=i>=0?`${ord(i+1)} of ${rows.length} today`:'';
  const wet=!!mine.water,dist=wet?'In the water':ace?'Ace!':`${(YD?d*1.0936:d).toFixed(1)} ${US()}`,day=$('date').textContent,url=location.origin+location.pathname;
@@ -236,7 +262,7 @@ async function shareShot(){const b=$('sh'),label=b?b.textContent:'';if(b){b.disa
  c.textAlign='left';c.fillStyle='#f3fff6';c.font='52px "Archivo Black",sans-serif';c.fillText('Can you get closer?',72,1232);
  c.fillStyle='#ffd23f';c.font='600 38px Archivo,sans-serif';c.fillText(url.replace(/^https?:\/\//,'').replace(/\/$/,''),72,1290);
  const text=`Daily pin ${day} ⛳ ${dist}${ace||wet?'':' from the pin'}${place?` · ${place}`:''}\n${url}`;
- const done=()=>{const x=$('sh');if(x){x.disabled=false;x.textContent=label}};
+ const done=()=>{const x=$('sh');if(x){x.disabled=false;lb(x).textContent=label}};
  try{const blob=await new Promise(r=>cv.toBlob(r,'image/png')),file=new File([blob],'daily-pin.png',{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],text});
   else if(navigator.share)await navigator.share({text});
@@ -308,7 +334,7 @@ addEventListener('resize',()=>fitHeader());try{document.fonts.ready.then(()=>fit
 const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d=[];if(Math.abs(h)>.4)d.push(h>0?'helping':'into you');if(Math.abs(c)>.4)d.push(c>0?'left to right':'right to left');return`Wind ${YD?(s*2.237).toFixed(0)+' mph':s.toFixed(0)+' m/s'} ${d.join(', ')}`};
 const suggest=c=>{const L=c.bag||CLUBS,need=playsLike(c);let b=0,bd=1e9;L.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-need);if(x<bd){bd=x;b=i}});return L[b][0]};
 let viewTag='',view='';
-const P=h=>{view=viewTag;viewTag='';if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="how-to-play.html" style="color:var(--dim)">How to play</a> · <a href="https://movement-games.github.io" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();bindRetake();{const a=$('m1'),b=$('m2');if(a)a.onclick=()=>startMode('odd');if(b)b.onclick=()=>startMode('shape')}};
+const P=h=>{setFull(fsNext);fsNext=false;view=viewTag;viewTag='';if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="how-to-play.html" style="color:var(--dim)">How to play</a> · <a href="https://movement-games.github.io" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();bindRetake();{const a=$('m1'),b=$('m2');if(a)a.onclick=()=>startMode('odd');if(b)b.onclick=()=>startMode('shape')}};
 function header(){document.body.classList.toggle('v3',look3D());$('big').innerHTML=`<span class="hd"><span>${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small></span>${windHTML(cur.wind)}</span>`;fitHeader();$('sub').textContent=cur.shape?`${holeDesc(cur)} · Caddie: ${suggest(cur)}`:'Caddie suggests: '+suggest(cur)+(cur.water?` · Water ${cur.water.where}`:'')
  $('acct').textContent=user?(profile?profile.name:'Account'):(online?'Sign in':'');$('acct').onclick=()=>user?accountView():signInView();bellState()}
 const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<1?'straight':`${U(Math.abs(s.side))} ${s.side>0?'right':'left'}`].join(', ');
@@ -323,9 +349,60 @@ async function home(){practice=false;mode=null;cur=TODAY;phase='idle';viewTag='h
  if(open&&!token&&savedTok()&&savedTok().pending){const st=savedTok();token=st.token;pending=st.pending;P(`<div id="msg">Your ${rt?'retake':'shot'} didn't post</div><p style="text-align:center">You swung but the score didn't reach the leaderboard. Sending it now…</p>`);post();return}
  if(open&&!token&&savedTok()){const st=savedTok(),left=Math.max(1,Math.round((9.5*6e4-(Date.now()-st.t))/6e4));P(`<div id="msg">Your ${rt?'retake':'shot'} is waiting</div><p style="text-align:center">You started ${rt?'your retake':"today's shot"} but haven't swung yet. You've got about ${left} min left.</p>${holePreview()}<button class="main" id="rs">Carry on with my shot</button>`);$('rs').onclick=async()=>{await askMotion();token=st.token;begin(false)};return}
  if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p>${retakeHTML()}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}${testerHTML()}`);$('pr').onclick=practiceGo;return}
+ if(mine&&mine.distance!=null&&mine.carry!=null&&look3D())return fullHome();
  if(mine&&mine.distance!=null){P(`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Watch my shot</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}${testerHTML()}`);$('pr').onclick=practiceGo;if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));$('sh').onclick=shareShot;return}
  P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or practise first if you want.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p>${pracBtn()}${testerHTML()}${await boardHTML(false)}`);
  $('go').onclick=startShot;$('pr').onclick=practiceGo}
+/* full-screen result: after today's shot the real hole fills the screen. Swipe up for the leaderboard, down to come back.
+   Phones without the 3D hole keep the older page above. */
+let full=false,fsNext=false,fsV='r',fsT=0,fsWatching=false,fsHz=0,fsFade=0;
+function setFull(on){const b=document.body.classList;full=on;b.toggle('full',on);b.remove('vw');fsWatching=false;if(!on){fsV='r';fsT=0;b.remove('vb')}document.querySelector('meta[name="theme-color"]').content=on?'#10273f':'#0d2a1a';if(on)scrollTo(0,0)}
+const fsGo=(v,key)=>{if(!full||fsWatching||fsV==v)return;fsV=v;document.body.classList.toggle('vb',v=='b');fsPlace();if(key)$(v=='b'?'fsbk':'fsup').focus({preventScroll:true})};
+// where the horizon goes: below the numbers on the result, higher up (by sliding the picture) on the leaderboard
+function fsPlace(){const el=$('fs'),cv=$('fc');if(!full||!el||!cv)return;const H=el.clientHeight,i=$('fsi'),r=i.getBoundingClientRect(),y=new DOMMatrix(getComputedStyle(i).transform).m42;
+ fsFade=r.bottom-y+6;fsHz=Math.round(Math.min(H*.62,Math.max(H*.53,fsFade+58)));
+ const up=Math.round(fsHz-Math.max(H*.29,$('fsh').offsetTop+$('fsh').offsetHeight+46)),top=Math.round(H*.515);
+ cv.style.height=H+Math.max(0,up)+'px';cv.style.transform=fsV=='b'?`translateY(${-up}px)`:'none';$('fsb').style.top=top+'px'}
+addEventListener('resize',fsPlace);try{document.fonts.ready.then(fsPlace)}catch(e){}
+const fsRank=()=>{const i=user?todayRows.findIndex(r=>r.user_id==user.id):-1;return i>=0?`You're ${ord(i+1)} of ${todayRows.length} today`:''};
+const fsIco=d=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${d}</svg>`;
+async function fullHome(){const s=fromRow(mine),canRt=!!retakeHTML(),board=await boardBody();
+ const bar=[['Retake',canRt?'id="rtk" aria-haspopup="dialog"':'disabled aria-label="Retake, already used today"','<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.5v5h5"/>'],['Watch','id="rp"','<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'],['Breakdown','id="bd" aria-haspopup="dialog"','<path d="M5 20v-7M12 20V4M19 20v-11"/>'],['Share','id="sh"','<path d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11.5H5v9h14v-9h-1"/>']];
+ fcShot={s,still:true};fsNext=true;viewTag='home';
+ P(`<div id="fs"><canvas id="fc" class="flight" role="img" aria-label="${shapeName(s)} ball flight, ${mine.water?'into the water':lrls(mine)}"></canvas></div>
+  <div id="fsi"><div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p>${esc(mine.club)} · ${lrls(mine)}</p></div>
+  <div id="fsa"><div class="fsbar">${bar.map(([n,a,d])=>`<button ${a}>${fsIco(d)}<span class="lb">${n}</span></button>`).join('')}</div><button class="fsup" id="fsup"><svg viewBox="0 0 18 10" width="18" height="10" aria-hidden="true"><path d="M2 8l7-6 7 6"/></svg>Leaderboard</button></div>
+  <div id="fsh"><div class="fstop"><button class="fsback" id="fsbk"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2L2 8l6 6"/></svg>My shot</button><button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></div><h2>Leaderboard</h2><p id="fsrank">${fsRank()}</p></div>
+  <div id="fsb"><div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div><div id="fsl"><div id="board">${board}</div><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${pracBtn()}${testerHTML()}</div></div>`);
+ // the units switch and page links that P adds go at the end of the leaderboard
+ {const l=$('fsl'),u=$('un');if(u){const n=u.nextElementSibling;l.append(u);if(n)l.append(n)}}
+ $('pr').onclick=practiceGo;$('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);$('sh').onclick=shareShot;$('fsup').onclick=e=>fsGo('b',!e.detail);$('fsbk').onclick=e=>fsGo('r',!e.detail);
+ $('sub').innerHTML=$('sub').innerHTML.replace(' · ','<br>');fsPlace()}
+// Watch: everything but the hole fades away while the ball flies, then comes back
+async function fsWatch(s){if(fsWatching||flying)return;fsWatching=true;const b=document.body.classList,cv=$('fc');b.add('vw');await flyBall(s);await new Promise(r=>setTimeout(r,900));if($('fc')!==cv)return;fsWatching=false;b.remove('vw')}
+// Breakdown: how the curve and the wind added up to where it finished
+function breakdown(s){document.getElementById('pv')?.remove();const n=shapeName(s),lo=Math.min(0,s.curve,s.side),hi=Math.max(0,s.curve,s.side),k=Math.min(5.5,290/Math.max(1,hi-lo)),x=v=>172+(v-(lo+hi)/2)*k,lr=v=>Math.abs(v)<1?'None':`${U(Math.abs(v))} ${v>0?'right':'left'}`;
+ const arrow=(a,b,c)=>{const d=b>a?1:-1,h=Math.min(12,Math.abs(b-a));return h<3?'':`<path d="M${a} 9H${b-d*h}" stroke="${c}" stroke-width="6"/><path d="M${b} 9l${-d*h}-8v16z" fill="${c}"/>`};
+ const lane=(t,v,g)=>`<div class="lane"><div><span>${t}</span><b>${v}</b></div><svg viewBox="0 0 345 18" aria-hidden="true"><path d="M0 9H345" stroke="#2b6141" stroke-width="2"/><path d="M${x(0)} 0V18" stroke="#dcebe6" stroke-width="2" stroke-dasharray="3 3"/>${g}</svg></div>`;
+ const d=document.createElement('div');d.id='pv';d.className='bot';
+ d.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-label="Shot breakdown"><div class="fstop"><h2>Shot breakdown</h2><button id="bdx" aria-label="Close" style="background:none;width:44px;min-height:44px;margin-right:-12px;padding:0"><svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></div>
+  <div class="bd3"><div>Club<b>${esc(mine.club)}</b></div><div>Carried<b>${U(s.carry)}</b></div><div>${s.long<0?'Short of the pin':'Past the pin'}<b>${U(Math.abs(s.long))}</b></div></div>
+  ${lane(n=='Straight'?'You hit it straight':`Your ${n.toLowerCase()} curved it`,lr(s.curve),arrow(x(0),x(s.curve),'#ffd23f'))}
+  ${lane(Math.abs(s.drift)<1?'The wind barely moved it':s.drift*s.curve<0&&Math.abs(s.curve)>=1?'The wind pushed it back':'The wind pushed it',lr(s.drift),arrow(x(s.curve),x(s.side),'#8cc8ea'))}
+  ${lane(s.water?'Where it went in the water':'Where it finished',Math.abs(s.side)<1?'In line':lr(s.side),`<circle cx="${x(s.side)}" cy="9" r="7" fill="#fff"/>`)}
+  <p class="note">Dashed line: the line to the pin. ${esc(windTxt(cur.wind))}.</p></div>`;
+ d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);$('bdx').onclick=()=>{d.remove();const b=$('bd');if(b)b.focus({preventScroll:true})};$('bdx').focus({preventScroll:true})}
+// swipes: a short flick is enough. On the leaderboard a swipe down scrolls the list first, and only goes back from the very top
+{let y0=null,x0=0,inList=false;
+ addEventListener('touchstart',e=>{y0=null;if(!full||e.touches.length>1)return;const pv=document.getElementById('pv');if(pv&&!pv.classList.contains('bot'))return;const l=$('fsl');inList=!!(l&&l.contains(e.target));if(inList&&l.scrollTop>0)return;y0=e.touches[0].clientY;x0=e.touches[0].clientX},{passive:true});
+ addEventListener('touchmove',e=>{if(y0==null)return;const d=e.touches[0].clientY-y0,dx=e.touches[0].clientX-x0;if(Math.abs(d)<(inList?56:28)||Math.abs(d)<Math.abs(dx))return;y0=null;
+  const pv=document.getElementById('pv');if(pv){if(d>0)pv.remove();return}if(inList&&$('fsl').scrollTop>0)return;fsGo(d<0?'b':'r')},{passive:true});
+ addEventListener('wheel',e=>{if(!full||document.getElementById('pv')||Math.abs(e.deltaY)<8)return;const l=$('fsl');if(l&&l.contains(e.target)&&(e.deltaY>0||l.scrollTop>0))return;fsGo(e.deltaY>0?'b':'r')},{passive:true})}
+// the leading shots and yours, numbered by place, drawn on the hole
+function fsMarks(c,pr,W){if(fsT<=0||!user)return;const i=todayRows.findIndex(r=>r.user_id==user.id),M=[];
+ todayRows.forEach((r,k)=>{if((k>4&&k!=i)||r.carry==null)return;const x=+r.side,y=cur.pin+ +r.long,v=pr(x,y,moundAt(x,y));if(v)M.push({n:k+1,me:k==i,x:Math.max(18,Math.min(W-18,v[0])),y:v[1]})});
+ for(let t=0;t<30;t++)for(let a=0;a<M.length;a++)for(let b=0;b<a;b++){const p=M[a],q=M[b],dx=p.x-q.x||.1,dy=p.y-q.y,l=Math.hypot(dx,dy)||.1;if(l<24){const u=(24-l)/2/l;p.x+=dx*u;p.y+=dy*u;q.x-=dx*u;q.y-=dy*u}}
+ c.save();c.globalAlpha=fsT;c.textAlign='center';c.textBaseline='middle';for(const m of M.reverse()){const R=m.n>99?14:11;c.fillStyle=m.me?'#ffd23f':'#fff';c.strokeStyle='#12382a';c.lineWidth=2;c.beginPath();c.arc(m.x,m.y,R,0,7);c.fill();c.stroke();c.fillStyle='#0d2a1a';c.font='800 12px Archivo,sans-serif';c.fillText(m.n,m.x,m.y+.5)}c.restore()}
 async function startShot(){const b=$('go');if(b)b.disabled=true;await askMotion();await new Promise(r=>setTimeout(r,700));if(!motOK){P(`<div class="warn">This page isn't getting your phone's motion sensors, so your shot hasn't started. Open it in Safari or Chrome on your phone and allow motion access.</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
  const {data,error}=await sb.rpc('start_shot');if(error){await loadMine();if(/already/.test(error.message)){home();return}P(`<div class="warn">Couldn't start: ${esc(error.message)}</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
  token=data;LSset('dp_tok',JSON.stringify({day:DAY,token:data,t:Date.now()}));begin(false)}
@@ -346,6 +423,8 @@ async function boardBody(){const meId=user&&user.id;
   if(data)data.sort((a,b)=>(a.water?1:0)-(b.water?1:0)||a.distance-b.distance);
   if(error)return`<p class="note">Couldn't load the leaderboard.</p>`;if(!data.length)return`<p class="note">No finished shots yet today.</p>`;
   const i=data.findIndex(r=>r.user_id==meId),me=data[i];todayRows=data;
+  {const e=$('fsrank');if(e)e.textContent=fsRank()}
+  if(mine&&mine.distance!=null&&mine.carry!=null&&look3D())return`<table>${data.map((r,k)=>`<tr class="${r.user_id==meId?'me':''} ${r.carry!=null?'tap':''}" data-k="${k}"><td>${k+1}</td><td class="n"><b>${esc(r.profiles?.name||'?')}</b><small>${esc(r.club||'')}${r.carry!=null?' · '+lrls(r):''}</small></td><td><b>${r.water?'Water':U(+r.distance,1)}</b></td></tr>`).join('')}</table><p class="note" style="text-align:center;margin-top:8px">Tap a player to watch their shot.</p>`;
   return`${me?`<p class="rank">You're <b>${ord(i+1)}</b> of ${data.length} today</p>`:''}${green(data,me)}<p class="note" style="text-align:center">Tap a player to watch their shot.</p><table>${data.map((r,k)=>`<tr class="${r.user_id==meId?'me':''} ${r.carry!=null?'tap':''}" data-k="${k}"><td>${k+1}</td><td class="n">${esc(r.profiles?.name||'?')}</td><td>${esc(r.club||'')}</td><td><b>${r.water?'Water':U(+r.distance,1)}</b></td></tr>`).join('')}</table>`}
  let q=sb.from('scores').select('distance,water,day,user_id,profiles(name)').not('distance','is',null).order('day',{ascending:false}).limit(5000);if(tab=='week')q=q.gte('day',monday());
  const {data,error}=await q;if(error)return`<p class="note">Couldn't load the leaderboard.</p>`;if(!data.length)return`<p class="note">No shots yet.</p>`;
@@ -548,7 +627,7 @@ let L3;
 const start3D=()=>{if(L3===undefined){L3=null;try{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2',{antialias:false,depth:false,preserveDrawingBuffer:true});if(gl){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,'#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1);}'],[gl.FRAGMENT_SHADER,LAND3]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));gl.useProgram(p);gl.bindVertexArray(gl.createVertexArray());cv.addEventListener('webglcontextlost',()=>{L3=null;land3Key='';setTimeout(()=>{L3=undefined},1500)});const u={};for(const n of['R','fw','V','pond','bk','camY','P','seed','top','lump'])u[n]=gl.getUniformLocation(p,n);L3={cv,gl,u}}}catch(e){console.warn('3D land: '+(e.message||e));L3=null}}
  return !!L3};
-function paintLand3(c,W,H,v){if(!start3D())return false;const{cv,gl,u}=L3,q=Math.min(flying&&!v.top?2:3,devicePixelRatio||1),w=Math.round(W*q),h=Math.round(H*q),key=[W,H,v.camY.toFixed(3),v.pin,cur.wind[0],v.top||0].join();
+function paintLand3(c,W,H,v){if(!start3D())return false;const{cv,gl,u}=L3,q=Math.min(v.fs?(flying?1.5:2):flying&&!v.top?2:3,devicePixelRatio||1),w=Math.round(W*q),h=Math.round(H*q),key=[W,H,v.hz,v.camY.toFixed(3),v.pin,cur.wind[0],v.top||0].join();
  // standing still, the same picture is reused instead of being painted again
  if(key!==land3Key||cv.width!=w||cv.height!=h){land3Key=key;if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);const A=[];for(let i=0;i<=48;i++)A.push(...v.FW.at(-40+(v.pin+46)*i/48));const wt=cur.water;
   gl.uniform2f(u.R,w,h);gl.uniform2fv(u.fw,A);gl.uniform4f(u.V,v.hz*q,v.f*q,v.CH,0);{const t=v.top||[0,0,1,0];gl.uniform4f(u.top,t[0],t[1],t[2]*q,t[3])}gl.uniform4f(u.pond,wt?wt.x:0,wt?v.pin+wt.y:0,wt?wt.rx:0,wt?wt.ry:0);gl.uniform2f(u.lump,wt&&wt.ph!=null?1:0,wt&&wt.ph||0);gl.uniform4fv(u.bk,bunkers().flat());gl.uniform1f(u.camY,v.camY);gl.uniform1f(u.P,v.pin);gl.uniform1f(u.seed,landSeed());gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
@@ -639,15 +718,15 @@ function windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm){if(ws<.5)return;const ux=wc/ws
   for(let j=0;j<=N;j++){const s=go-L*j/N,wob=Math.sin(s*.22+i*2)*1.1,v=pr(x0+ux*s-uy*wob,y0+uy*s+ux*wob,z+Math.sin(s*.16+i)*.5);if(!v)break;P.push(v)}
   if(P.length<4)continue;const A=[],B=[];P.forEach((p,j)=>{const q=P[Math.min(j+1,P.length-1)],o=P[Math.max(0,j-1)],dx=q[0]-o[0],dy=q[1]-o[1],l=Math.hypot(dx,dy)||1,t=j/(P.length-1),w=1.25*Math.sin(Math.PI*Math.pow(1-t,.6)*.96+.06);A.push([p[0]-dy/l*w,p[1]+dx/l*w]);B.unshift([p[0]+dy/l*w,p[1]-dx/l*w])});
   const g=c.createLinearGradient(P[0][0],P[0][1],P[P.length-1][0],P[P.length-1][1]+.01);g.addColorStop(0,`rgba(255,255,255,${al.toFixed(3)})`);g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.beginPath();[...A,...B].forEach((p,j)=>j?c.lineTo(...p):c.moveTo(...p));c.fill()}}
-function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
- const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=H*(SH?.25:D3?.36:.4),f=W*1.25,CH=SH?20:D3?14:12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:0;
+function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,FS=full&&cv.id==='fc',dp=FS?Math.min(2,devicePixelRatio||1):devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
+ const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=FS?fsHz:H*(SH?.25:D3?.36:.4),f=W*1.25,CH=SH?20:D3?14:12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:0;
  const camX=SH&&s.X!=null?s.X*Math.max(0,Math.min(1,(camY+70)/(Math.max(s.Y,1)+70))):0;
  const lift=SH?()=>0:y=>{const v=Math.min(y,pin+46)-(pin-34);return v<=0?0:v<14?v*v/28*(D3?.17:.11):(v-7)*(D3?.17:.11)};
  const pr=(x,y,z=0)=>{z+=lift(y);const d=y-camY;if(d<1.5)return null;return[W/2+f*(x-camX)/d,hz+f*(CH-z)/d,f/d]};
  const quad=(pts,col)=>{const q=pts.map(p=>pr(...p));if(q.some(v=>!v))return;c.fillStyle=col;c.beginPath();q.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()};
  const disc=(cx,cy,r,col,z=0)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<=72;i++){const a=i/72*6.283,v=pr(cx+Math.cos(a)*r,cy+Math.sin(a)*r,z);if(!v)return;i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])}c.fill()};
  // sky, treeline and ground
- let gr=c.createLinearGradient(0,0,0,hz);gr.addColorStop(0,'#14324a');gr.addColorStop(1,'#6f9cb2');c.fillStyle=gr;c.fillRect(0,0,W,hz);
+ let gr=c.createLinearGradient(0,0,0,hz);if(FS){gr.addColorStop(0,'#10273f');gr.addColorStop(.62,'#274d6c');gr.addColorStop(1,'#6796ad')}else{gr.addColorStop(0,'#14324a');gr.addColorStop(1,'#6f9cb2')}c.fillStyle=gr;c.fillRect(0,0,W,hz);
  if(SH){// two rows of rounded tree crowns, the back row hazier
   for(const[row,col,sz,dy]of[[0,'#2a5a45',.8,-3],[1,'#173f2a',1,1]])for(let i=0;i<16;i++){const x=(i+.5*row)*W/14+((i*53+row*17)%19)-9,rr=(W/26)*(.8+((i*37+row*11)%9)/12)*sz,y=hz+dy;c.fillStyle=col;c.beginPath();c.arc(x,y-rr*.35,rr,Math.PI,0);c.arc(x+rr*.6,y-rr*.1,rr*.7,Math.PI,0);c.fill()}
  }else if(!D3||L3===null)bushLine(c,W,Math.min(hz,pr(0,pin+46)[1]));
@@ -679,7 +758,7 @@ function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devic
  strip(2.6,'#27753f','#27753f');strip(0,'#34965a','#2f8a4c')}
  if(!SH&&cur.water){const w=cur.water;betterPond(c,pr,w.x,pin+w.y,w.rx,w.ry,tm)}
  disc(PX,PY,16.5,'#3aa860',EL);disc(PX,PY,14,'#4cc36e',EL);
- const solid=!SH&&D3&&paintLand3(c,W,H,{hz,f,CH,camY,pin,FW});
+ const solid=!SH&&D3&&paintLand3(c,W,H,{hz,f,CH,camY,pin,FW,fs:FS});
  if(solid)farDetail(c,W,hz);
  if(SH){// trees: trunk plus a layered crown, far ones first
   const tree=(tr)=>{const b=pr(tr.x,tr.y),t=pr(tr.x,tr.y,tr.h);if(!b||!t)return;const hgt=b[1]-t[1],rw=Math.max(2,tr.r*b[2]);
@@ -708,18 +787,22 @@ function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devic
  const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=SH?rad(s.aim||0):0,
   W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}return SH?[y*Math.sin(A)+x*Math.cos(A),y*Math.cos(A)-x*Math.sin(A),z+EL*t]:[x,y,z+(D3?moundAt(...ball3(sb,1))*t*t:0)]};
  for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
+ // full screen: the flight fades out below your numbers, and goes altogether on the leaderboard
+ const ink=(col,clear)=>{if(!FS||fsWatching)return col;const g=c.createLinearGradient(0,fsFade,0,fsFade+70);g.addColorStop(0,clear);g.addColorStop(1,col);return g};
+ if(FS){const to=fsV=='b'?1:0;fsT=Math.abs(to-fsT)<.04?to:fsT+(to-fsT)*.16;c.globalAlpha=1-fsT}
  const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const v=pr(x,y,air?h:SH?0:moundAt(x,y));if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
  c.lineCap='round';if(!SH)path(false,'rgba(0,0,0,.3)',1.5);
- if(Math.abs(s.drift)>=1){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);path(true,'rgba(255,255,255,.55)',1.4);c.setLineDash([]);pts.length=0;pts.push(...keep)}
- path(true,'#ffd23f',2.4);
+ if(Math.abs(s.drift)>=1){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);path(true,ink('rgba(255,255,255,.55)','rgba(255,255,255,0)'),FS?2:1.4);c.setLineDash([]);pts.length=0;pts.push(...keep)}
+ path(true,ink('#ffd23f','rgba(255,210,63,0)'),FS?4:2.4);
  const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by,SH?(s.hitT!=null&&k>s.hitT?0:EL*k):moundAt(bx,by)),bv=pr(bx,by,bz);
  if(sh){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35),Math.max(.8,sh[2]*.12),0,0,7);c.fill()}
  if(bv){c.fillStyle='#fff';c.beginPath();c.arc(bv[0],bv[1],Math.max(2.2,bv[2]*.3),0,7);c.fill()}
- windBadge(c,wa,wc,ws);
- if(k>=1&&sh){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2)*m,Math.max(2.5,sh[2]*.4)*m,0,0,7);c.stroke()}}else{c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}}
+ if(!FS)windBadge(c,wa,wc,ws);
+ if(k>=1&&sh){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2)*m,Math.max(2.5,sh[2]*.4)*m,0,0,7);c.stroke()}}else{c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}
+ if(FS){c.globalAlpha=1;fsMarks(c,pr,W)}}
 // everyone gets the 3D hole. Shaped holes, and phones without WebGL2, get the classic one
 const look3D=()=>!!cur&&!cur.shape&&start3D();
-function renderFlight(cv,s,k,camY){D3=look3D();const map=topView&&cv.id==='fc';
+function renderFlight(cv,s,k,camY){D3=look3D();const map=topView&&cv.id==='fc'&&!full;
  if(!D3)return map?renderTop(cv,s,k):renderClassic(cv,s,k,camY);
  if(map)return renderMap(cv,s,k);
  // the camera stays behind the ball, and starts far enough back to see the tee
@@ -845,7 +928,7 @@ function windBadge(c,wa,wc,ws){c.save();c.translate(30,30);c.fillStyle='rgba(0,0
 // the camera starts behind the tee, waits for the ball to climb, then tracks it down the fairway
 const camAt=(s,k)=>{const lx=Math.abs(ball3(s,1)[0]),end=cur.shape?Math.max(-30,Math.min(s.Y!=null?s.Y:s.carry,pinXY(cur)[1])*.4-25):Math.max(-30,Math.min(s.carry,cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75),c0=camStart();return c0+(Math.max(end,c0)-c0)*(e*e*(3-2*e))};
 const camStart=()=>cur&&cur.shape?-70:-30;
-let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying)renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
+let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(full&&(odd^=1)))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
 function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3000,t0=performance.now();
  return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);flying--;res()}};requestAnimationFrame(step)})}
