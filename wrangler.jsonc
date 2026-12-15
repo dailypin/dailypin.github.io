@@ -3,6 +3,8 @@
 {
   "name": "dailypin",
   "compatibility_date": "2026-12-01",
+  // Needed by `npx wrangler preview`, which builds test links for other branches.
+  "previews": {},
   "assets": {
     "directory": "./",
     "html_handling": "auto-trailing-slash",
