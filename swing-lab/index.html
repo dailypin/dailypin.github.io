@@ -30,7 +30,7 @@ details{background:var(--chip);border-radius:12px;padding:10px 14px;margin:10px 
 .card.key{outline:2px solid var(--gold)}
 #warn{margin:10px 0;padding-left:20px;color:#ffd9a0}#warn:empty{display:none}
 canvas{display:block;width:100%;background:#0a2215;border-radius:12px;touch-action:none}
-#c3{height:min(78vw,420px)}#ct{height:220px}#cf{height:340px}
+#c3{height:min(78vw,420px)}#cr{height:min(72vw,400px)}#ct{height:220px}#cf{height:340px}
 input[type=range]{width:100%;accent-color:var(--gold)}
 select,input[type=text]{font:600 16px Archivo,sans-serif;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
 .key-list{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--dim);margin:6px 0}.key-list i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
@@ -63,6 +63,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border
  <div id="nums" class="grid"></div>
  <ul id="warn"></ul>
 
+ <h2>On the range</h2>
+ <label class="note" for="club">Club</label>
+ <select id="club"></select>
+ <canvas id="cr" role="img" aria-label="The shot flying down a driving range, seen from behind the tee" style="margin-top:10px"></canvas>
+ <div class="row" style="align-items:center"><button id="rplay">Hit it again</button><label class="btn" for="ghost" style="gap:8px"><input type="checkbox" id="ghost" style="width:20px;height:20px;accent-color:var(--gold)"> Current game too</label></div>
+ <p class="note">Same swing, same model as the numbers: no wind and no randomness. The flag is at the club's full distance. The faint ball is where the current game would send the same swing.</p>
+
  <h2>Replay</h2>
  <div class="seg" role="group" aria-label="Camera"><button data-v="dtl">Down the line</button><button data-v="face">Face on</button><button data-v="top">From above</button></div>
  <canvas id="c3" role="img" aria-label="3D replay of the club through the swing"></canvas>
@@ -76,8 +83,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border
  <p class="note">Tap the graph to jump the replay to that moment.</p>
 
  <h2>How the shot was worked out</h2>
- <label class="note" for="club">Club</label>
- <select id="club"></select>
+ <p class="note">Using the club picked on the range above.</p>
  <canvas id="cf" role="img" aria-label="Ball flight from above: new model and current game" style="margin-top:10px"></canvas>
  <div class="key-list"><span><i style="background:var(--gold)"></i>New model (face and path)</span><span><i style="background:var(--dim)"></i>Current game (twist only)</span><span>Sideways distances drawn ×3</span></div>
  <ol id="steps"></ol>
@@ -164,6 +170,7 @@ function loop(now) {
     }
   }
   if (playing) stepPlay(now);
+  if (rng.on) drawRange(now);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
@@ -205,7 +212,7 @@ function show(r) {
   renderNums(); renderWarn(); renderQual();
   const sc = $('scrub'); sc.min = A.i0; sc.max = Math.min(A.t.length - 1, A.iEnd + 6); sc.value = cur = A.impact.k;
   if (!$('club').options.length) { CLUBS.forEach(([n, d], i) => $('club').add(new Option(`${n} (${toU(d).toFixed(0)} ${UNIT})`, i))); $('club').value = 4; }
-  draw3(); drawTime(); renderShot();
+  draw3(); drawTime(); renderShot(); startRange();
 }
 const dirWord = (v, pos, neg, d = 1) => Math.abs(v) < 0.5 ? `${fmt(Math.abs(v), d)}° (neutral)` : `${fmt(Math.abs(v), d)}° ${v > 0 ? pos : neg}`;
 
@@ -340,7 +347,7 @@ function drawTime() {
 }
 
 /* ---------- shot breakdown ---------- */
-$('club').onchange = () => { renderNums(); renderShot(); };
+$('club').onchange = () => { renderNums(); renderShot(); startRange(); };
 function renderShot() {
   const [cn, cd] = CLUBS[+$('club').value], S = L.shot(A, cd), M = L.MODEL, h = hand;
   const d = m => `${toU(Math.abs(m)).toFixed(1)} ${UNIT}`, side = m => Math.abs(toU(m)) < 0.5 ? 'on the target line' : `${d(m)} ${m > 0 ? 'right' : 'left'}`;
@@ -382,7 +389,76 @@ $('save').onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 };
 
-addEventListener('resize', () => { if (A) { draw3(); drawTime(); renderShot(); } });
+addEventListener('resize', () => { if (A) { draw3(); drawTime(); renderShot(); drawRange(performance.now()); } });
+
+/* ---------- range: the shot flying down a driving range, seen from behind the tee ---------- */
+const APEX = [.11, .12, .13, .14, .15, .16, .18, .2, .22];   // peak height as a share of carry, Driver to LW
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let rng = { on: false, t0: 0 };
+function startRange() {
+  if (!A) return;
+  const i = +$('club').value, S = L.shot(A, CLUBS[i][1]);
+  rng = { on: true, t0: REDUCED ? -1e9 : performance.now(), S, cd: CLUBS[i][1], name: CLUBS[i][0], apex: APEX[i], dur: 1600 + S.carry / 120 * 1000 };
+  drawRange(performance.now());
+}
+$('rplay').onclick = startRange;
+$('ghost').onchange = () => drawRange(performance.now());
+// where the ball is a share u of the way through its flight (metres: x right, y down the range, z up)
+function ballAt(u, old) {
+  const S = rng.S, x = old ? S.old.curve * u * u : S.startSide * u + S.curve * u * u, v = Math.pow(u, 1.3);
+  return [x, S.carry * u, rng.apex * S.carry * 4 * v * (1 - v)];
+}
+function drawRange(now) {
+  if (!rng.S) return;
+  const c = $('cr'), r = c.getBoundingClientRect(), k = devicePixelRatio || 1;
+  if (c.width !== Math.round(r.width * k) || c.height !== Math.round(r.height * k)) { c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); }
+  const x = c.getContext('2d'), w = r.width, h = r.height; x.setTransform(k, 0, 0, k, 0, 0);
+  const S = rng.S, u = Math.min(1, (now - rng.t0) / rng.dur), far = Math.max(rng.cd, S.carry) * 1.1;
+  // camera behind the tee, looking down the range
+  const cam = [0, -far * 0.12, far * 0.09], look = [0, far * 0.62, 0];
+  const f = (() => { const d = [look[0] - cam[0], look[1] - cam[1], look[2] - cam[2]], l = Math.hypot(...d); return d.map(v => v / l); })();
+  const rt = [f[1], -f[0], 0].map(v => v / Math.hypot(f[0], f[1])), up = [rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]];
+  const F = h * 1.9, cx = w / 2, cy = h * 0.5;
+  const P = p => { const d = [p[0] - cam[0], p[1] - cam[1], p[2] - cam[2]], zc = Math.max(0.3, d[0] * f[0] + d[1] * f[1] + d[2] * f[2]); return [cx + (d[0] * rt[0] + d[1] * rt[1] + d[2] * rt[2]) / zc * F, cy - (d[0] * up[0] + d[1] * up[1] + d[2] * up[2]) / zc * F, zc]; };
+  const poly = (pts, fill) => { x.beginPath(); pts.forEach((p, i) => { const q = P(p); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.closePath(); x.fillStyle = fill; x.fill(); };
+  // sky and ground
+  const hy = P([0, 1e6, 0])[1];
+  const sky = x.createLinearGradient(0, 0, 0, hy); sky.addColorStop(0, '#0b1f2c'); sky.addColorStop(1, '#3d6f7d');
+  x.fillStyle = sky; x.fillRect(0, 0, w, hy + 1); x.fillStyle = '#17502c'; x.fillRect(0, hy, w, h - hy);
+  // mowing stripes
+  for (let y = 0, i = 0; y < far * 1.6; y += 12, i++) poly([[-90, y, 0], [90, y, 0], [90, y + 12, 0], [-90, y + 12, 0]], i % 2 ? '#1a5a31' : '#1f6739');
+  // tee box
+  poly([[-4, -3, 0], [4, -3, 0], [4, 3, 0], [-4, 3, 0]], '#2a7a45');
+  // target green and target line
+  { const pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; pts.push([Math.cos(a) * 11, rng.cd + Math.sin(a) * 11, 0]); } poly(pts, '#3a9a5a'); }
+  x.setLineDash([6, 8]); x.strokeStyle = 'rgba(243,255,246,.35)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(...P([0, 0, 0]).slice(0, 2)); x.lineTo(...P([0, far * 1.3, 0]).slice(0, 2)); x.stroke(); x.setLineDash([]);
+  // distance boards
+  x.font = '700 12px Archivo,sans-serif'; x.textAlign = 'center';
+  const stepU = 50; for (let du = stepU; ; du += stepU) { const m = YD ? du / 1.0936 : du; if (m > far * 1.3) break; const a = P([-28, m, 0]), b = P([28, m, 0]); x.strokeStyle = 'rgba(243,255,246,.18)'; x.lineWidth = 1; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); const t = P([-30, m, 1.2]); x.fillStyle = 'rgba(243,255,246,.75)'; x.fillText(String(du), t[0], t[1]); }
+  // flag
+  { const a = P([0, rng.cd, 0]), b = P([0, rng.cd, 2.6]), fl = P([1.3, rng.cd, 2.25]), lo = P([0, rng.cd, 1.9]); x.strokeStyle = '#f3fff6'; x.lineWidth = 2; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); x.fillStyle = '#ff4250'; x.beginPath(); x.moveTo(b[0], b[1]); x.lineTo(fl[0], fl[1]); x.lineTo(lo[0], lo[1]); x.fill(); }
+  // a ball's flight so far: shadow, trail, ball, and a marker once it lands
+  const flight = (old, col, trailCol, dash) => {
+    const n = Math.max(2, Math.round(60 * u));
+    x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; x.beginPath(); for (let i = 0; i <= n; i++) { const p = ballAt(u * i / n, old), q = P([p[0], p[1], 0]); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); } x.stroke();
+    x.setLineDash(dash || []); x.strokeStyle = trailCol; x.lineWidth = 2.5; x.beginPath(); for (let i = 0; i <= n; i++) { const q = P(ballAt(u * i / n, old)); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); } x.stroke(); x.setLineDash([]);
+    const p = ballAt(u, old), q = P(p), rad = Math.max(2.5, Math.min(7, F * 0.3 / q[2]));
+    x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], rad, 0, 7); x.fill();
+    if (u >= 1) { const g = P([p[0], p[1], 0]); x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.ellipse(g[0], g[1], 12, 4, 0, 0, 7); x.stroke(); }
+  };
+  if ($('ghost').checked) flight(true, 'rgba(166,201,177,.9)', 'rgba(166,201,177,.55)', [5, 5]);
+  flight(false, '#ffffff', '#ffd23f');
+  // caption
+  const side = m => Math.abs(toU(m)) < 0.5 ? 'on line' : `${toU(Math.abs(m)).toFixed(0)} ${UNIT} ${m > 0 ? 'right' : 'left'}`;
+  x.textAlign = 'left'; x.fillStyle = '#f3fff6'; x.font = '800 15px Archivo,sans-serif';
+  x.fillText(`${rng.name} · ${shapeName(S)}`, 12, 22);
+  if (u >= 1) {
+    x.font = '600 13px Archivo,sans-serif'; x.fillStyle = '#ffd23f';
+    x.fillText(`Carry ${toU(S.carry).toFixed(0)} ${UNIT}, ${side(S.side)}`, 12, 42);
+    if ($('ghost').checked) { x.fillStyle = '#a6c9b1'; x.fillText(`Current game: ${side(S.old.side)}`, 12, 60); }
+  }
+  if (u >= 1) rng.on = false;
+}
 setHand(hand);
 </script>
 </body></html>
