@@ -105,7 +105,12 @@ const playsLike=c=>c.pin+(c.shape?c.shape.el:0);
 const holeDesc=c=>{if(!c.shape)return'';const{th,el}=c.shape,a=Math.abs(th)<3?'Straight':`Dogleg ${th>0?'right':'left'}`,b=Math.abs(el)<1.5?'flat':`${el>0?'uphill':'downhill'} ${U(Math.abs(el))}`;return`${a}, ${b} · plays like ${U(playsLike(c))}`};
 const testerHTML=()=>isTester()&&online?`<h2 style="margin-top:22px">Tester modes</h2><p class="note">Only testers can see these. Unlimited goes on random holes, nothing is saved.</p><button id="m1">Odd bag: 3 random clubs</button><button id="m2">Shaped holes: doglegs and slopes</button>`:'';
 function startMode(m){mode=m;begin(true)}
-const TODAY=course('pin-'+DAY);
+/* water: a pond somewhere around the green. x = metres right of the pin, y = metres past it */
+const PONDS=[[0,-25,13,6,'short of the green'],[-15,-20,8,6,'front left of the green'],[15,-20,8,6,'front right of the green'],[-23,0,6,11,'left of the green'],[23,0,6,11,'right of the green'],[0,24,13,6,'behind the green']];
+function addWater(c,seed){const r=rngFrom('water-'+seed),[x,y,rx,ry,where]=PONDS[Math.floor(r()*PONDS.length)];c.water={x,y,rx,ry,where};return c}
+const inWater=(c,side,long)=>!!(c&&c.water)&&((side-c.water.x)/c.water.rx)**2+((long-c.water.y)/c.water.ry)**2<1;
+const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-time averages
+const TODAY=DAY>='2026-12-15'?addWater(course('pin-'+DAY),DAY):course('pin-'+DAY);
 $('date').textContent=new Date(DAY+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short'});
 /* state */
 let YD=(()=>{try{return localStorage.getItem('dp_units')!='m'}catch(e){return true}})(),tab='today';
@@ -174,12 +179,13 @@ async function retake(via){for(const id of['rm','ra'])if($(id))$(id).disabled=tr
 async function shareShot(){const b=$('sh'),label=b?b.textContent:'';if(b){b.disabled=true;b.textContent='Making your picture…'}
  try{await document.fonts.ready}catch(e){}
  const d=+mine.distance,ace=d<.6,rows=todayRows||[],i=user?rows.findIndex(r=>r.user_id==user.id):-1,place=i>=0?`${ord(i+1)} of ${rows.length} today`:'';
- const dist=ace?'Ace!':`${(YD?d*1.0936:d).toFixed(1)} ${US()}`,day=$('date').textContent,url=location.origin+location.pathname;
+ const wet=!!mine.water,dist=wet?'In the water':ace?'Ace!':`${(YD?d*1.0936:d).toFixed(1)} ${US()}`,day=$('date').textContent,url=location.origin+location.pathname;
  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
  c.fillStyle='#0d2a1a';c.fillRect(0,0,W,H);c.textBaseline='alphabetic';
  c.fillStyle='#a6c9b1';c.font='600 40px Archivo,sans-serif';c.fillText(`Daily pin · ${day} · ${U(TODAY.pin)} pin`,72,108);
- c.fillStyle='#f3fff6';c.font='150px "Archivo Black",sans-serif';c.fillText(ace?'Ace!':(YD?d*1.0936:d).toFixed(1),66,268);
- if(!ace){const w=c.measureText((YD?d*1.0936:d).toFixed(1)).width;c.fillStyle='#a6c9b1';c.font='56px "Archivo Black",sans-serif';c.fillText(`${US()} from the pin`,66+w+18,268)}
+ c.fillStyle='#f3fff6';c.font='150px "Archivo Black",sans-serif';c.fillText(wet?'Splash!':ace?'Ace!':(YD?d*1.0936:d).toFixed(1),66,268);
+ if(wet){c.fillStyle='#a6c9b1';c.font='56px "Archivo Black",sans-serif';c.fillText('in the water',66+c.measureText('Splash!').width+18,268)}
+ if(!ace&&!wet){const w=c.measureText((YD?d*1.0936:d).toFixed(1)).width;c.fillStyle='#a6c9b1';c.font='56px "Archivo Black",sans-serif';c.fillText(`${US()} from the pin`,66+w+18,268)}
  c.fillStyle='#d4e9da';c.font='600 40px Archivo,sans-serif';c.fillText(`${mine.club||''} · ${lrls(mine)}${mine.retake?' · retake':''}`,72,336);
  if(place){c.fillStyle='#ffd23f';c.font='48px "Archivo Black",sans-serif';c.fillText(place,72,404)}
  const rr=(x,y,w,h,r)=>{c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h)};
@@ -193,12 +199,12 @@ async function shareShot(){const b=$('sh'),label=b?b.textContent:'';if(b){b.disa
  c.fillStyle='#1d5c35';c.beginPath();c.arc(gx,gy,22*k,0,7);c.fill();c.fillStyle='#2f9a52';c.beginPath();c.arc(gx,gy,14*k,0,7);c.fill();
  c.fillStyle='#111';c.beginPath();c.arc(gx,gy,8,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=5;c.beginPath();c.moveTo(gx,gy);c.lineTo(gx,gy-7*k);c.stroke();
  c.fillStyle='#ff4250';c.beginPath();c.moveTo(gx,gy-7*k);c.lineTo(gx+4*k,gy-6*k);c.lineTo(gx,gy-5*k);c.fill();
- c.fillStyle='#ffffff66';for(const r of rows)if(!user||r.user_id!=user.id){c.beginPath();c.arc(gx+cl(+r.side||0),gy+cl(-(+r.long||0)),10,0,7);c.fill()}
+ if(TODAY.water){const w=TODAY.water;c.fillStyle='#2f78a8';c.beginPath();c.ellipse(gx+w.x*k,gy-w.y*k,w.rx*k,w.ry*k,0,0,7);c.fill()}c.fillStyle='#ffffff66';for(const r of rows)if(!user||r.user_id!=user.id){c.beginPath();c.arc(gx+cl(+r.side||0),gy+cl(-(+r.long||0)),10,0,7);c.fill()}
  c.fillStyle='#ffd23f';c.strokeStyle='#0d2a1a';c.lineWidth=5;c.beginPath();c.arc(gx+cl(+mine.side||0),gy+cl(-(+mine.long||0)),20,0,7);c.fill();c.stroke();
  c.fillStyle='#a6c9b1';c.font='600 30px Archivo,sans-serif';c.textAlign='center';c.fillText(rows.length>1?`Where it finished, with ${rows.length-1} other${rows.length>2?'s':''}`:'Where it finished',gx,gy+22*k+60);
  c.textAlign='left';c.fillStyle='#f3fff6';c.font='52px "Archivo Black",sans-serif';c.fillText('Can you get closer?',72,1232);
  c.fillStyle='#ffd23f';c.font='600 38px Archivo,sans-serif';c.fillText(url.replace(/^https?:\/\//,'').replace(/\/$/,''),72,1290);
- const text=`Daily pin ${day} ⛳ ${dist}${ace?'':' from the pin'}${place?` · ${place}`:''}\n${url}`;
+ const text=`Daily pin ${day} ⛳ ${dist}${ace||wet?'':' from the pin'}${place?` · ${place}`:''}\n${url}`;
  const done=()=>{const x=$('sh');if(x){x.disabled=false;x.textContent=label}};
  try{const blob=await new Promise(r=>cv.toBlob(r,'image/png')),file=new File([blob],'daily-pin.png',{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],text});
@@ -272,10 +278,10 @@ const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d
 const suggest=c=>{const L=c.bag||CLUBS,need=playsLike(c);let b=0,bd=1e9;L.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-need);if(x<bd){bd=x;b=i}});return L[b][0]};
 let viewTag='',view='';
 const P=h=>{view=viewTag;viewTag='';if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="how-to-play.html" style="color:var(--dim)">How to play</a> · <a href="https://movement-games.github.io" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();bindRetake();{const a=$('m1'),b=$('m2');if(a)a.onclick=()=>startMode('odd');if(b)b.onclick=()=>startMode('shape')}};
-function header(){$('big').innerHTML=`<span class="hd"><span>${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small></span>${windHTML(cur.wind)}</span>`;fitHeader();$('sub').textContent=cur.shape?`${holeDesc(cur)} · Caddie: ${suggest(cur)}`:'Caddie suggests: '+suggest(cur)
+function header(){$('big').innerHTML=`<span class="hd"><span>${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small></span>${windHTML(cur.wind)}</span>`;fitHeader();$('sub').textContent=cur.shape?`${holeDesc(cur)} · Caddie: ${suggest(cur)}`:'Caddie suggests: '+suggest(cur)+(cur.water?` · Water ${cur.water.where}`:'')
  $('acct').textContent=user?(profile?profile.name:'Account'):(online?'Sign in':'');$('acct').onclick=()=>user?accountView():signInView();bellState()}
 const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<1?'straight':`${U(Math.abs(s.side))} ${s.side>0?'right':'left'}`].join(', ');
-function green(shots,hl){const sc=v=>Math.max(-28,Math.min(28,v));return`<svg class="green" viewBox="-30 -30 60 60"><circle r="14" fill="#2f9a52"/><circle r="22" fill="none" stroke="#1d5c35" stroke-width=".5"/><circle r=".9" fill="#111"/><line x1="0" y1="0" x2="0" y2="-7" stroke="#fff" stroke-width=".4"/><path d="M0 -7 L4 -6 L0 -5Z" fill="#ff4250"/>${shots.map(s=>`<circle cx="${sc(+s.side||0).toFixed(1)}" cy="${sc(-(+s.long||0)).toFixed(1)}" r="${s===hl?1.5:.9}" fill="${s===hl?'#ffd23f':'#ffffff77'}"/>`).join('')}</svg>`}
+function green(shots,hl){const sc=v=>Math.max(-28,Math.min(28,v)),w=cur&&cur.water;return`<svg class="green" viewBox="-30 -30 60 60">${w?`<ellipse cx="${w.x}" cy="${-w.y}" rx="${w.rx}" ry="${w.ry}" fill="#2f78a8"/><ellipse cx="${w.x-w.rx*.25}" cy="${-w.y-w.ry*.3}" rx="${w.rx*.45}" ry="${w.ry*.2}" fill="#5fa3cf" opacity=".6"/>`:''}<circle r="14" fill="#2f9a52"/><circle r="22" fill="none" stroke="#1d5c35" stroke-width=".5"/><circle r=".9" fill="#111"/><line x1="0" y1="0" x2="0" y2="-7" stroke="#fff" stroke-width=".4"/><path d="M0 -7 L4 -6 L0 -5Z" fill="#ff4250"/>${shots.map(s=>`<circle cx="${sc(+s.side||0).toFixed(1)}" cy="${sc(-(+s.long||0)).toFixed(1)}" r="${s===hl?1.5:.9}" fill="${s===hl?'#ffd23f':'#ffffff77'}"/>`).join('')}</svg>`}
 const untilNext=()=>{const n=new Date();const m=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n;const h=Math.floor(m/36e5),mi=Math.floor(m%36e5/6e4);return`${h}h ${mi}m`};
 /* views */
 async function home(){practice=false;mode=null;cur=TODAY;phase='idle';viewTag='home';header();
@@ -286,7 +292,7 @@ async function home(){practice=false;mode=null;cur=TODAY;phase='idle';viewTag='h
  if(open&&!token&&savedTok()&&savedTok().pending){const st=savedTok();token=st.token;pending=st.pending;P(`<div id="msg">Your ${rt?'retake':'shot'} didn't post</div><p style="text-align:center">You swung but the score didn't reach the leaderboard. Sending it now…</p>`);post();return}
  if(open&&!token&&savedTok()){const st=savedTok(),left=Math.max(1,Math.round((9.5*6e4-(Date.now()-st.t))/6e4));P(`<div id="msg">Your ${rt?'retake':'shot'} is waiting</div><p style="text-align:center">You started ${rt?'your retake':"today's shot"} but haven't swung yet. You've got about ${left} min left.</p>${holePreview()}<button class="main" id="rs">Carry on with my shot</button>`);$('rs').onclick=async()=>{await askMotion();token=st.token;begin(false)};return}
  if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p>${retakeHTML()}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}${testerHTML()}`);$('pr').onclick=practiceGo;return}
- if(mine&&mine.distance!=null){P(`<div id="msg">${U(+mine.distance,1)} from the pin</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Watch my shot</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}${testerHTML()}`);$('pr').onclick=practiceGo;if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));$('sh').onclick=shareShot;return}
+ if(mine&&mine.distance!=null){P(`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Watch my shot</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}${testerHTML()}`);$('pr').onclick=practiceGo;if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));$('sh').onclick=shareShot;return}
  P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or practise first if you want.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p>${pracBtn()}${testerHTML()}${await boardHTML(false)}`);
  $('go').onclick=startShot;$('pr').onclick=practiceGo}
 async function startShot(){const b=$('go');if(b)b.disabled=true;await askMotion();await new Promise(r=>setTimeout(r,700));if(!motOK){P(`<div class="warn">This page isn't getting your phone's motion sensors, so your shot hasn't started. Open it in Safari or Chrome on your phone and allow motion access.</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
@@ -305,13 +311,14 @@ async function boardHTML(showAll){if(!online)return'';
  return`<h2 style="display:flex;justify-content:space-between;align-items:center">Leaderboard<button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0;color:var(--dim)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></h2><div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div><div id="board">${await boardBody()}</div>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==tab));$('board').innerHTML='<p class="note">Loading…</p>';$('board').innerHTML=await boardBody()});
 async function boardBody(){const meId=user&&user.id;
- if(tab=='today'){const {data,error}=await sb.from('scores').select('distance,club,carry,long,side,user_id,profiles(name)').eq('day',DAY).not('distance','is',null).order('distance',{ascending:true}).limit(500);
+ if(tab=='today'){const {data,error}=await sb.from('scores').select('distance,club,carry,long,side,water,user_id,profiles(name)').eq('day',DAY).not('distance','is',null).order('distance',{ascending:true}).limit(500);
+  if(data)data.sort((a,b)=>(a.water?1:0)-(b.water?1:0)||a.distance-b.distance);
   if(error)return`<p class="note">Couldn't load the leaderboard.</p>`;if(!data.length)return`<p class="note">No finished shots yet today.</p>`;
   const i=data.findIndex(r=>r.user_id==meId),me=data[i];todayRows=data;
-  return`${me?`<p class="rank">You're <b>${ord(i+1)}</b> of ${data.length} today</p>`:''}${green(data,me)}<p class="note" style="text-align:center">Tap a player to watch their shot.</p><table>${data.map((r,k)=>`<tr class="${r.user_id==meId?'me':''} ${r.carry!=null?'tap':''}" data-k="${k}"><td>${k+1}</td><td class="n">${esc(r.profiles?.name||'?')}</td><td>${esc(r.club||'')}</td><td><b>${U(+r.distance,1)}</b></td></tr>`).join('')}</table>`}
- let q=sb.from('scores').select('distance,day,user_id,profiles(name)').not('distance','is',null).order('day',{ascending:false}).limit(5000);if(tab=='week')q=q.gte('day',monday());
+  return`${me?`<p class="rank">You're <b>${ord(i+1)}</b> of ${data.length} today</p>`:''}${green(data,me)}<p class="note" style="text-align:center">Tap a player to watch their shot.</p><table>${data.map((r,k)=>`<tr class="${r.user_id==meId?'me':''} ${r.carry!=null?'tap':''}" data-k="${k}"><td>${k+1}</td><td class="n">${esc(r.profiles?.name||'?')}</td><td>${esc(r.club||'')}</td><td><b>${r.water?'Water':U(+r.distance,1)}</b></td></tr>`).join('')}</table>`}
+ let q=sb.from('scores').select('distance,water,day,user_id,profiles(name)').not('distance','is',null).order('day',{ascending:false}).limit(5000);if(tab=='week')q=q.gte('day',monday());
  const {data,error}=await q;if(error)return`<p class="note">Couldn't load the leaderboard.</p>`;if(!data.length)return`<p class="note">No shots yet.</p>`;
- const best={},pl={};for(const r of data){if(!best[r.day]||+r.distance<+best[r.day].distance)best[r.day]=r;const o=pl[r.user_id]||(pl[r.user_id]={name:r.profiles?.name||'?',n:0,sum:0,best:1e9,wins:0,id:r.user_id});o.n++;o.sum+=+r.distance;o.best=Math.min(o.best,+r.distance)}
+ const best={},pl={};for(const r of data){const dd=r.water?WATER_PEN:+r.distance;if(!r.water&&(!best[r.day]||+r.distance<+best[r.day].distance))best[r.day]=r;const o=pl[r.user_id]||(pl[r.user_id]={name:r.profiles?.name||'?',n:0,sum:0,best:1e9,wins:0,id:r.user_id});o.n++;o.sum+=dd;o.best=Math.min(o.best,dd)}
  for(const d in best)pl[best[d].user_id].wins++;
  const rows=Object.values(pl).map(o=>({...o,avg:o.sum/o.n}));
  if(tab=='week')rows.sort((a,b)=>b.n-a.n||a.avg-b.avg);else rows.sort((a,b)=>b.wins-a.wins||a.avg-b.avg);
@@ -349,7 +356,7 @@ function deleteView(){P(`<div id="msg">Delete your account?</div><p style="text-
   for(const k of['dp_tok','dp_prac'])try{localStorage.removeItem(k)}catch(e){}
   user=profile=mine=null;token=pending=null;flash='<div class="good">Your account and all your scores have been deleted.</div>';home()}}
 /* playing */
-async function begin(pr){practice=pr;aimDeg=0;cur=pr?(mode=='odd'?oddCourse('o'+Math.random()):mode=='shape'?shapeCourse('s'+Math.random()):course('p'+Math.random())):TODAY;header();await askMotion();if(!pr&&token&&!(history.state&&history.state.shot))history.pushState({shot:1},'');
+async function begin(pr){practice=pr;aimDeg=0;cur=pr?(mode=='odd'?(k=>addWater(oddCourse(k),k))('o'+Math.random()):mode=='shape'?shapeCourse('s'+Math.random()):(k=>addWater(course(k),k))('p'+Math.random())):TODAY;header();await askMotion();if(!pr&&token&&!(history.state&&history.state.shot))history.pushState({shot:1},'');
  P(`<p>${mode?`<b style="color:var(--gold)">${modeName()}</b> (testing, not saved). ${mode=='odd'?'Only these clubs in the bag:':'Drag the dashed line to aim, then pick a club.'}`:pr?'Practice: this shot won\'t be saved.':mine&&mine.retake?'Your retake. Pick your club.':'Today\'s shot. Pick your club.'}</p>${holePreview()}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>${pr?'<button id="bk">Back</button>':''}`);
  document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));if(pr)$('bk').onclick=home;
  {const fc=$('fc');if(cur.shape&&fc){fc.style.touchAction='none';fc.style.cursor='ew-resize';let x0=null,a0=0;fc.onpointerdown=e=>{x0=e.clientX;a0=aimDeg;try{fc.setPointerCapture(e.pointerId)}catch(_){}};fc.onpointermove=e=>{if(x0!=null)aimDeg=Math.max(-30,Math.min(30,a0+(e.clientX-x0)*.15))};fc.onpointerup=fc.onpointercancel=()=>{x0=null}}}
@@ -367,16 +374,16 @@ async function shoot(){phase='result';
  const[cn,cd]=bag()[club],w=cur.wind,p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
  const carry=cd*Math.pow(eff,.9)*(1+w[0]*.012)*(1+(Math.random()*2-1)*.03),face=Math.max(-5,Math.min(5,sw.atPk[2]*.045+(Math.random()*2-1)*(1+over*5)));
  const curve=Math.sin(face*Math.PI/180)*carry,drift=w[1]*carry/40;
- const side=curve+drift,long=carry-cur.pin;let d=Math.hypot(long,side);const s={distance:d,club:cn,carry,long,side,curve,drift,face};
+ const side=curve+drift,long=carry-cur.pin;let d=Math.hypot(long,side);const s={distance:d,club:cn,carry,long,side,curve,drift,face,water:!cur.shape&&inWater(cur,side,long)};
  // shaped hole: the shot flies along your aim, lands short on an uphill green (long downhill), measured to the angled pin
  if(cur.shape){const el=cur.shape.el,ce=Math.max(1,carry-el),a=rad(aimDeg),X=ce*Math.sin(a)+side*Math.cos(a),Y=ce*Math.cos(a)-side*Math.sin(a),[px,py]=pinXY(cur),t=rad(cur.shape.th),dx=X-px,dy=Y-py;
   Object.assign(s,{long:dx*Math.sin(t)+dy*Math.cos(t),side:dx*Math.cos(t)-dy*Math.sin(t),distance:Math.hypot(dx,dy),aim:aimDeg,ce,X,Y,xm:1});d=s.distance}
  beep(220,.15,.25);buzz(40);$('big').style.fontSize='';$('big').innerHTML=`${cn}`;$('sub').textContent=`Swing ${Math.round(Math.min(p/.85,1.3)*100)}%`;
- const verdict=d<.6?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';
- const reveal=()=>{$('big').innerHTML=d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`};
+ const verdict=s.water?'In the water':d<.6?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';
+ const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`};
  if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
   P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:practice?(pracLeft()>0?`Another practice shot (${pracLeft()} left)`:adsReady()?'Watch an ad for another':'No practice left today'):'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>mode?startMode(mode):practice?practiceGo():begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);return}
- pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+long.toFixed(1),p_side:+side.toFixed(1)};
+ pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+long.toFixed(1),p_side:+side.toFixed(1),p_water:!!s.water};
  {const st=savedTok();if(st){st.pending=pending;LSset('dp_tok',JSON.stringify(st))}}
  // post while the ball is in the air, so leaving the page early still saves the score
  P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);
@@ -388,12 +395,12 @@ async function posted({data,error}){
  token=null;pending=null;clearTok();if(data)mine=data;else await loadMine();
  if(mine&&mine.distance!=null&&+mine.distance<.6){const {data:pf}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(pf)profile=pf;flash=`<div class="good">Hole in one! You've earned a mulligan: a free retake for any day.</div>`}
  home()}
-const fromRow=r=>{const carry=+r.carry,side=+r.side,drift=TODAY.wind[1]*carry/40,curve=side-drift;return{carry,side,long:+r.long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI}};
+const fromRow=r=>{const water=!!r.water,carry=+r.carry,side=+r.side,drift=TODAY.wind[1]*carry/40,curve=side-drift;return{water,carry,side,long:+r.long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI}};
 const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="fw">${flightSVG(s,true)}</div><button id="rp">Watch my shot</button>`;
 let todayRows=[];
 document.addEventListener('click',e=>{const tr=e.target.closest('tr.tap[data-k]');if(tr&&todayRows[+tr.dataset.k])watch(todayRows[+tr.dataset.k])});
 function watch(r){const s=fromRow(r),d=document.createElement('div');d.id='pv';
- d.innerHTML=`<div class="bx" role="dialog" aria-label="Shot replay"><h2>${esc(r.profiles?.name||'?')}</h2><p>${esc(r.club||'')} · ${U(+r.distance,1)} from the pin · ${lrls(r)}</p><p>${shapeLine(s)}</p><canvas id="pc" class="flight"></canvas><button class="main" id="prp">Replay</button><button id="pcl">Close</button></div>`;
+ d.innerHTML=`<div class="bx" role="dialog" aria-label="Shot replay"><h2>${esc(r.profiles?.name||'?')}</h2><p>${esc(r.club||'')} · ${r.water?'in the water':U(+r.distance,1)+' from the pin'} · ${lrls(r)}</p><p>${shapeLine(s)}</p><canvas id="pc" class="flight"></canvas><button class="main" id="prp">Replay</button><button id="pcl">Close</button></div>`;
  document.getElementById('pv')?.remove();document.body.appendChild(d);let busy=false;const go=async()=>{if(busy)return;busy=true;await flyBall(s,'pc');busy=false};
  d.onclick=e=>{if(e.target===d)d.remove()};$('pcl').onclick=()=>d.remove();$('prp').onclick=go;renderFlight($('pc'),s,0,-30);go()}
 let replaying=false;async function replay(s){if(replaying)return;replaying=true;$('fw').innerHTML=flightSVG(s,true);drawStill();$('rp').disabled=true;$('rp').textContent='Playing…';await flyBall(s);replaying=false;const b=$('rp');if(b){b.disabled=false;b.textContent='Watch my shot'}}
@@ -430,6 +437,8 @@ function renderFlight(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=d
  }else{
  quad([[-fw,y0],[fw,y0],[fw,far],[-fw,far]],'#2f8a4c');
  for(let y=Math.ceil(y0/40)*40;y<far;y+=40)quad([[-fw,Math.max(y,y0)],[fw,Math.max(y,y0)],[fw,Math.min(y+20,far)],[-fw,Math.min(y+20,far)]],'#34965a');}
+ if(!SH&&cur.water){const w=cur.water,ring=(rx,ry,col)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<=40;i++){const a=i/40*6.283,v=pr(2*(w.x+Math.cos(a)*rx),pin+w.y+Math.sin(a)*ry);if(!v)return;i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])}c.fill()};
+  ring(w.rx+1.2,w.ry+1.2,'#1d5c35');ring(w.rx,w.ry,'#2f78a8');ring(w.rx*.55,w.ry*.35,'rgba(140,200,235,.35)')}
  disc(PX,PY,16.5,'#3aa860',EL);disc(PX,PY,14,'#4cc36e',EL);
  // yardage markers every 50
  if(!SH)for(let y=50;y<pin;y+=50)for(const sd of[-1,1]){const v=pr(sd*(fw+1.5),y),t=pr(sd*(fw+1.5),y,1.2);if(v&&t){c.strokeStyle=y%100?'#fff':'#ffd23f';c.lineWidth=Math.max(1.2,v[2]*.12);c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(t[0],t[1]);c.stroke()}}
@@ -456,7 +465,7 @@ function renderFlight(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=d
  if(sh){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35),Math.max(.8,sh[2]*.12),0,0,7);c.fill()}
  if(bv){c.fillStyle='#fff';c.beginPath();c.arc(bv[0],bv[1],Math.max(2.2,bv[2]*.3),0,7);c.fill()}
  windBadge(c,wa,wc,ws);
- if(k>=1&&sh){c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}
+ if(k>=1&&sh){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2)*m,Math.max(2.5,sh[2]*.4)*m,0,0,7);c.stroke()}}else{c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}}
 function windBadge(c,wa,wc,ws){c.save();c.translate(30,30);c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.arc(0,0,22,0,7);c.fill();
  if(ws>=.5){c.rotate(Math.atan2(-wa,wc));c.strokeStyle='#fff';c.fillStyle='#fff';c.lineWidth=2.5;c.beginPath();c.moveTo(-11,0);c.lineTo(7,0);c.stroke();c.beginPath();c.moveTo(13,0);c.lineTo(4,-6);c.lineTo(4,6);c.fill()}
  c.restore();c.fillStyle='#fff';c.font='800 11px Archivo,sans-serif';c.textAlign='center';c.fillText(ws<.5?'calm':(YD?(ws*2.237).toFixed(0)+' mph':ws.toFixed(0)+' m/s'),30,66)}
