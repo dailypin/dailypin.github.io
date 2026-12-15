@@ -66,13 +66,16 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border
  <h2>On the range</h2>
  <label class="note" for="club">Club</label>
  <select id="club"></select>
- <label class="note" for="fix" style="display:block;margin-top:12px">Path correction: <b id="fixv"></b></label>
- <input type="range" id="fix" min="0" max="80" step="5">
- <p class="note">Game help: your swing path turns the face so the curve brings the ball back towards the target. Out-to-in fades it back, in-to-out draws it back, and a wild in-to-out swing still hooks. 0% is pure physics; around 48% fully rescues a push or pull, so keep it below that.</p>
+ <label class="note" for="help" style="display:block;margin-top:12px">Help: <b id="helpv"></b></label>
+ <input type="range" id="help" min="0" max="100" step="5">
+ <p class="note">Moves the face part of the way towards the face that would finish on the target line. 0% is pure physics, 50% halves every miss sideways, 100% finishes every shot on the line. Distance still comes from how hard you swing.</p>
+ <label class="note" for="fade" style="display:block;margin-top:12px">Help fades out on wild swings: <b id="fadev"></b></label>
+ <input type="range" id="fade" min="2" max="20" step="1">
+ <p class="note">Full help while the swing path is within this many degrees either way, fading to none at twice that. Beyond it the ball keeps its natural shape, so a comical in-to-out swing still hooks.</p>
  <canvas id="cr" role="img" aria-label="The shot flying down a driving range, seen from behind the tee" style="margin-top:10px"></canvas>
  <div class="row" style="align-items:center"><button id="rplay">Hit it again</button></div>
- <div class="row"><label class="btn" for="ghostRaw" style="gap:8px;font-size:14px"><input type="checkbox" id="ghostRaw" checked style="width:20px;height:20px;accent-color:var(--blue)"> Without correction</label><label class="btn" for="ghost" style="gap:8px;font-size:14px"><input type="checkbox" id="ghost" style="width:20px;height:20px;accent-color:var(--gold)"> Current game</label></div>
- <p class="note">Same swing, same model as the numbers: no wind and no randomness. The flag is at the club's full distance. The blue ball is the same swing with no correction; the grey one is where the current game would send it.</p>
+ <div class="row"><label class="btn" for="ghostRaw" style="gap:8px;font-size:14px"><input type="checkbox" id="ghostRaw" checked style="width:20px;height:20px;accent-color:var(--blue)"> Without help</label><label class="btn" for="ghost" style="gap:8px;font-size:14px"><input type="checkbox" id="ghost" style="width:20px;height:20px;accent-color:var(--gold)"> Current game</label></div>
+ <p class="note">Same swing, same model as the numbers: no wind and no randomness. The flag is at the club's full distance. The blue ball is the same swing with no help; the grey one is where the current game would send it.</p>
 
  <h2>Replay</h2>
  <div class="seg" role="group" aria-label="Camera"><button data-v="dtl">Down the line</button><button data-v="face">Face on</button><button data-v="top">From above</button></div>
@@ -228,13 +231,13 @@ function shapeName(S) {
 }
 
 function renderNums() {
-  const h = hand, S = L.shot(A, CLUBS[+$('club').value || 4][1], FIX());
+  const h = hand, S = L.shot(A, CLUBS[+$('club').value || 4][1], HELP());
   const cards = [
     ['Swing path', dirWord(h * A.path, 'in-to-out', 'out-to-in'), 'Which way the club was travelling at impact', true],
     ['Face to target', dirWord(h * A.face, 'open', 'closed'), 'Where the face pointed at impact. Mostly sets the start line', true],
     ['Face to path', dirWord(h * A.faceToPath, 'open', 'closed'), 'Open to the path curves it away (fade), closed curves it in (draw)', true],
-    ['Face after correction', dirWord(h * S.face, 'open', 'closed'), `Measured face − ${Math.round(S.k * 100)}% × path. ${dirWord(h * S.faceToPath, 'open', 'closed')} to the path`],
-    ['Shot shape', shapeName(S), `With ${Math.round(S.k * 100)}% path correction. Without: ${shapeName(S.raw).toLowerCase()}`],
+    ['Face after help', dirWord(h * S.face, 'open', 'closed'), `${Math.round(S.used * 100)}% of the way to ${dirWord(h * S.ideal, 'open', 'closed')}, the face that finds the target`],
+    ['Shot shape', shapeName(S), `With ${Math.round(S.used * 100)}% help. Without: ${shapeName(S.raw).toLowerCase()}`],
     ['Club speed', `${(A.clubSpeed * (YD ? 2.237 : 3.6)).toFixed(0)} ${YD ? 'mph' : 'km/h'}`, 'At the end of a 1 m virtual club'],
     ['Swing plane', `${A.planeAngle.toFixed(0)}°`, 'Tilt of the swing from the ground'],
     ['Attack angle', dirWord(A.attack, 'up', 'down'), 'Clubhead moving up or down at impact'],
@@ -354,15 +357,16 @@ function drawTime() {
 /* ---------- shot breakdown ---------- */
 $('club').onchange = () => { renderNums(); renderShot(); startRange(); };
 function renderShot() {
-  const [cn, cd] = CLUBS[+$('club').value], S = L.shot(A, cd, FIX()), M = L.MODEL, h = hand;
+  const [cn, cd] = CLUBS[+$('club').value], S = L.shot(A, cd, HELP()), M = L.MODEL, h = hand;
   const d = m => `${toU(Math.abs(m)).toFixed(1)} ${UNIT}`, side = m => Math.abs(toU(m)) < 0.5 ? 'on the target line' : `${d(m)} ${m > 0 ? 'right' : 'left'}`;
   const deg = v => `${fmt(v)}°`;
+  const sideOf = m => Math.abs(toU(m)) < 0.5 ? 'on the target line' : `${side(m)} of the target line`;
   $('steps').innerHTML = [
     `<b>Power:</b> peak acceleration ${A.old.peakAccel.toFixed(1)} m/s² and peak spin ${A.old.peakSpin.toFixed(0)}°/s give power ${(S.power * 100).toFixed(0)}% (the current game's formula). Carry = ${cn} ${d(cd)} × (power ÷ 85%)<sup>0.9</sup>, capped at 112% = <b>${d(S.carry)}</b>.`,
-    `<b>Path correction:</b> face ${deg(A.face)} − ${Math.round(S.k * 100)}% × path (${deg(A.path)}) = face ${deg(S.face)}, so face-to-path goes from ${deg(A.faceToPath)} to ${deg(S.faceToPath)}.`,
-    `<b>Start line:</b> ${M.startFace} × face (${deg(S.face)}) + ${M.startPath} × path (${deg(A.path)}) = ${deg(S.start)}, so the ball is ${side(S.startSide)} of the target line by landing if it didn't curve.`,
+    `<b>Help:</b> with a ${deg(A.path)} path, a face of ${deg(S.ideal)} would finish on the target line. Help ${Math.round(S.help * 100)}%${S.share < 1 ? `, cut to ${Math.round(S.used * 100)}% because the path is ${fmt(Math.abs(A.path))}° off (it fades out on wild swings)` : ''}, moves the face from ${deg(A.face)} to ${deg(S.face)}, so face-to-path goes from ${deg(A.faceToPath)} to ${deg(S.faceToPath)}.`,
+    `<b>Start line:</b> ${M.startFace} × face (${deg(S.face)}) + ${M.startPath} × path (${deg(A.path)}) = ${deg(S.start)}, so by landing the ball would be ${sideOf(S.startSide)} if it didn't curve.`,
     `<b>Curve:</b> ${M.curveK} × sin(face-to-path ${deg(S.faceToPath)}) × carry = ${side(S.curve)}.`,
-    `<b>Finish (new model):</b> ${side(S.side)} of the target line, carrying ${d(S.carry)}. Shape: ${shapeName(S).toLowerCase()}. With no correction it would finish ${side(S.raw.side)}.`,
+    `<b>Finish (new model):</b> ${sideOf(S.side)}, carrying ${d(S.carry)}. Shape: ${shapeName(S).toLowerCase()}. With no help it would finish ${side(S.raw.side)}.`,
     `<b>Current game, same swing:</b> twist ${A.old.twist.toFixed(0)}° × 0.045 = face ${deg(A.old.face)} (limited to ±5°), curving it ${side(S.old.curve)}. It has no start line, so every shot starts at the target. Note the game’s twist reading (gamma) is really spin about the screen axis, which is mostly the swing itself, not twist about the shaft.`,
     `Angles here are + for right of target. In the game, wind, ±3% carry and a random face wobble of ±1° (more when over-swinging) go on top. They're left out here so you only see the swing.`,
   ].map(s => `<li>${s}</li>`).join('');
@@ -404,17 +408,18 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let rng = { on: false, t0: 0 };
 function startRange() {
   if (!A) return;
-  const i = +$('club').value, S = L.shot(A, CLUBS[i][1], FIX());
+  const i = +$('club').value, S = L.shot(A, CLUBS[i][1], HELP());
   rng = { on: true, t0: REDUCED ? -1e9 : performance.now(), S, cd: CLUBS[i][1], name: CLUBS[i][0], apex: APEX[i], dur: 1600 + S.carry / 120 * 1000 };
   drawRange(performance.now());
 }
 $('rplay').onclick = startRange;
 $('ghost').onchange = $('ghostRaw').onchange = () => drawRange(performance.now());
-// path correction strength, kept between visits
-const FIX = () => +$('fix').value / 100;
-try { $('fix').value = localStorage.getItem('lab_fix') ?? Math.round(L.MODEL.pathCorrection * 100); } catch (e) { $('fix').value = 35; }
-$('fixv').textContent = $('fix').value + '%';
-$('fix').oninput = () => { $('fixv').textContent = $('fix').value + '%'; try { localStorage.setItem('lab_fix', $('fix').value); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
+// help settings, kept between visits
+const HELP = () => ({ help: +$('help').value / 100, full: +$('fade').value, gone: 2 * +$('fade').value });
+const helpLabels = () => { $('helpv').textContent = $('help').value + '%'; $('fadev').textContent = `full help within ${$('fade').value}°, none beyond ${2 * $('fade').value}°`; };
+try { $('help').value = localStorage.getItem('lab_help') ?? Math.round(L.MODEL.help * 100); $('fade').value = localStorage.getItem('lab_fade') ?? L.MODEL.helpFull; } catch (e) { $('help').value = 50; $('fade').value = 6; }
+helpLabels();
+$('help').oninput = $('fade').oninput = () => { helpLabels(); try { localStorage.setItem('lab_help', $('help').value); localStorage.setItem('lab_fade', $('fade').value); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
 // where the ball is a share u of the way through its flight (metres: x right, y down the range, z up)
 function ballAt(u, which) {
   const S = rng.S, F = which === 'old' ? null : which === 'raw' ? S.raw : S;
@@ -472,7 +477,7 @@ function drawRange(now) {
     x.font = '600 13px Archivo,sans-serif'; x.fillStyle = '#ffd23f';
     x.fillText(`Carry ${toU(S.carry).toFixed(0)} ${UNIT}, ${side(S.side)}`, 12, 42);
     let ly = 61;
-    if ($('ghostRaw').checked) { x.fillStyle = '#7fb7ff'; x.fillText(`No correction: ${side(S.raw.side)}`, 12, ly); ly += 18; }
+    if ($('ghostRaw').checked) { x.fillStyle = '#7fb7ff'; x.fillText(`No help: ${side(S.raw.side)}`, 12, ly); ly += 18; }
     if ($('ghost').checked) { x.fillStyle = '#a6c9b1'; x.fillText(`Current game: ${side(S.old.side)}`, 12, ly); }
   }
   if (u >= 1) rng.on = false;

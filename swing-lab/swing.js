@@ -17,7 +17,9 @@
     startFace: 0.8,   // start line = startFace x face + startPath x path
     startPath: 0.2,
     curveK: 1.3,      // sideways curve at landing = curveK x sin(face-to-path) x carry
-    pathCorrection: 0.35, // game help: face used for the shot = measured face - pathCorrection x path
+    help: 0.5,        // game help: share of the way the face is moved towards the face that finishes on the target line
+    helpFull: 6,      // full help up to this much swing path (degrees either way)...
+    helpGone: 12,     // ...fading to no help by this much, so wild swings keep their natural shape
   };
 
   /* ---------- vectors ---------- */
@@ -261,19 +263,38 @@
   }
 
   /* ---------- ball result: new model and the current game's, side by side (no wind, no randomness) ---------- */
-  // Game help: the swing path turns the face so the curve brings the ball back towards the target.
-  // Out-to-in opens the face to the path (fade back), in-to-out closes it (draw back). k = 0 is pure physics;
-  // around 0.48 a swing with the face square to its path finishes on the target line, so keep k below that.
   function flight(face, path, carry) {
     const faceToPath = face - path, start = MODEL.startFace * face + MODEL.startPath * path;
     const startSide = Math.sin(start * D) * carry, curve = MODEL.curveK * Math.sin(faceToPath * D) * carry;
     return { face, faceToPath, start, startSide, curve, side: startSide + curve };
   }
-  function shot(A, clubM, k = MODEL.pathCorrection) {
+  // The face that would finish exactly on the target line for this path: start line and curve cancel out.
+  // Finish offset grows steadily with face, so halve the range until it's found.
+  function idealFace(path) {
+    const p = Math.max(-40, Math.min(40, path));
+    const off = f => Math.sin((MODEL.startFace * f + MODEL.startPath * p) * D) + MODEL.curveK * Math.sin((f - p) * D);
+    let lo = -60, hi = 60;
+    for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (off(m) > 0) hi = m; else lo = m; }
+    return (lo + hi) / 2;
+  }
+  // How much of the help applies for this path: all of it up to helpFull, none from helpGone, smooth in between.
+  function helpShare(path, full = MODEL.helpFull, gone = MODEL.helpGone) {
+    const a = Math.abs(path);
+    if (a <= full) return 1;
+    if (a >= gone) return 0;
+    const t = (a - full) / (gone - full);
+    return 1 - t * t * (3 - 2 * t);
+  }
+  // Game help: move the face part of the way towards the face that finds the target line.
+  // 0 = pure physics, 1 = every shot finishes on the target line (distance still comes from power).
+  // It never over-corrects, and it fades out on wild swing paths so a comical in-to-out swing still hooks.
+  function shot(A, clubM, o = {}) {
+    const help = o.help != null ? o.help : MODEL.help;
     const eff = Math.min(A.old.power / 0.85, 1.12), carry = clubM * Math.pow(eff, 0.9);
+    const ideal = idealFace(A.path), share = helpShare(A.path, o.full, o.gone), used = help * share;
     const oldCurve = Math.sin(A.old.face * D) * carry;
-    return Object.assign(flight(A.face - k * A.path, A.path, carry), {
-      k, correction: -k * A.path, power: A.old.power, eff, carry,
+    return Object.assign(flight(A.face + used * (ideal - A.face), A.path, carry), {
+      help, share, used, ideal, power: A.old.power, eff, carry,
       raw: flight(A.face, A.path, carry),
       old: { face: A.old.face, curve: oldCurve, side: oldCurve },
     });
@@ -331,6 +352,6 @@
     };
   }
 
-  const api = { MODEL, analyze, shot, makeSwing, wrap };
+  const api = { MODEL, analyze, shot, idealFace, helpShare, makeSwing, wrap };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SwingLab = api;
 })(typeof self !== 'undefined' ? self : this);
