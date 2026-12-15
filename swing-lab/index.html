@@ -66,9 +66,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border
  <h2>On the range</h2>
  <label class="note" for="club">Club</label>
  <select id="club"></select>
+ <label class="note" for="fix" style="display:block;margin-top:12px">Path correction: <b id="fixv"></b></label>
+ <input type="range" id="fix" min="0" max="80" step="5">
+ <p class="note">Game help: your swing path turns the face so the curve brings the ball back towards the target. Out-to-in fades it back, in-to-out draws it back, and a wild in-to-out swing still hooks. 0% is pure physics; around 48% fully rescues a push or pull, so keep it below that.</p>
  <canvas id="cr" role="img" aria-label="The shot flying down a driving range, seen from behind the tee" style="margin-top:10px"></canvas>
- <div class="row" style="align-items:center"><button id="rplay">Hit it again</button><label class="btn" for="ghost" style="gap:8px"><input type="checkbox" id="ghost" style="width:20px;height:20px;accent-color:var(--gold)"> Current game too</label></div>
- <p class="note">Same swing, same model as the numbers: no wind and no randomness. The flag is at the club's full distance. The faint ball is where the current game would send the same swing.</p>
+ <div class="row" style="align-items:center"><button id="rplay">Hit it again</button></div>
+ <div class="row"><label class="btn" for="ghostRaw" style="gap:8px;font-size:14px"><input type="checkbox" id="ghostRaw" checked style="width:20px;height:20px;accent-color:var(--blue)"> Without correction</label><label class="btn" for="ghost" style="gap:8px;font-size:14px"><input type="checkbox" id="ghost" style="width:20px;height:20px;accent-color:var(--gold)"> Current game</label></div>
+ <p class="note">Same swing, same model as the numbers: no wind and no randomness. The flag is at the club's full distance. The blue ball is the same swing with no correction; the grey one is where the current game would send it.</p>
 
  <h2>Replay</h2>
  <div class="seg" role="group" aria-label="Camera"><button data-v="dtl">Down the line</button><button data-v="face">Face on</button><button data-v="top">From above</button></div>
@@ -217,19 +221,20 @@ function show(r) {
 const dirWord = (v, pos, neg, d = 1) => Math.abs(v) < 0.5 ? `${fmt(Math.abs(v), d)}° (neutral)` : `${fmt(Math.abs(v), d)}° ${v > 0 ? pos : neg}`;
 
 function shapeName(S) {
-  const st = hand * S.start, f2p = hand * A.faceToPath;
+  const st = hand * S.start, f2p = hand * S.faceToPath;
   const a = st > 1.5 ? 'Push' : st < -1.5 ? 'Pull' : 'Straight';
   const b = f2p > 6 ? 'slice' : f2p > 1 ? 'fade' : f2p < -6 ? 'hook' : f2p < -1 ? 'draw' : '';
   return b ? (a === 'Straight' ? b[0].toUpperCase() + b.slice(1) : `${a} ${b}`) : a;
 }
 
 function renderNums() {
-  const h = hand, S = L.shot(A, CLUBS[+$('club').value || 4][1]);
+  const h = hand, S = L.shot(A, CLUBS[+$('club').value || 4][1], FIX());
   const cards = [
     ['Swing path', dirWord(h * A.path, 'in-to-out', 'out-to-in'), 'Which way the club was travelling at impact', true],
     ['Face to target', dirWord(h * A.face, 'open', 'closed'), 'Where the face pointed at impact. Mostly sets the start line', true],
     ['Face to path', dirWord(h * A.faceToPath, 'open', 'closed'), 'Open to the path curves it away (fade), closed curves it in (draw)', true],
-    ['Shot shape', shapeName(S), 'From the start line and the curve'],
+    ['Face after correction', dirWord(h * S.face, 'open', 'closed'), `Measured face − ${Math.round(S.k * 100)}% × path. ${dirWord(h * S.faceToPath, 'open', 'closed')} to the path`],
+    ['Shot shape', shapeName(S), `With ${Math.round(S.k * 100)}% path correction. Without: ${shapeName(S.raw).toLowerCase()}`],
     ['Club speed', `${(A.clubSpeed * (YD ? 2.237 : 3.6)).toFixed(0)} ${YD ? 'mph' : 'km/h'}`, 'At the end of a 1 m virtual club'],
     ['Swing plane', `${A.planeAngle.toFixed(0)}°`, 'Tilt of the swing from the ground'],
     ['Attack angle', dirWord(A.attack, 'up', 'down'), 'Clubhead moving up or down at impact'],
@@ -349,14 +354,15 @@ function drawTime() {
 /* ---------- shot breakdown ---------- */
 $('club').onchange = () => { renderNums(); renderShot(); startRange(); };
 function renderShot() {
-  const [cn, cd] = CLUBS[+$('club').value], S = L.shot(A, cd), M = L.MODEL, h = hand;
+  const [cn, cd] = CLUBS[+$('club').value], S = L.shot(A, cd, FIX()), M = L.MODEL, h = hand;
   const d = m => `${toU(Math.abs(m)).toFixed(1)} ${UNIT}`, side = m => Math.abs(toU(m)) < 0.5 ? 'on the target line' : `${d(m)} ${m > 0 ? 'right' : 'left'}`;
   const deg = v => `${fmt(v)}°`;
   $('steps').innerHTML = [
     `<b>Power:</b> peak acceleration ${A.old.peakAccel.toFixed(1)} m/s² and peak spin ${A.old.peakSpin.toFixed(0)}°/s give power ${(S.power * 100).toFixed(0)}% (the current game's formula). Carry = ${cn} ${d(cd)} × (power ÷ 85%)<sup>0.9</sup>, capped at 112% = <b>${d(S.carry)}</b>.`,
-    `<b>Start line:</b> ${M.startFace} × face (${deg(A.face)}) + ${M.startPath} × path (${deg(A.path)}) = ${deg(S.start)}, so the ball is ${side(S.startSide)} of the target line by landing if it didn't curve.`,
-    `<b>Curve:</b> ${M.curveK} × sin(face-to-path ${deg(A.faceToPath)}) × carry = ${side(S.curve)}.`,
-    `<b>Finish (new model):</b> ${side(S.side)} of the target line, carrying ${d(S.carry)}. Shape: ${shapeName(S).toLowerCase()}.`,
+    `<b>Path correction:</b> face ${deg(A.face)} − ${Math.round(S.k * 100)}% × path (${deg(A.path)}) = face ${deg(S.face)}, so face-to-path goes from ${deg(A.faceToPath)} to ${deg(S.faceToPath)}.`,
+    `<b>Start line:</b> ${M.startFace} × face (${deg(S.face)}) + ${M.startPath} × path (${deg(A.path)}) = ${deg(S.start)}, so the ball is ${side(S.startSide)} of the target line by landing if it didn't curve.`,
+    `<b>Curve:</b> ${M.curveK} × sin(face-to-path ${deg(S.faceToPath)}) × carry = ${side(S.curve)}.`,
+    `<b>Finish (new model):</b> ${side(S.side)} of the target line, carrying ${d(S.carry)}. Shape: ${shapeName(S).toLowerCase()}. With no correction it would finish ${side(S.raw.side)}.`,
     `<b>Current game, same swing:</b> twist ${A.old.twist.toFixed(0)}° × 0.045 = face ${deg(A.old.face)} (limited to ±5°), curving it ${side(S.old.curve)}. It has no start line, so every shot starts at the target. Note the game’s twist reading (gamma) is really spin about the screen axis, which is mostly the swing itself, not twist about the shaft.`,
     `Angles here are + for right of target. In the game, wind, ±3% carry and a random face wobble of ±1° (more when over-swinging) go on top. They're left out here so you only see the swing.`,
   ].map(s => `<li>${s}</li>`).join('');
@@ -374,6 +380,7 @@ function drawFlight(S, cd) {
   { const p = P(0, cd); x.strokeStyle = '#ff4250'; x.lineWidth = 2; x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[0], p[1] - 22); x.stroke(); x.fillStyle = '#ff4250'; x.beginPath(); x.moveTo(p[0], p[1] - 22); x.lineTo(p[0] + 12, p[1] - 17); x.lineTo(p[0], p[1] - 12); x.fill(); }
   const flight = (lat, col, dash) => { x.strokeStyle = col; x.lineWidth = 3; x.setLineDash(dash || []); x.beginPath(); for (let i = 0; i <= 40; i++) { const u = i / 40, p = P(lat(u), S.carry * u); i ? x.lineTo(...p) : x.moveTo(...p); } x.stroke(); x.setLineDash([]); const e = P(lat(1), S.carry); x.fillStyle = col; x.beginPath(); x.arc(e[0], e[1], 5, 0, 7); x.fill(); };
   flight(u => S.old.curve * u * u, '#a6c9b1', [5, 5]);
+  flight(u => S.raw.startSide * u + S.raw.curve * u * u, '#7fb7ff', [3, 5]);
   flight(u => S.startSide * u + S.curve * u * u, '#ffd23f');
   { const p = P(0, 0); x.fillStyle = '#fff'; x.beginPath(); x.arc(p[0], p[1], 4, 0, 7); x.fill(); }
 }
@@ -397,15 +404,21 @@ const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let rng = { on: false, t0: 0 };
 function startRange() {
   if (!A) return;
-  const i = +$('club').value, S = L.shot(A, CLUBS[i][1]);
+  const i = +$('club').value, S = L.shot(A, CLUBS[i][1], FIX());
   rng = { on: true, t0: REDUCED ? -1e9 : performance.now(), S, cd: CLUBS[i][1], name: CLUBS[i][0], apex: APEX[i], dur: 1600 + S.carry / 120 * 1000 };
   drawRange(performance.now());
 }
 $('rplay').onclick = startRange;
-$('ghost').onchange = () => drawRange(performance.now());
+$('ghost').onchange = $('ghostRaw').onchange = () => drawRange(performance.now());
+// path correction strength, kept between visits
+const FIX = () => +$('fix').value / 100;
+try { $('fix').value = localStorage.getItem('lab_fix') ?? Math.round(L.MODEL.pathCorrection * 100); } catch (e) { $('fix').value = 35; }
+$('fixv').textContent = $('fix').value + '%';
+$('fix').oninput = () => { $('fixv').textContent = $('fix').value + '%'; try { localStorage.setItem('lab_fix', $('fix').value); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
 // where the ball is a share u of the way through its flight (metres: x right, y down the range, z up)
-function ballAt(u, old) {
-  const S = rng.S, x = old ? S.old.curve * u * u : S.startSide * u + S.curve * u * u, v = Math.pow(u, 1.3);
+function ballAt(u, which) {
+  const S = rng.S, F = which === 'old' ? null : which === 'raw' ? S.raw : S;
+  const x = F ? F.startSide * u + F.curve * u * u : S.old.curve * u * u, v = Math.pow(u, 1.3);
   return [x, S.carry * u, rng.apex * S.carry * 4 * v * (1 - v)];
 }
 function drawRange(now) {
@@ -438,24 +451,29 @@ function drawRange(now) {
   // flag
   { const a = P([0, rng.cd, 0]), b = P([0, rng.cd, 2.6]), fl = P([1.3, rng.cd, 2.25]), lo = P([0, rng.cd, 1.9]); x.strokeStyle = '#f3fff6'; x.lineWidth = 2; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); x.fillStyle = '#ff4250'; x.beginPath(); x.moveTo(b[0], b[1]); x.lineTo(fl[0], fl[1]); x.lineTo(lo[0], lo[1]); x.fill(); }
   // a ball's flight so far: shadow, trail, ball, and a marker once it lands
-  const flight = (old, col, trailCol, dash) => {
+  const flight = (which, col, trailCol, dash) => {
     const n = Math.max(2, Math.round(60 * u));
-    x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; x.beginPath(); for (let i = 0; i <= n; i++) { const p = ballAt(u * i / n, old), q = P([p[0], p[1], 0]); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); } x.stroke();
-    x.setLineDash(dash || []); x.strokeStyle = trailCol; x.lineWidth = 2.5; x.beginPath(); for (let i = 0; i <= n; i++) { const q = P(ballAt(u * i / n, old)); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); } x.stroke(); x.setLineDash([]);
-    const p = ballAt(u, old), q = P(p), rad = Math.max(2.5, Math.min(7, F * 0.3 / q[2]));
+    x.strokeStyle = 'rgba(0,0,0,.25)'; x.lineWidth = 2; x.beginPath(); for (let i = 0; i <= n; i++) { const p = ballAt(u * i / n, which), q = P([p[0], p[1], 0]); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); } x.stroke();
+    x.setLineDash(dash || []); x.strokeStyle = trailCol; x.lineWidth = 2.5; x.beginPath(); for (let i = 0; i <= n; i++) { const q = P(ballAt(u * i / n, which)); i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); } x.stroke(); x.setLineDash([]);
+    const p = ballAt(u, which), q = P(p), rad = Math.max(2.5, Math.min(7, F * 0.3 / q[2]));
     x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], rad, 0, 7); x.fill();
     if (u >= 1) { const g = P([p[0], p[1], 0]); x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.ellipse(g[0], g[1], 12, 4, 0, 0, 7); x.stroke(); }
   };
-  if ($('ghost').checked) flight(true, 'rgba(166,201,177,.9)', 'rgba(166,201,177,.55)', [5, 5]);
-  flight(false, '#ffffff', '#ffd23f');
+  if ($('ghost').checked) flight('old', 'rgba(166,201,177,.9)', 'rgba(166,201,177,.55)', [5, 5]);
+  if ($('ghostRaw').checked) flight('raw', 'rgba(127,183,255,.95)', 'rgba(127,183,255,.6)', [3, 5]);
+  flight('new', '#ffffff', '#ffd23f');
   // caption
   const side = m => Math.abs(toU(m)) < 0.5 ? 'on line' : `${toU(Math.abs(m)).toFixed(0)} ${UNIT} ${m > 0 ? 'right' : 'left'}`;
+  // dark backing so the writing stays readable over the ball flight
+  { const lines = 1 + (u >= 1 ? 1 + ($('ghostRaw').checked ? 1 : 0) + ($('ghost').checked ? 1 : 0) : 0); x.fillStyle = 'rgba(8,24,16,.6)'; x.beginPath(); x.roundRect ? x.roundRect(4, 4, Math.min(w - 8, 260), 12 + lines * 19, 8) : x.rect(4, 4, Math.min(w - 8, 260), 12 + lines * 19); x.fill(); }
   x.textAlign = 'left'; x.fillStyle = '#f3fff6'; x.font = '800 15px Archivo,sans-serif';
   x.fillText(`${rng.name} · ${shapeName(S)}`, 12, 22);
   if (u >= 1) {
     x.font = '600 13px Archivo,sans-serif'; x.fillStyle = '#ffd23f';
     x.fillText(`Carry ${toU(S.carry).toFixed(0)} ${UNIT}, ${side(S.side)}`, 12, 42);
-    if ($('ghost').checked) { x.fillStyle = '#a6c9b1'; x.fillText(`Current game: ${side(S.old.side)}`, 12, 60); }
+    let ly = 61;
+    if ($('ghostRaw').checked) { x.fillStyle = '#7fb7ff'; x.fillText(`No correction: ${side(S.raw.side)}`, 12, ly); ly += 18; }
+    if ($('ghost').checked) { x.fillStyle = '#a6c9b1'; x.fillText(`Current game: ${side(S.old.side)}`, 12, ly); }
   }
   if (u >= 1) rng.on = false;
 }

@@ -17,6 +17,7 @@
     startFace: 0.8,   // start line = startFace x face + startPath x path
     startPath: 0.2,
     curveK: 1.3,      // sideways curve at landing = curveK x sin(face-to-path) x carry
+    pathCorrection: 0.35, // game help: face used for the shot = measured face - pathCorrection x path
   };
 
   /* ---------- vectors ---------- */
@@ -260,15 +261,22 @@
   }
 
   /* ---------- ball result: new model and the current game's, side by side (no wind, no randomness) ---------- */
-  function shot(A, clubM) {
+  // Game help: the swing path turns the face so the curve brings the ball back towards the target.
+  // Out-to-in opens the face to the path (fade back), in-to-out closes it (draw back). k = 0 is pure physics;
+  // around 0.48 a swing with the face square to its path finishes on the target line, so keep k below that.
+  function flight(face, path, carry) {
+    const faceToPath = face - path, start = MODEL.startFace * face + MODEL.startPath * path;
+    const startSide = Math.sin(start * D) * carry, curve = MODEL.curveK * Math.sin(faceToPath * D) * carry;
+    return { face, faceToPath, start, startSide, curve, side: startSide + curve };
+  }
+  function shot(A, clubM, k = MODEL.pathCorrection) {
     const eff = Math.min(A.old.power / 0.85, 1.12), carry = clubM * Math.pow(eff, 0.9);
-    const start = MODEL.startFace * A.face + MODEL.startPath * A.path;
-    const startSide = Math.sin(start * D) * carry, curve = MODEL.curveK * Math.sin(A.faceToPath * D) * carry;
     const oldCurve = Math.sin(A.old.face * D) * carry;
-    return {
-      power: A.old.power, eff, carry, start, startSide, curve, side: startSide + curve,
+    return Object.assign(flight(A.face - k * A.path, A.path, carry), {
+      k, correction: -k * A.path, power: A.old.power, eff, carry,
+      raw: flight(A.face, A.path, carry),
       old: { face: A.old.face, curve: oldCurve, side: oldCurve },
-    };
+    });
   }
 
   /* ---------- made-up swing with known path and face, for the demo and for tests ---------- */
