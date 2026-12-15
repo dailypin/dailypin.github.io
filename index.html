@@ -95,6 +95,8 @@ let user=null,profile=null,mine=null,practice=false,cur=TODAY,phase='idle',stead
 const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSset=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 /* settings from Supabase (app_config): the ads switch and how many free practice shots */
 let cfg={ads_on:false,free_practice:3},flash='';
+// testers (profiles.tester, set by the owner) see new game modes first
+const isTester=()=>!!(profile&&profile.tester);
 const adsReady=()=>!!(cfg.ads_on&&C.adUnit);
 /* practice: a few free swings a day, then one rewarded ad per extra swing. Counted on this phone. */
 const pracGet=()=>{try{const v=JSON.parse(LS('dp_prac')||'null');if(v&&v.day==DAY)return v}catch(e){}return{day:DAY,n:0,extra:0}};
@@ -314,7 +316,7 @@ function nameView(){P(`<p>Pick the name everyone sees on the leaderboard.</p><in
  $('sv').onclick=async()=>{const n=$('nm').value.trim();if(!/^[A-Za-z0-9_]{3,20}$/.test(n)){$('st').textContent='Usernames are 3 to 20 letters, numbers or _ (no spaces).';return}
   {const {data:prob}=await sb.rpc('check_name',{p_name:n});if(prob){$('st').textContent=prob;return}}
   const {data,error}=await sb.from('profiles').upsert({id:user.id,name:n}).select().single();if(error){$('st').textContent=/duplicate|unique/i.test(error.message)?'That name is taken.':error.message;return}profile=data;home()}}
-function accountView(){P(`<p>Signed in as <b>${esc(profile?.name||'')}</b></p><p class="note">Mulligans saved: ${profile?.mulligans||0}</p><div id="roff"></div><button id="so">Sign out</button><button class="main" id="bk">Back</button><p id="st" class="note"></p><button id="del" style="background:none;min-height:40px;color:#ff8a8a;font-weight:600;font-size:14px;margin-top:18px">Delete my account</button>`);
+function accountView(){P(`<p>Signed in as <b>${esc(profile?.name||'')}</b></p><p class="note">Mulligans saved: ${profile?.mulligans||0}</p>${isTester()?'<p class="note" style="color:var(--gold)">★ Tester: you\'ll see new game modes before everyone else.</p>':''}<div id="roff"></div><button id="so">Sign out</button><button class="main" id="bk">Back</button><p id="st" class="note"></p><button id="del" style="background:none;min-height:40px;color:#ff8a8a;font-weight:600;font-size:14px;margin-top:18px">Delete my account</button>`);
  $('del').onclick=deleteView;
  $('bk').onclick=home;$('so').onclick=async()=>{try{const sub=await mySub();if(sub)await sb.rpc('remove_push',{p_endpoint:sub.endpoint})}catch(e){}await sb.auth.signOut();user=profile=mine=null;home()};
  mySub().then(sub=>{const el=$('roff');if(!sub||!el)return;el.innerHTML=`<button id="rof">Turn off daily reminders</button>`;$('rof').onclick=async()=>{try{await sb.rpc('remove_push',{p_endpoint:sub.endpoint});await sub.unsubscribe()}catch(e){}el.innerHTML='<p class="note">Reminders are off on this phone.</p>'}}).catch(()=>{});
