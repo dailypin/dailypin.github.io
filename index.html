@@ -214,13 +214,15 @@ async function shareShot(){const b=$('sh'),label=b?b.textContent:'';if(b){b.disa
   const keep=cur;cur=TODAY;try{renderFlight(tmp,s,1,camAt(s,1))}finally{cur=keep}
   c.save();rr(fx,fy,fw,fh,36);c.clip();c.drawImage(tmp,fx,fy,fw,fh);c.restore();tmp.remove()}
  // the green: everyone's balls faint, yours gold
- const k=10,gx=W-56-22*k,gy=fy+fh/2-20,cl=v=>Math.max(-24,Math.min(24,v))*k;
+ const k=10,gx=start3D()?W-fx-fw/2:W-56-22*k,gy=fy+fh/2-20,cl=v=>Math.max(-24,Math.min(24,v))*k;
+ if(start3D()){const keep=cur;cur=TODAY;c.save();rr(W-fx-fw,fy,fw,fh,36);c.clip();c.translate(W-fx-fw,fy);c.scale(2,2);try{drawGreen3(c,fw/2,fh/2,[...rows.filter(r=>!user||r.user_id!=user.id),mine],mine)}finally{cur=keep;c.restore()}}
+ else{
  c.fillStyle='#1d5c35';c.beginPath();c.arc(gx,gy,22*k,0,7);c.fill();c.fillStyle='#2f9a52';c.beginPath();c.arc(gx,gy,14*k,0,7);c.fill();
  c.fillStyle='#111';c.beginPath();c.arc(gx,gy,8,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=5;c.beginPath();c.moveTo(gx,gy);c.lineTo(gx,gy-7*k);c.stroke();
  c.fillStyle='#ff4250';c.beginPath();c.moveTo(gx,gy-7*k);c.lineTo(gx+4*k,gy-6*k);c.lineTo(gx,gy-5*k);c.fill();
  if(TODAY.water){const w=TODAY.water;c.fillStyle='#2f78a8';c.beginPath();c.ellipse(gx+w.x*k,gy-w.y*k,w.rx*k,w.ry*k,0,0,7);c.fill()}c.fillStyle='#ffffff66';for(const r of rows)if(!user||r.user_id!=user.id){c.beginPath();c.arc(gx+cl(+r.side||0),gy+cl(-(+r.long||0)),10,0,7);c.fill()}
- c.fillStyle='#ffd23f';c.strokeStyle='#0d2a1a';c.lineWidth=5;c.beginPath();c.arc(gx+cl(+mine.side||0),gy+cl(-(+mine.long||0)),20,0,7);c.fill();c.stroke();
- c.fillStyle='#a6c9b1';c.font='600 30px Archivo,sans-serif';c.textAlign='center';c.fillText(rows.length>1?`Where it finished, with ${rows.length-1} other${rows.length>2?'s':''}`:'Where it finished',gx,gy+22*k+60);
+ c.fillStyle='#ffd23f';c.strokeStyle='#0d2a1a';c.lineWidth=5;c.beginPath();c.arc(gx+cl(+mine.side||0),gy+cl(-(+mine.long||0)),20,0,7);c.fill();c.stroke();}
+ c.fillStyle='#a6c9b1';c.font='600 30px Archivo,sans-serif';c.textAlign='center';c.fillText(rows.length>1?`Where it finished, with ${rows.length-1} other${rows.length>2?'s':''}`:'Where it finished',gx,start3D()?fy+fh+50:gy+22*k+60,fw);
  c.textAlign='left';c.fillStyle='#f3fff6';c.font='52px "Archivo Black",sans-serif';c.fillText('Can you get closer?',72,1232);
  c.fillStyle='#ffd23f';c.font='600 38px Archivo,sans-serif';c.fillText(url.replace(/^https?:\/\//,'').replace(/\/$/,''),72,1290);
  const text=`Daily pin ${day} ⛳ ${dist}${ace||wet?'':' from the pin'}${place?` · ${place}`:''}\n${url}`;
@@ -541,9 +543,10 @@ function renderMap(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=Math.min(
 /* the result green: a close-up of the same land with where every ball finished */
 let greenJobs=[];
 function green3(shots,hl){const id='g3'+Math.random().toString(36).slice(2,8);greenJobs.push([id,shots,hl,cur]);setTimeout(paintGreens,0);return`<canvas id="${id}" class="green g3" role="img" aria-label="Where ${shots.length>1?'the shots':'your shot'} finished on the green"></canvas>`}
-function paintGreens(){const J=greenJobs;greenJobs=[];for(const[id,shots,hl,hole]of J){const cv=document.getElementById(id);if(!cv||!cv.clientWidth){if((shots.tries=(shots.tries||0)+1)<40){greenJobs.push([id,shots,hl,hole]);if(greenJobs.length==1)setTimeout(paintGreens,100)}continue}const W=cv.clientWidth,H=cv.clientHeight,dp=Math.min(3,devicePixelRatio||1);cv.width=Math.round(W*dp);cv.height=Math.round(H*dp);const c=cv.getContext('2d'),keep=cur;c.scale(dp,dp);cur=hole;try{const P=cur.pin,sc=W/60,M=(x,y)=>[W/2+x*sc,H/2-(y-P)*sc],L=v=>Math.max(-28,Math.min(28,v));
+function drawGreen3(c,W,H,shots,hl){const P=cur.pin,sc=W/60,M=(x,y)=>[W/2+x*sc,H/2-(y-P)*sc],L=v=>Math.max(-28,Math.min(28,v));
   if(!paintLand3(c,W,H,{hz:0,f:1,CH:1,camY:0,pin:P,FW:fairwayShape(),top:[0,P,sc,1]})){c.fillStyle='#2f9a52';c.beginPath();c.arc(W/2,H/2,14*sc,0,7);c.fill()}
-  mapBits(c,M,sc,{flag:34});for(const s of[...shots.filter(s=>s!==hl),...(hl?[hl]:[])]){const p=M(L(+s.side||0),P+L(+s.long||0)),me=s===hl,R=me?6.5:4;c.fillStyle='rgba(14,50,28,.45)';c.beginPath();c.ellipse(p[0]+R*.5,p[1]-R*.3,R,R*.8,-.5,0,7);c.fill();if(me){c.fillStyle='#12301d';c.beginPath();c.arc(p[0],p[1],R+1.8,0,7);c.fill()}mapBall(c,p[0],p[1],R,me?'#ffd23f':'#fff')}}finally{cur=keep}}}
+  mapBits(c,M,sc,{flag:34});for(const s of[...shots.filter(s=>s!==hl),...(hl?[hl]:[])]){const p=M(L(+s.side||0),P+L(+s.long||0)),me=s===hl,R=me?6.5:4;c.fillStyle='rgba(14,50,28,.45)';c.beginPath();c.ellipse(p[0]+R*.5,p[1]-R*.3,R,R*.8,-.5,0,7);c.fill();if(me){c.fillStyle='#12301d';c.beginPath();c.arc(p[0],p[1],R+1.8,0,7);c.fill()}mapBall(c,p[0],p[1],R,me?'#ffd23f':'#fff')}}
+function paintGreens(){const J=greenJobs;greenJobs=[];for(const[id,shots,hl,hole]of J){const cv=document.getElementById(id);if(!cv||!cv.clientWidth){if((shots.tries=(shots.tries||0)+1)<40){greenJobs.push([id,shots,hl,hole]);if(greenJobs.length==1)setTimeout(paintGreens,100)}continue}const W=cv.clientWidth,H=cv.clientHeight,dp=Math.min(3,devicePixelRatio||1);cv.width=Math.round(W*dp);cv.height=Math.round(H*dp);const c=cv.getContext('2d'),keep=cur;c.scale(dp,dp);cur=hole;try{drawGreen3(c,W,H,shots,hl)}finally{cur=keep}}}
 let farKey='',farPic=null;
 function farDetail(c,W,hz){const dp=Math.min(3,devicePixelRatio||1),k=[W,dp,TREES,cur.pin,[0,1,2].every(i=>treePick(i,1).complete)].join();if(k!==farKey){farKey=k;farPic=document.createElement('canvas');farPic.width=Math.ceil(W*dp);farPic.height=50*dp;const q=farPic.getContext('2d');q.scale(dp,dp);q.imageSmoothingQuality='high';const r=rngFrom('far'+cur.pin),u=W/360,B=45,side=r()<.5?-1:1,hx=W*(.5+side*(.24+r()*.1));
   const clump=(x,n,h0)=>{for(let i=0;i<n;i++){const p=treePick(Math.floor(r()*3),1),h=h0*(.75+r()*.5)*u;if(p.width){const w=h*p.width/p.height;q.drawImage(p,x+(i-(n-1)/2)*w*.62-w/2,B+r()*1.5-h,w,h)}}};
