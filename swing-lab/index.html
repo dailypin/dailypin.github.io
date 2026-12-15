@@ -50,7 +50,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border
  <div class="row" style="margin-top:12px"><button class="main" id="go">Record a swing</button></div>
  <div class="row"><button id="demo">Demo swing</button><label class="btn" for="file">Open saved swing<input type="file" id="file" accept=".json,application/json" hidden></label></div>
  <details><summary>How to hold the phone</summary>
-  <p>Grip the phone in both hands like a club grip: top of the phone at your hands, bottom end pointing down at the ball, leaning out towards it like a real club at address.</p>
+  <p>Grip the phone in both hands like a club grip, one end pointing down at the ball and leaning out towards it like a real club at address. Either end can be at your hands.</p>
   <p>The way the screen faces doesn't matter: wherever it points at address counts as square.</p>
   <p>Hold still until the bar fills, swing, then <b>hold your finish</b> for a moment. That still moment lets the lab check its own tracking.</p>
   <p>Hold on tight and keep plenty of space around you.</p>
@@ -240,7 +240,7 @@ function renderQual() {
     ['Club back at its address angle at impact', `${A.returnErr.toFixed(1)}° away`],
     ['Impact found by the club swinging back through address', A.impact.found ? 'Yes' : 'No, best guess used'],
     ['Movement while holding still', `${A.stillMove.toFixed(2)} m/s²`],
-    ['Gravity reported upside down (normal on some phones)', A.gravityFlipped ? 'Yes' : 'No'],
+    ['End of the phone at your hands', (A.topAtHands ? 'Top' : 'Bottom') + (A.endGuessed ? ' (worked out from the swing direction)' : '')],
     ['How this phone reports rotation', (A.axes === 'xyz' ? 'x, y, z order (usual)' : 'z, x, y order') + (A.gyroSign < 0 ? ', reversed' : '') + (A.gyroGuessed ? ', picked by the tracking check' : '')],
     ['Phone', rec.demo ? 'Made-up swing' : (rec.ua || '').replace(/^Mozilla\/5\.0 /, '').slice(0, 80)],
   ];

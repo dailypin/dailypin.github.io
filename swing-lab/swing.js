@@ -71,6 +71,7 @@
   //   'zxy': alpha = about z, beta = about x, gamma = about y, as the spec's wording suggests. Kept only as a fallback.
   const RATE = { zxy: r => [r[1] * D, r[2] * D, r[0] * D], xyz: r => [r[0] * D, r[1] * D, r[2] * D] };
   const axesFor = () => 'xyz';
+  const isApple = ua => /iPhone|iPad|iPod/.test(ua || '');
   const SHAFT = [0, -1, 0];  // out of the bottom of the phone, towards the ball
   const FACE = [0, 0, 1];    // out of the screen
 
@@ -110,29 +111,43 @@
     const stepMs = ivMs && Math.abs(ivMs - medGap) < medGap * 0.3 ? ivMs : medGap;
 
     const warnings = [];
-    // which way is up: gravity at address (some phones report it the other way round, so assume the top of the phone is up)
-    let gSign = 1, U = norm(mean(still.map(s => s.g)));
-    if (U[1] < 0) { U = mul(U, -1); gSign = -1; }
-    if (U[1] < 0.3) warnings.push('The phone was nearly flat at address. Hold it upright like a grip, top end at your hands.');
+    // Which way is up. Android reports gravity with + meaning up; iPhones report it the other way round.
+    // Knowing that, whichever end of the phone points down at address is the clubhead end, so it can be held either way up.
+    const g0 = norm(mean(still.map(s => s.g)));
+    const setup = sigma => { const U = mul(g0, sigma); return { U, sigma, shaft: U[1] >= 0 ? [0, -1, 0] : [0, 1, 0] }; };
     const stillMove = Math.max(...still.map(s => s.lin || 0));
     let moved = false;
-    const run = (axes, gyroSign) => {
+    const run = (axes, gyroSign, G) => {
       let bias = mean(still.map(s => RATE[axes](s.r)));
       if (len(bias) > 5 * D) { bias = [0, 0, 0]; moved = true; }
-      const R = track(S, i0, U, bias, gyroSign, hand, stepMs, gSign, rec, RATE[axes]);
-      R.axes = axes; R.gyroSign = gyroSign; return R;
+      const R = track(S, i0, G.U, bias, gyroSign, hand, stepMs, G.sigma, rec, RATE[axes], G.shaft);
+      if (!R.error) { R.axes = axes; R.gyroSign = gyroSign; R.topAtHands = G.shaft[1] < 0; R.sigma = G.sigma; }
+      return R;
     };
-    const axes0 = axesFor(rec);
-    let A = run(axes0, 1);
-    if (A.error) return A;
+    const axes0 = axesFor(rec), other = axes0 === 'xyz' ? 'zxy' : 'xyz';
     // if the tracking check is poor, try the other ways a phone might report rotation and keep whichever tracks best
-    if (A.check != null && A.check > 30) {
-      for (const [ax, sg] of [[axes0, -1], [axes0 === 'xyz' ? 'zxy' : 'xyz', 1], [axes0 === 'xyz' ? 'zxy' : 'xyz', -1]]) {
-        const B = run(ax, sg);
-        if (!B.error && B.check != null && B.check < A.check) A = B;
+    const best = G => {
+      let A = run(axes0, 1, G);
+      if (!A.error && A.check != null && A.check > 30) {
+        for (const [ax, sg] of [[axes0, -1], [other, 1], [other, -1]]) {
+          const B = run(ax, sg, G);
+          if (!B.error && B.check != null && B.check < A.check) A = B;
+        }
+        if (A.axes !== axes0 || A.gyroSign !== 1) A.gyroGuessed = true;
       }
-      if (A.axes !== axes0 || A.gyroSign !== 1) { A.gyroGuessed = true; warnings.push('This phone reported rotation in an unexpected way. The lab picked the reading that tracked best.'); }
+      return A;
+    };
+    const sigma0 = rec.gravitySign || (isApple(rec.ua) ? -1 : 1);
+    let A = best(setup(sigma0));
+    if (A.error) return A;
+    // the clubhead has to be moving towards the target at impact. If it comes out going backwards,
+    // the phone was read the wrong way up (gravity reported with the other sign), so read it the other way
+    if (Math.abs(A.path) > 90) {
+      const B = best(setup(-sigma0));
+      if (!B.error && Math.abs(B.path) < 90) { A = B; A.endGuessed = true; warnings.push('The swing came out going backwards, so the lab read the phone the other way up. If the numbers still look wrong, check the right/left-handed setting.'); }
     }
+    if (Math.abs(A.sigma * g0[1]) < 0.3) warnings.push('The phone was nearly flat at address. Hold it upright like a grip.');
+    if (A.gyroGuessed) warnings.push('This phone reported rotation in an unexpected way. The lab picked the reading that tracked best.');
     if (moved) warnings.push('The phone moved while you were holding still, so readings may drift.');
     if (A.check != null && A.check > 20) warnings.push(`Tracking check is ${A.check.toFixed(0)}° out, so treat these numbers with caution.`);
     if (A.maxSpin > 1900) warnings.push(`Spin reached ${A.maxSpin.toFixed(0)}°/s, near what most phone gyros can measure. Readings may have been cut off.`);
@@ -143,14 +158,13 @@
     A.hand = hand;
     A.rateHz = 1000 / stepMs;
     A.stillMove = stillMove;
-    A.gravityFlipped = gSign < 0;
     A.old = currentGame(S, i0);
     return A;
   }
 
-  function track(S, i0, Ud, bias, gyroSign, hand, stepMs, gSign, rec, rate) {
+  function track(S, i0, Ud, bias, gyroSign, hand, stepMs, gSign, rec, rate, SH) {
     // world axes in device coordinates at address
-    const s0d = SHAFT;
+    const s0d = SH;
     let toBall = sub(s0d, mul(Ud, dot(s0d, Ud)));
     let Rd, Td, targetFromScreen = false;
     if (len(toBall) > 0.2) {
@@ -175,7 +189,7 @@
 
     const t = [], sW = [], fW = [], wW = [], speed = [], roll = [], lin = [];
     for (let i = 0; i < n; i++) {
-      const s = qrot(Q[i], SHAFT), w = qrot(Q[i], W[i]);
+      const s = qrot(Q[i], SH), w = qrot(Q[i], W[i]);
       t.push(S[i].t); sW.push(s); fW.push(qrot(Q[i], FACE)); wW.push(w);
       speed.push(len(sub(w, mul(s, dot(w, s)))) / D);
       roll.push(dot(w, s) / D);
@@ -214,7 +228,7 @@
     qI = qslerp(Q[k - 1], Q[k], frac);
     wI = add(mul(wW[k - 1], 1 - frac), mul(wW[k], frac));
     tI = t[k - 1] + (t[k] - t[k - 1]) * frac;
-    const sI = qrot(qI, SHAFT), fI = qrot(qI, FACE);
+    const sI = qrot(qI, SH), fI = qrot(qI, FACE);
 
     // Q maps device -> world (x right of target, y target, z up) directly, because q0 was built from those axes
     const vI = mul(cross(wI, sI), MODEL.club);              // clubhead velocity, hands as the pivot
@@ -268,7 +282,8 @@
     const nAxis = norm(cross(s0, d));
     const rhoImp = Math.atan(Math.tan(faceT) / sz);
     // device axes in world at address: top of phone up the shaft, screen towards the target (optionally turned)
-    const yD = mul(s0, -1), zD = rotT((o.screenYaw || 0) * D), xD = cross(yD, zD);
+    // o.upsideDown: top of the phone towards the ball instead of at the hands
+    const yD = mul(s0, o.upsideDown ? 1 : -1), zD = rotT((o.screenYaw || 0) * D), xD = cross(yD, zD), bodyShaft = o.upsideDown ? [0, 1, 0] : SHAFT;
     const q0 = qfromMatrix([[xD[0], yD[0], zD[0]], [xD[1], yD[1], zD[1]], [xD[2], yD[2], zD[2]]]);
 
     const top = 100 * D, tBs = 0.8, tPause = 0.08, tDs = 0.36, tau = 0.07, rhoBs = hand * 50 * D;
@@ -281,10 +296,10 @@
       else if (t < t3) { th = -top; rho = rhoBs; }
       else if (t < t4) { const u = (t - t3) / tDs; th = -top + 2 * top * u * u; rho = rhoBs + (rhoImp - rhoBs) * (u / uImp) * (u / uImp); }
       else { const x = Math.min(t - t4, 0.5); th = top + vEnd * tau * (1 - Math.exp(-x / tau)); rho = rhoBs + (rhoImp - rhoBs) * 2; }
-      return qmul(qaxis(nAxis, th), qmul(q0, qaxis(SHAFT, rho)));
+      return qmul(qaxis(nAxis, th), qmul(q0, qaxis(bodyShaft, rho)));
     }
     const h = 1e-3, G = 9.81;
-    const pos = t => mul(qrot(pose(t), SHAFT), o.lever || 0.06);   // short lever keeps the readings in a typical phone's range
+    const pos = t => mul(qrot(pose(t), bodyShaft), o.lever || 0.06);   // short lever keeps the readings in a typical phone's range
     const samples = [];
     let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed / 2147483647) * 2 - 1; };
     for (let t = 0; t <= total; t += 1 / hz) {
@@ -304,7 +319,7 @@
     }
     return {
       v: 1, demo: true, hand, ua: o.ios ? 'Made-up swing (iPhone) iPhone' : 'Made-up swing (Android)', tArm: Math.round(t1 * 1000) - 200, tEnd: Math.round((t4 + 0.5) * 1000), samples,
-      truth: { path: hAng(d), face: hAng(qrot(pose(t3 + tDs * uImp), FACE)) - hAng(zD), faceToPath: (o.faceToPath || 0) },
+      truth: (() => { const path = hAng(d), face = wrap(hAng(qrot(pose(t3 + tDs * uImp), FACE)) - hAng(zD)); return { path, face, faceToPath: wrap(face - path) }; })(),
     };
   }
 
