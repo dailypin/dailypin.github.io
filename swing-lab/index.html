@@ -72,6 +72,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border
  <label class="note" for="fade" style="display:block;margin-top:12px">Help fades out on wild swings: <b id="fadev"></b></label>
  <input type="range" id="fade" min="2" max="20" step="1">
  <p class="note">Full help while the swing path is within this many degrees either way, fading to none at twice that. Beyond it the ball keeps its natural shape, so a comical in-to-out swing still hooks.</p>
+ <label class="note" for="sens" style="display:block;margin-top:12px">Face sensitivity: <b id="sensv"></b></label>
+ <input type="range" id="sens" min="10" max="100" step="5">
+ <p class="note">A phone rolls far more freely in your hands than a clubhead, so only this share of the measured face counts. 100% is the face exactly as measured.</p>
+ <label class="note" for="fmax" style="display:block;margin-top:12px">Biggest face angle: <b id="fmaxv"></b></label>
+ <input type="range" id="fmax" min="2" max="30" step="1">
+ <p class="note">A soft limit: small faces pass through almost unchanged, big ones level off towards this angle instead of sending the ball into the next field. Help is applied after this.</p>
  <canvas id="cr" role="img" aria-label="The shot flying down a driving range, seen from behind the tee" style="margin-top:10px"></canvas>
  <div class="row" style="align-items:center"><button id="rplay">Hit it again</button></div>
  <div class="row"><label class="btn" for="ghostRaw" style="gap:8px;font-size:14px"><input type="checkbox" id="ghostRaw" checked style="width:20px;height:20px;accent-color:var(--blue)"> Without help</label><label class="btn" for="ghost" style="gap:8px;font-size:14px"><input type="checkbox" id="ghost" style="width:20px;height:20px;accent-color:var(--gold)"> Current game</label></div>
@@ -236,6 +242,7 @@ function renderNums() {
     ['Swing path', dirWord(h * A.path, 'in-to-out', 'out-to-in'), 'Which way the club was travelling at impact', true],
     ['Face to target', dirWord(h * A.face, 'open', 'closed'), 'Where the face pointed at impact. Mostly sets the start line', true],
     ['Face to path', dirWord(h * A.faceToPath, 'open', 'closed'), 'Open to the path curves it away (fade), closed curves it in (draw)', true],
+    ['Face the game uses', dirWord(h * S.gameFace, 'open', 'closed'), `Measured ${dirWord(h * A.face, 'open', 'closed')}, scaled and softly limited`],
     ['Face after help', dirWord(h * S.face, 'open', 'closed'), `${Math.round(S.used * 100)}% of the way to ${dirWord(h * S.ideal, 'open', 'closed')}, the face that finds the target`],
     ['Shot shape', shapeName(S), `With ${Math.round(S.used * 100)}% help. Without: ${shapeName(S.raw).toLowerCase()}`],
     ['Club speed', `${(A.clubSpeed * (YD ? 2.237 : 3.6)).toFixed(0)} ${YD ? 'mph' : 'km/h'}`, 'At the end of a 1 m virtual club'],
@@ -363,7 +370,8 @@ function renderShot() {
   const sideOf = m => Math.abs(toU(m)) < 0.5 ? 'on the target line' : `${side(m)} of the target line`;
   $('steps').innerHTML = [
     `<b>Power:</b> peak acceleration ${A.old.peakAccel.toFixed(1)} m/s² and peak spin ${A.old.peakSpin.toFixed(0)}°/s give power ${(S.power * 100).toFixed(0)}% (the current game's formula). Carry = ${cn} ${d(cd)} × (power ÷ 85%)<sup>0.9</sup>, capped at 112% = <b>${d(S.carry)}</b>.`,
-    `<b>Help:</b> with a ${deg(A.path)} path, a face of ${deg(S.ideal)} would finish on the target line. Help ${Math.round(S.help * 100)}%${S.share < 1 ? `, cut to ${Math.round(S.used * 100)}% because the path is ${fmt(Math.abs(A.path))}° off (it fades out on wild swings)` : ''}, moves the face from ${deg(A.face)} to ${deg(S.face)}, so face-to-path goes from ${deg(A.faceToPath)} to ${deg(S.faceToPath)}.`,
+    `<b>Face:</b> measured ${deg(A.face)} × ${Math.round(+$('sens').value)}% sensitivity = ${deg(A.face * +$('sens').value / 100)}, softly limited towards ${$('fmax').value}° = <b>${deg(S.gameFace)}</b>.`,
+    `<b>Help:</b> with a ${deg(A.path)} path, a face of ${deg(S.ideal)} would finish on the target line. Help ${Math.round(S.help * 100)}%${S.share < 1 ? `, cut to ${Math.round(S.used * 100)}% because the path is ${fmt(Math.abs(A.path))}° off (it fades out on wild swings)` : ''}, moves the face from ${deg(S.gameFace)} to ${deg(S.face)}, so face-to-path goes from ${deg(S.raw.faceToPath)} to ${deg(S.faceToPath)}.`,
     `<b>Start line:</b> ${M.startFace} × face (${deg(S.face)}) + ${M.startPath} × path (${deg(A.path)}) = ${deg(S.start)}, so by landing the ball would be ${sideOf(S.startSide)} if it didn't curve.`,
     `<b>Curve:</b> ${M.curveK} × sin(face-to-path ${deg(S.faceToPath)}) × carry = ${side(S.curve)}.`,
     `<b>Finish (new model):</b> ${sideOf(S.side)}, carrying ${d(S.carry)}. Shape: ${shapeName(S).toLowerCase()}. With no help it would finish ${side(S.raw.side)}.`,
@@ -415,11 +423,12 @@ function startRange() {
 $('rplay').onclick = startRange;
 $('ghost').onchange = $('ghostRaw').onchange = () => drawRange(performance.now());
 // help settings, kept between visits
-const HELP = () => ({ help: +$('help').value / 100, full: +$('fade').value, gone: 2 * +$('fade').value });
-const helpLabels = () => { $('helpv').textContent = $('help').value + '%'; $('fadev').textContent = `full help within ${$('fade').value}°, none beyond ${2 * $('fade').value}°`; };
+const HELP = () => ({ help: +$('help').value / 100, full: +$('fade').value, gone: 2 * +$('fade').value, sens: +$('sens').value / 100, max: +$('fmax').value });
+const helpLabels = () => { $('sensv').textContent = $('sens').value + '%'; $('fmaxv').textContent = $('fmax').value + '°'; $('helpv').textContent = $('help').value + '%'; $('fadev').textContent = `full help within ${$('fade').value}°, none beyond ${2 * $('fade').value}°`; };
+try { $('sens').value = localStorage.getItem('lab_sens') ?? Math.round(L.MODEL.faceSens * 100); $('fmax').value = localStorage.getItem('lab_fmax') ?? L.MODEL.faceMax; } catch (e) { $('sens').value = 40; $('fmax').value = 8; }
 try { $('help').value = localStorage.getItem('lab_help') ?? Math.round(L.MODEL.help * 100); $('fade').value = localStorage.getItem('lab_fade') ?? L.MODEL.helpFull; } catch (e) { $('help').value = 50; $('fade').value = 6; }
 helpLabels();
-$('help').oninput = $('fade').oninput = () => { helpLabels(); try { localStorage.setItem('lab_help', $('help').value); localStorage.setItem('lab_fade', $('fade').value); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
+$('help').oninput = $('fade').oninput = $('sens').oninput = $('fmax').oninput = () => { helpLabels(); try { localStorage.setItem('lab_sens', $('sens').value); localStorage.setItem('lab_fmax', $('fmax').value); localStorage.setItem('lab_help', $('help').value); localStorage.setItem('lab_fade', $('fade').value); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
 // where the ball is a share u of the way through its flight (metres: x right, y down the range, z up)
 function ballAt(u, which) {
   const S = rng.S, F = which === 'old' ? null : which === 'raw' ? S.raw : S;

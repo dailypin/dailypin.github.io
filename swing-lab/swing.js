@@ -20,6 +20,8 @@
     help: 0.5,        // game help: share of the way the face is moved towards the face that finishes on the target line
     helpFull: 6,      // full help up to this much swing path (degrees either way)...
     helpGone: 12,     // ...fading to no help by this much, so wild swings keep their natural shape
+    faceSens: 0.4,    // a phone rolls far more freely than a clubhead, so only this share of the measured face counts...
+    faceMax: 8,       // ...and big faces level off towards this many degrees instead of growing without end
   };
 
   /* ---------- vectors ---------- */
@@ -288,14 +290,20 @@
   // Game help: move the face part of the way towards the face that finds the target line.
   // 0 = pure physics, 1 = every shot finishes on the target line (distance still comes from power).
   // It never over-corrects, and it fades out on wild swing paths so a comical in-to-out swing still hooks.
+  // Face as the game uses it: scaled by faceSens, then softly limited so it levels off towards faceMax.
+  function gameFace(face, sens = MODEL.faceSens, max = MODEL.faceMax) {
+    const f = face * sens;
+    return max > 0 ? max * Math.tanh(f / max) : f;
+  }
   function shot(A, clubM, o = {}) {
     const help = o.help != null ? o.help : MODEL.help;
     const eff = Math.min(A.old.power / 0.85, 1.12), carry = clubM * Math.pow(eff, 0.9);
+    const face = gameFace(A.face, o.sens, o.max);
     const ideal = idealFace(A.path), share = helpShare(A.path, o.full, o.gone), used = help * share;
     const oldCurve = Math.sin(A.old.face * D) * carry;
-    return Object.assign(flight(A.face + used * (ideal - A.face), A.path, carry), {
-      help, share, used, ideal, power: A.old.power, eff, carry,
-      raw: flight(A.face, A.path, carry),
+    return Object.assign(flight(face + used * (ideal - face), A.path, carry), {
+      help, share, used, ideal, measuredFace: A.face, gameFace: face, power: A.old.power, eff, carry,
+      raw: flight(face, A.path, carry),
       old: { face: A.old.face, curve: oldCurve, side: oldCurve },
     });
   }
@@ -352,6 +360,6 @@
     };
   }
 
-  const api = { MODEL, analyze, shot, idealFace, helpShare, makeSwing, wrap };
+  const api = { MODEL, analyze, shot, idealFace, helpShare, gameFace, makeSwing, wrap };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SwingLab = api;
 })(typeof self !== 'undefined' ? self : this);
