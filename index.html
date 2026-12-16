@@ -680,7 +680,7 @@ function address(i){club=i;const RG=mode=='range';if(RG){cur.pin=Math.round(bag(
 let howStop=null;
 function closeHow(){const o=$('how');if(howStop){howStop();howStop=null}if(o)o.remove()}
 function howTo(){closeHow();phase='howto';steady=0;const a=$('arc');if(a)a.style.strokeDashoffset=276.5;const o=document.createElement('div');o.id='how';o.className='howto';
- o.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-labelledby="howh"><svg viewBox="-6 -20 322 324" role="img" aria-label="A golfer holding a phone in both hands and making a full golf swing"></svg><div class="tx"><h2 id="howh">Swing your phone like a golf club</h2><p>Hold still until the ring fills. When it says Swing, make this move and keep a firm grip on your phone.</p><button class="main" id="howok">Okay, I'm ready</button><button id="howoff">Don't show me again</button></div></div>`;
+ o.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-labelledby="howh"><svg viewBox="-6 -20 322 324" role="img" aria-label="A golfer holding a phone in both hands and making a full golf swing"></svg><div class="tx"><h2 id="howh">Swing your phone like a golf club</h2><p>Get your phone into position, then tap the circle. Hold still until the ring fills. When it says Swing, make this move and keep a firm grip on your phone.</p><button class="main" id="howok">Okay, I'm ready</button><button id="howoff">Don't show me again</button></div></div>`;
  document.body.appendChild(o);if(window.SwingGuide)howStop=SwingGuide.play(o.querySelector('svg'));
  const done=()=>{closeHow();if(phase=='howto'){phase=tapped?'address':'ready';steady=0}};$('howok').onclick=done;$('howoff').onclick=()=>{LSset('dp_howto','off');done()};$('howok').focus({preventScroll:true})}
 const getCal=()=>null;
