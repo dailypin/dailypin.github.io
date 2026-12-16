@@ -248,7 +248,7 @@ function urbanPath(sb,a,c){const T=(3.2+sb.carry/90)*Math.sqrt(sb.lh||1),P=[],du
 /* a person on the pavement, about 1.75 m tall. Hit, they're on the ground clutching a leg, with an "Ow!" */
 const pedDown=(s,k,p)=>!!(s&&s.ped&&s.path&&cur.peds&&cur.peds[s.ped.id]===p&&Math.round(k*(s.path.length-1))>=s.ped.i);
 function drawPed(c,pr,p,down){const g=pr(p.x,p.y,0);if(!g)return;const m=g[2],X=g[0],Y=g[1];if(m*1.75<2.5)return;
- const shade=(hex,k)=>dusk(hex,k*1.55),blob=(x,y,w,h,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fill()},quad=(pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()};
+ const shade=(hex,k)=>day(hex,k),blob=(x,y,w,h,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fill()},quad=(pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()};
  blob(X,Y,(down?1:.45)*m,.16*m,'rgba(10,30,20,.35)');
  if(!down){const f=p.flip,w=.2*m;
   quad([[X-w,Y],[X-w*.15,Y],[X-w*.1,Y-.85*m],[X-w*1.05,Y-.85*m]],shade(p.legs,.85));quad([[X+w*.15,Y],[X+w,Y],[X+w*1.05,Y-.85*m],[X+w*.1,Y-.85*m]],shade(p.legs,1));
@@ -266,6 +266,17 @@ function drawPed(c,pr,p,down){const g=pr(p.x,p.y,0);if(!g)return;const m=g[2],X=
    k is the light on that face, haze 0..1 fades towards the horizon. */
 const dusk=(hex,k=1,haze=0)=>{const n=parseInt(hex.slice(1),16),c=[n>>16,n>>8&255,n&255],l=.3*c[0]+.59*c[1]+.11*c[2],T=[22,74,66],H=[74,112,116];
  return`rgb(${c.map((v,i)=>{let x=(v*.62+l*.38)*.64*k;x=x*.66+T[i]*.34;x=x*(1-haze)+H[i]*haze;return Math.max(0,Math.min(255,Math.round(x)))}).join(',')})`};
+/* daylight colours, lit by the same sun as the 3D ground: l is the light on a face (1 = level ground, more = facing the sun),
+   shade goes cool and blue-green, sunlight a little warm, and haze 0..1 fades towards the same distant blue as the land */
+const SUNXY=[-.62/Math.hypot(.62,.18),-.18/Math.hypot(.62,.18)],SUNSH=[.62/.70,.18/.70];
+const day=(hex,l=1,haze=0)=>{const n=parseInt(hex.slice(1),16),b=[n>>16,n>>8&255,n&255],sm=(a,e,x)=>{x=Math.max(0,Math.min(1,(x-a)/(e-a)));return x*x*(3-2*x)},cool=[.58,.70,.74],warm=[1.22,1.13,1.02],tint=[1.02,1,.96],H=[77,117,128];
+ return`rgb(${b.map((v,i)=>{let x=l<1?v*(cool[i]+(1-cool[i])*sm(.5,1,l)):v*(1+(warm[i]-1)*sm(1,1.3,l));x*=tint[i];x=x*(1-haze)+H[i]*haze;return Math.max(0,Math.min(255,Math.round(x)))}).join(',')})`};
+// the light on an upright wall from p to q, on a block centred at (cx,cy): which way it faces decides it
+const wallLight=(p,q,cx,cy)=>{let nx=q[1]-p[1],ny=p[0]-q[0];const l=Math.hypot(nx,ny)||1;nx/=l;ny/=l;if(nx*((p[0]+q[0])/2-cx)+ny*((p[1]+q[1])/2-cy)<0){nx=-nx;ny=-ny}return .82+.34*(nx*SUNXY[0]+ny*SUNXY[1])};
+// a block's shadow on the ground: its footprint swept away from the sun, as one soft shape
+function bldShadow(b){const h=b.lm?((LM[b.lm]&&LM[b.lm].h)||b.h)*(b.sc||1):b.h,o=[SUNSH[0]*h*.42,SUNSH[1]*h*.42],B=bldCorners(b),P=[...B,...B.map(([x,y])=>[x+o[0],y+o[1]])].sort((a,e)=>a[0]-e[0]||a[1]-e[1]),cr=(o2,a,e)=>(a[0]-o2[0])*(e[1]-o2[1])-(a[1]-o2[1])*(e[0]-o2[0]),lo=[],up=[];
+ for(const q of P){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q)}for(const q of P.slice().reverse()){while(up.length>1&&cr(up[up.length-2],up[up.length-1],q)<=0)up.pop();up.push(q)}return[...lo.slice(0,-1),...up.slice(0,-1)]}
+function bldShadows(c,pr,list){c.fillStyle='rgba(22,46,48,.24)';for(const b of list){const S=bldShadow(b).map(([x,y])=>pr(x,y,0));if(S.some(v=>!v))continue;c.beginPath();S.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()}}
 const bldCorners=b=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,d])=>[b.x+b.tx*a*b.hd+b.nx*d*b.hw,b.y+b.ty*a*b.hd+b.ny*d*b.hw]);
 /* landmarks: built from solid blocks, shaded like the buildings. Each part is a footprint in the landmark's own metres
    (a along the street, w across it) pushed up from z0 to z1; taper shrinks the top, da/dw lean it, bands draws floor lines. */
@@ -293,32 +304,32 @@ function lmParts(m){const rct=(a0,w0,a1,w1)=>[[a0,w0],[a1,w0],[a1,w1],[a0,w1]],o
  return[B(0,0,8,8,0,40,'#999')]}
 // draw solid parts in perspective: far parts first, each part's walls far side first, then its top if the camera is above it
 function drawSolid(c,pr,b,parts,camH){const sc=b.sc||1,W=(a,w)=>[b.x+(b.tx*a+b.nx*w)*sc,b.y+(b.ty*a+b.ny*w)*sc],hz=b.haze||0;
- const sh=(hex,k)=>dusk(hex,k,hz);
+ const sh=(hex,k)=>day(hex,k,hz);
  const fill=(S,col)=>{c.fillStyle=col;c.beginPath();S.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()};
  const items=parts.map(p=>{const n=p.pts.length,ca=p.pts.reduce((t,q)=>t+q[0],0)/n,cw=p.pts.reduce((t,q)=>t+q[1],0)/n,t=p.taper??1;
-  const top=p.pts.map(([a,w])=>[ca+(a-ca)*t+(p.da||0),cw+(w-cw)*t+(p.dw||0)]);return{p,bot:p.pts.map(q=>W(q[0],q[1])),top:top.map(q=>W(q[0],q[1])),d:W(ca,cw)[1]}});
+  const top=p.pts.map(([a,w])=>[ca+(a-ca)*t+(p.da||0),cw+(w-cw)*t+(p.dw||0)]);return{p,bot:p.pts.map(q=>W(q[0],q[1])),top:top.map(q=>W(q[0],q[1])),d:W(ca,cw)[1],c0:W(ca,cw)}});
  items.sort((x,y)=>(y.d-x.d)||(x.p.z0-y.p.z0));
- for(const{p,bot,top}of items){const z0=p.z0*sc,z1=p.z1*sc,n=bot.length,slope=(p.taper??1)<1||p.da||p.dw?1.06:1,faces=[];
+ for(const{p,bot,top,c0}of items){const z0=p.z0*sc,z1=p.z1*sc,n=bot.length,slope=(p.taper??1)<1||p.da||p.dw?1.06:1,faces=[];
   for(let i=0;i<n;i++){const j=(i+1)%n;faces.push({i,j,d:-(bot[i][1]+bot[j][1])/2})}faces.sort((x,y)=>x.d-y.d);
   for(const{i,j}of faces){const S=[pr(bot[i][0],bot[i][1],z0),pr(bot[j][0],bot[j][1],z0),pr(top[j][0],top[j][1],z1),pr(top[i][0],top[i][1],z1)];if(S.some(v=>!v))continue;
-   const dx=bot[j][0]-bot[i][0],dy=bot[j][1]-bot[i][1],k=(.8+.25*Math.abs(dx/(Math.hypot(dx,dy)||1)))*slope;fill(S,sh(p.col,k));
+   const dx=bot[j][0]-bot[i][0],dy=bot[j][1]-bot[i][1],k=wallLight(bot[i],bot[j],c0[0],c0[1])*slope;fill(S,sh(p.col,k));
    const hgt=Math.abs(S[0][1]-S[3][1]),wid=Math.abs(S[1][0]-S[0][0]),L=(f,A,Bp)=>[A[0]+(Bp[0]-A[0])*f,A[1]+(Bp[1]-A[1])*f];
-   if(p.bands&&hgt>p.bands*3&&wid>4){c.strokeStyle=`rgba(255,226,170,${.13*(1-hz)})`;c.lineWidth=.7;c.beginPath();for(let q=1;q<p.bands;q++){const f=q/p.bands,u=L(f,S[0],S[3]),v=L(f,S[1],S[2]);c.moveTo(u[0],u[1]);c.lineTo(v[0],v[1])}c.stroke()}
+   if(p.bands&&hgt>p.bands*3&&wid>4){c.strokeStyle=`rgba(40,56,60,${.2*(1-hz)})`;c.lineWidth=.7;c.beginPath();for(let q=1;q<p.bands;q++){const f=q/p.bands,u=L(f,S[0],S[3]),v=L(f,S[1],S[2]);c.moveTo(u[0],u[1]);c.lineTo(v[0],v[1])}c.stroke()}
    if(p.xs&&wid>4){c.strokeStyle=`rgba(200,220,225,${.35*(1-hz)})`;c.lineWidth=Math.max(.6,wid*.03);c.beginPath();c.moveTo(S[0][0],S[0][1]);c.lineTo(S[2][0],S[2][1]);c.moveTo(S[1][0],S[1][1]);c.lineTo(S[3][0],S[3][1]);c.stroke()}}
-  if(camH>z1&&(p.taper??1)>.05){const T=top.map(q=>pr(q[0],q[1],z1));if(!T.some(v=>!v))fill(T,sh(p.col,1.06))}}}
+  if(camH>z1&&(p.taper??1)>.05){const T=top.map(q=>pr(q[0],q[1],z1));if(!T.some(v=>!v))fill(T,sh(p.col,1.05))}}}
 function drawLandmark(c,pr,b,camH){drawSolid(c,pr,b,lmParts(b.lm),camH)}
 /* a building in perspective: walls far side first, with windows, then the roof if the camera is above it */
 function drawBld(c,pr,b,camH){if(b.lm)return drawLandmark(c,pr,b,camH);const B=bldCorners(b),ctr=pr(b.x,b.y);if(!ctr)return;
  const walls=[0,1,2,3].map(i=>[B[i],B[(i+1)%4]]).map(([p,q])=>({p,q,d:-((p[1]+q[1])/2)}));walls.sort((a,b2)=>a.d-b2.d);
- const sh=(hex,k)=>dusk(hex,k);let seed=Math.abs(Math.round(b.x*7+b.y*13));const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ const sh=(hex,k)=>day(hex,k);let seed=Math.abs(Math.round(b.x*7+b.y*13));const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  for(const w of walls){const P=[pr(w.p[0],w.p[1],0),pr(w.q[0],w.q[1],0),pr(w.q[0],w.q[1],b.h),pr(w.p[0],w.p[1],b.h)];if(P.some(v=>!v))continue;
-  const k=.8+.25*Math.abs((w.q[0]-w.p[0])/Math.hypot(w.q[0]-w.p[0],w.q[1]-w.p[1]));c.fillStyle=sh(b.col,k);c.beginPath();P.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill();
+  const k=wallLight(w.p,w.q,b.x,b.y);c.fillStyle=sh(b.col,k);c.beginPath();P.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill();
   // windows: a grid on the wall, skipped when it's tiny on screen
   const len=Math.hypot(w.q[0]-w.p[0],w.q[1]-w.p[1]),nx=Math.floor(len/4),ny=Math.floor(b.h/3.6);if(nx<1||ny<1||Math.abs(P[1][0]-P[0][0])<nx*2.2)continue;
   const L=(u,v)=>{const a=[P[0][0]+(P[1][0]-P[0][0])*u,P[0][1]+(P[1][1]-P[0][1])*u],t=[P[3][0]+(P[2][0]-P[3][0])*u,P[3][1]+(P[2][1]-P[3][1])*u];return[a[0]+(t[0]-a[0])*v,a[1]+(t[1]-a[1])*v]};
-  // a few windows lit warm against the dusk, the rest left dark
-  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const r0=rnd();if(r0>.3)continue;c.fillStyle=r0<.12?'rgba(255,214,140,.55)':'rgba(255,226,170,.22)';const u0=(i+.32)/nx,u1=(i+.68)/nx,v0=(j+.35)/ny,v1=(j+.7)/ny,q=[L(u0,v0),L(u1,v0),L(u1,v1),L(u0,v1)];c.beginPath();q.forEach((v,ii)=>ii?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.fill()}}
- if(camH>b.h){const T=B.map(([x,y])=>pr(x,y,b.h));if(!T.some(v=>!v)){c.fillStyle=sh(b.col,1.06);c.beginPath();T.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()}}}
+  // daytime glass: mostly darker panes, a few catching the sky
+  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const r0=rnd();c.fillStyle=r0<.16?'rgba(214,236,242,.45)':`rgba(26,50,64,${(.24+.12*(1.1-k)).toFixed(3)})`;const u0=(i+.32)/nx,u1=(i+.68)/nx,v0=(j+.35)/ny,v1=(j+.7)/ny,q=[L(u0,v0),L(u1,v0),L(u1,v1),L(u0,v1)];c.beginPath();q.forEach((v,ii)=>ii?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.fill()}}
+ if(camH>b.h){const T=B.map(([x,y])=>pr(x,y,b.h));if(!T.some(v=>!v)){c.fillStyle=sh(b.col,1.05);c.beginPath();T.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()}}}
 // urban fairway: a street with a dashed centre line, and pavements either side
 function streetFair(quad,fpt){const N=56;for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,3.5),[a2,b2]=fpt((j+1)/N,3.5);quad([a1,b1,b2,a2],'#3e4b48')}
  for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,0),[a2,b2]=fpt((j+1)/N,0);quad([a1,b1,b2,a2],'#29332f')}
@@ -1020,8 +1031,8 @@ function mapBits(c,M,sc,o={}){const P=cur.pin,[wa,wc]=cur.wind,tm=performance.no
   for(const x of[-4.5,4.5]){const p=M(x,3.2);sh(p[0]+3,p[1]-2,4,2);c.fillStyle='#fff';c.fillRect(p[0]-2.4,p[1]-2.4,4.8,4.8);c.fillStyle='#ff4250';c.fillRect(p[0]-2.4,p[1]-.7,4.8,1.5)}}
  rangeMarks(c,mapPt(M));if(!cur.noFlag){const p=o.at?M(...o.at):M(0,P),h=o.flag||22,sd=wc<-.4?-1:1;sh(p[0]+h*.3,p[1]-h*.14,h*.34,h*.05);c.fillStyle='#12301d';c.beginPath();c.arc(p[0],p[1],Math.max(2,sc*.35),0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[0],p[1]-h);c.stroke();const A=h*.62,F=h*.36,w=t=>Math.sin(t*4-tm*(2+ws*.6))*F*.12*t;['#ff5a58','#d92f3f','#f5484e'].forEach((col,i)=>{const a=i/3,b=(i+1)/3+.02,y=p[1]-h;c.fillStyle=col;c.beginPath();c.moveTo(p[0]+sd*A*a,y+w(a));c.lineTo(p[0]+sd*A*b,y+w(b));c.lineTo(p[0]+sd*A*b,y+F+w(b));c.lineTo(p[0]+sd*A*a,y+F+w(a));c.fill()})}}
 function cityBits(c,M,sc,s,k){const poly=(ps,col)=>{c.fillStyle=col;c.beginPath();ps.forEach((p,i)=>{const v=M(p[0],p[1]);i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.closePath();c.fill()};
- for(const b of cur.blds||[]){const B=bldCorners(b),o=Math.min(9,b.h*.12);poly(B.map(([x,y])=>[x+o,y-o]),'rgba(10,30,20,.32)')}
- for(const b of cur.blds||[]){const B=bldCorners(b);poly(B,dusk(b.col,1.08));c.strokeStyle='rgba(0,0,0,.18)';c.lineWidth=1;c.beginPath();B.forEach(([x,y],i)=>{const v=M(x,y);i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.closePath();c.stroke();
+ for(const b of cur.blds||[])poly(bldShadow(b),'rgba(22,46,48,.26)');
+ for(const b of cur.blds||[]){const B=bldCorners(b);poly(B,day(b.col,1.05));c.strokeStyle='rgba(0,0,0,.18)';c.lineWidth=1;c.beginPath();B.forEach(([x,y],i)=>{const v=M(x,y);i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.closePath();c.stroke();
   if(b.lm){const v=M(b.x,b.y);c.fillStyle='#ffd23f';c.font='800 10px Archivo,sans-serif';c.textAlign='center';c.fillText(b.name,v[0],v[1]+3);c.textAlign='left'}}
  for(const p of cur.peds||[]){const v=M(p.x,p.y),dn=pedDown(s,k,p);c.fillStyle=dn?'#ff4250':p.shirt;c.beginPath();c.arc(v[0],v[1],dn?3.4:2.4,0,7);c.fill();c.strokeStyle='rgba(0,0,0,.4)';c.lineWidth=1;c.stroke()}}
 const mapBall=(c,x,y,R,col)=>{c.fillStyle=col||'#fff';c.beginPath();c.arc(x,y,R,0,7);c.fill();c.fillStyle='rgba(60,90,90,.28)';c.beginPath();c.arc(x,y,R,-.5,1.9);c.arc(x-R*.35,y-R*.3,R*1.02,1.45,-.1,true);c.fill()};
@@ -1148,7 +1159,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
   const tree=(tr)=>{const b=pr(tr.x,tr.y),t=pr(tr.x,tr.y,tr.h);if(!b||!t)return;const hgt=b[1]-t[1],rw=Math.max(2,tr.r*b[2]);
    c.fillStyle='#4a3424';c.fillRect(b[0]-rw*.12,b[1]-hgt*.35,rw*.24,hgt*.35);
    for(const[dx,dy,s2,col]of[[0,.55,1,'#123a24'],[-.35,.45,.75,'#174a2d'],[.3,.38,.7,'#1a5232'],[0,.2,.6,'#21613a']]){c.fillStyle=col;c.beginPath();c.ellipse(b[0]+dx*rw,b[1]-hgt*(1-dy*.9)+hgt*.1,rw*s2,hgt*.33*s2,0,0,7);c.fill()}};
-  (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));(cur.trees||[]).slice().sort((a,b)=>b.y-a.y).forEach(tree);[...(cur.blds||[]),...(cur.peds||[])].sort((a,b)=>b.y-a.y).forEach(b=>b.ped?drawPed(c,pr,b,pedDown(s,k,b)):drawBld(c,pr,b,CH))}
+  (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));if(U3)bldShadows(c,pr,cur.blds||[]);(cur.trees||[]).slice().sort((a,b)=>b.y-a.y).forEach(tree);[...(cur.blds||[]),...(cur.peds||[])].sort((a,b)=>b.y-a.y).forEach(b=>b.ped?drawPed(c,pr,b,pedDown(s,k,b)):drawBld(c,pr,b,CH))}
  if(!SH)sideTrees(c,W,pr,camY);
  // yardage markers every 50
  if(!SH)for(let n=1,st=D3&&YD?45.72:50,y=st;y<pin-(D3?17:0);n++,y=n*st)for(const sd of[-1,1]){const x=FW.at(y)[0]+sd*(Math.max(8,FW.at(y)[1])+4),v=pr(x,y),t=pr(x,y,1.2);if(v&&t&&solid){if(y-camY<8)continue;const hh=Math.max(5.5,v[2]*1.5),ww=Math.max(2.4,v[2]*.36),Y=n%2,sd2=ww*.42;c.fillStyle='rgba(18,58,30,.5)';c.beginPath();c.ellipse(v[0]+hh*.42,v[1],hh*.46,Math.max(.8,hh*.09),0,0,7);c.fill();c.fillStyle=Y?'#f4f6f2':'#ffd84a';c.fillRect(v[0]-ww/2,v[1]-hh,ww-sd2,hh);c.fillStyle=Y?'#aebab4':'#c99a1c';c.fillRect(v[0]+ww/2-sd2,v[1]-hh,sd2,hh);c.fillStyle=Y?'#fff':'#ffec96';c.fillRect(v[0]-ww/2,v[1]-hh,ww,Math.max(1,hh*.14))}else if(v&&t){c.strokeStyle=y%100?'#fff':'#ffd23f';c.lineWidth=Math.max(1.2,v[2]*.12);c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(t[0],t[1]);c.stroke()}}
