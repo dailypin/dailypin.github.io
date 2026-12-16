@@ -96,7 +96,7 @@ body.full #msg,.fst{text-align:left;font:27px/1.1 'Archivo Black',sans-serif}#fs
 #aimd{flex:1;position:relative;cursor:ew-resize;touch-action:none;text-align:center;font:800 14px/20px Archivo,sans-serif;padding-top:7px;white-space:nowrap;border-radius:8px}#aimd:focus-visible{outline:3px solid #fff}
 #aimd i{position:absolute;left:0;right:0;bottom:7px;height:11px;background:linear-gradient(90deg,transparent 7px,rgba(255,255,255,.6) 7px 9px,transparent 9px) calc(50% + var(--a,0px)) 0/16px 100% repeat-x;-webkit-mask:linear-gradient(90deg,transparent,#000 25% 75%,transparent);mask:linear-gradient(90deg,transparent,#000 25% 75%,transparent)}#aimd::after{content:'';position:absolute;left:50%;bottom:5px;width:3px;height:15px;margin-left:-1.5px;border-radius:2px;background:var(--gold)}
 #fsa .clubs{background:#12382a;border-radius:20px;gap:1px;overflow:hidden;padding:4px}#fsa .clubs button{background:none;min-height:54px;font-size:16px}#fsa .clubs small{color:#bcd6c8}
-body.back #top{visibility:hidden}#fsx{position:fixed;z-index:2;left:16px;top:max(13px,calc(env(safe-area-inset-top) - 3px))}body.vw #fsx{opacity:0;visibility:hidden}
+body.back #top{visibility:hidden}#fsx{position:fixed;z-index:2;left:16px;top:max(13px,calc(env(safe-area-inset-top) - 3px))}body.vb #fsx,body.vw #fsx{opacity:0;visibility:hidden}
 #fsr{position:fixed;z-index:1;left:0;right:0;top:57%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}#fsr .in{width:212px;height:212px;border-radius:50%;background:rgba(10,32,20,.78);display:flex;align-items:center;justify-content:center;position:relative}#fsr .ring{position:absolute;inset:6px;width:200px;height:200px}body.full #fsr #msg{font-size:23px;text-align:center;width:146px}
 #fsn{position:fixed;z-index:1;left:16px;right:16px;bottom:max(26px,calc(env(safe-area-inset-bottom) + 12px));text-align:center}#fsn b{display:block;color:var(--ink);font-size:17px}body.full #fsn p{font-size:14px}
 .fsbar{display:flex;background:#12382a;border-radius:20px}.fsbar button{flex:1 1 0;min-height:68px;padding:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600;line-height:16px}.fsbar button:disabled{opacity:.4;cursor:default}
@@ -196,22 +196,13 @@ let YD=(()=>{try{return localStorage.getItem('dp_units')!='m'}catch(e){return tr
 const U=(m,dp=0)=>`${(YD?m*1.0936:m).toFixed(dp)} ${YD?'yd':'m'}`,US=()=>YD?'yd':'m';
 let user=null,profile=null,mine=null,practice=false,cur=TODAY,phase='idle',steady=0,armT=0,sw=null,club=0,pending=null,token=null;
 const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSset=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-/* settings from Supabase (app_config): the ads switch and how many free practice shots */
-let cfg={ads_on:false,free_practice:3},flash='';
+/* settings from Supabase (app_config): the ads switch */
+let cfg={ads_on:false},flash='';
 // testers (profiles.tester, set by the owner) see new game modes first
 const isTester=()=>!!(profile&&profile.tester);
 const adsReady=()=>!!(cfg.ads_on&&C.adUnit);
-/* practice: a few free swings a day, then one rewarded ad per extra swing. Counted on this phone. */
-const pracGet=()=>{try{const v=JSON.parse(LS('dp_prac')||'null');if(v&&v.day==DAY)return v}catch(e){}return{day:DAY,n:0,extra:0}};
-const pracLeft=()=>{const v=pracGet();return TESTCOPY?99:Math.max(0,cfg.free_practice+v.extra-v.n)};
-const pracBump=k=>{const v=pracGet();v[k]++;LSset('dp_prac',JSON.stringify(v))};
 // warming up happens on the driving range now (practice holes are gone)
-const pracBtn=()=>`<button id="rng">Driving range <small style="font-weight:400;color:var(--dim)">(${rangeLeft()} balls left today)</small></button>`;
-async function practiceGo(){if(pracLeft()>0)return begin(true);
- if(!adsReady()){P(`<div id="msg">That's practice done</div><p style="text-align:center">You get ${cfg.free_practice} free practice shots a day. More tomorrow.</p><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
- const r=await rewardedAd('Watch a short ad for another practice shot?');
- // no ad available (or an ad blocker): practice isn't scored, so let them have it
- if(r=='granted'||r=='none'){pracBump('extra');begin(true)}else home()}
+const rangeBtn=()=>`<button id="rng">Driving range <small style="font-weight:400;color:var(--dim)">(${rangeLeft()} balls left today)</small></button>`;
 /* the swing: every shot is read from the whole swing with swing-lab/swing.js (path and face at impact).
    The face is limited to FACE_LIMIT degrees from the face that would have hit the target, as it's a phone, not a club */
 const FACE_LIMIT=4;
@@ -232,7 +223,7 @@ function rangeMarks(c,pt){if(!cur||!cur.range)return;c.save();let lastY=1e9;
   if(ring.length>3){c.fillStyle='rgba(150,220,140,.3)';c.strokeStyle='rgba(255,255,255,.65)';c.lineWidth=1.2;c.beginPath();ring.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill();c.stroke()}
   const b=pt(0,y,0),t=pt(0,y,2.4);if(!b||!t)continue;const h=Math.max(10,Math.min(40,b[1]-t[1]));
   c.strokeStyle='#fff';c.lineWidth=1.4;c.beginPath();c.moveTo(b[0],b[1]);c.lineTo(b[0],b[1]-h);c.stroke();c.fillStyle='#ffd23f';c.beginPath();c.moveTo(b[0],b[1]-h);c.lineTo(b[0]+h*.55,b[1]-h*.8);c.lineTo(b[0],b[1]-h*.6);c.fill();
-  const ly=b[1]-h-4;if(Math.abs(ly-lastY)>12){lastY=ly;c.fillStyle='#fff';c.font='700 11px Archivo,sans-serif';c.textAlign='center';c.textBaseline='alphabetic';c.fillText(Math.round(YD?y/.9144:y),b[0],ly)}}
+  const ly=b[1]-h-4;if(Math.abs(ly-lastY)>15){lastY=ly;c.fillStyle='#fff';c.font='700 11px Archivo,sans-serif';c.textAlign='center';c.textBaseline='alphabetic';c.fillText(Math.round(YD?y/.9144:y),b[0],ly)}}
  c.restore()}
 const mapPt=M=>(x,y,z)=>{const v=M(x,y);return[v[0],v[1]-z*5]};
 // the shape in golfer's terms: start line (push or pull) and curve (fade or draw), flipped for left-handers
@@ -265,10 +256,18 @@ function swingPanelGo(A,view){const cv=$('svc');if(!cv||!window.SwingView)return
  cv.onpointermove=e=>{if(!dg)return;cam.yaw=dg[2]+(e.clientX-dg[0])*.5;cam.pitch=Math.max(-10,Math.min(89,dg[3]+(e.clientY-dg[1])*.4));draw()};cv.onpointerup=cv.onpointercancel=()=>{dg=null}}
 // after a range shot: hit again with the same club, your grouping, and your swing
 function rangeResult(s,A,view){rangeShots.push(s);const grp=rangeShots.filter(x=>x.club==s.club).slice(-10),left=rangeLeft();
- P(`<div id="msg">${shapeName(s)}</div><p style="text-align:center">${lrls(s)}</p>
-  <button class="main" id="ag"${left>0?'':' disabled'}>${left>0?`Hit again with the ${esc(s.club)} <small style="font-weight:400">(${left} left)</small>`:'That\'s your bucket for today'}</button><button id="cc">Change club</button>
-  ${A?swingPanel(A):''}${replayBlock(s)}<h2 style="margin:18px 0 4px">Your ${esc(s.club)} grouping</h2><p class="note">Your last ${grp.length==1?'ball':grp.length+' balls'} with this club, round the flag.</p>${green(grp,s)}<button id="bk">Leave the range</button>`);
- $('ag').onclick=()=>{if(rangeLeft()>0)address(club)};$('cc').onclick=clubs;$('bk').onclick=home;$('rp').onclick=()=>replay(s);if(A)swingPanelGo(A,view)}
+ const again=`<button class="main" id="ag"${left>0?'':' disabled'}>${left>0?`Hit again with the ${esc(s.club)} <small style="font-weight:400">(${left} left)</small>`:'That\'s your bucket for today'}</button>`;
+ const group=`<h2 style="margin:18px 0 4px">Your ${esc(s.club)} grouping</h2><p class="note">Your last ${grp.length==1?'ball':grp.length+' balls'} with this club, round the flag.</p>${green(grp,s)}`;
+ if(look3D()){viewTag='range';
+  fullPage({s,label:`${shapeName(s)} ball flight, ${lrls(s)}`,info:`<div id="msg">${shapeName(s)}</div><p>${lrls(s)}</p>`,back:home,
+   acts:`${bar([B_WATCH,B_BREAK,...(A?[B_SWING]:[])])}${again}<button class="alt" id="cc">Change club</button>`,
+   sheet:{back:'Back to the range',title:A?'Your swing':'Your grouping',up:A?'Your swing and grouping':'Your grouping',sub:A?`${dw(A.rec.hand*A.faceToPath,'open','closed')} to the path`:'',body:`${A?swingPanel(A).replace('<h2>Your swing</h2>',''):''}${group}`}});
+  if($('bd'))$('bd').onclick=()=>breakdown(s);$('rp').onclick=()=>fsWatch(s);if(A&&$('sa')){const go=()=>swingView(view);document.querySelectorAll('#sa').forEach(b=>b.onclick=go)}}
+ else{P(`<div id="msg">${shapeName(s)}</div><p style="text-align:center">${lrls(s)}</p>
+  ${again}<button id="cc">Change club</button>
+  ${A?swingPanel(A):''}${replayBlock(s)}${group}<button id="bk">Leave the range</button>`);
+  $('bk').onclick=home;$('rp').onclick=()=>replay(s)}
+ $('ag').onclick=()=>{if(rangeLeft()>0)address(club)};$('cc').onclick=clubs;if(A)swingPanelGo(A,view)}
 /* rewarded ads (Google Ad Manager). Resolves 'granted', 'closed' (stopped early), 'declined' or 'none' (no ad). */
 let gptP=null;
 const loadGPT=()=>gptP||(gptP=new Promise((res,rej)=>{const s=document.createElement('script');s.async=true;s.src='https://securepubads.g.doubleclick.net/tag/js/gpt.js';s.onload=res;s.onerror=()=>{gptP=null;rej()};document.head.appendChild(s)}));
@@ -424,20 +423,20 @@ function green(shots,hl){if(look3D())return green3(shots,hl);const sc=v=>Math.ma
 const untilNext=()=>{const n=new Date();const m=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n;const h=Math.floor(m/36e5),mi=Math.floor(m%36e5/6e4);return`${h}h ${mi}m`};
 /* views */
 async function home(){practice=false;aimDeg=0;mode=null;rangeShots=[];if(history.state&&history.state.away){popSkip=true;history.back()}cur=TODAY;phase='idle';viewTag='home';header();
- if(!online){P(`<div class="warn">${TESTCOPY?'Test copy: the leaderboard is switched off here, so nothing is saved. Play as much as you like.':'Leaderboard isn\'t connected yet, so scores aren\'t saved. You can still play.'}</div><button class="main" id="go">Take today's shot</button>${pracBtn()}`);$('go').onclick=()=>begin(false);return}
+ if(!online){P(`<div class="warn">${TESTCOPY?'Test copy: the leaderboard is switched off here, so nothing is saved. Play as much as you like.':'Leaderboard isn\'t connected yet, so scores aren\'t saved. You can still play.'}</div><button class="main" id="go">Take today's shot</button>${rangeBtn()}`);$('go').onclick=()=>begin(false);return}
  const f3=look3D();
- if(!user&&f3){const sheet=await preSheet();viewTag='home';fullPage({info:`<div id="msg">One shot a day</div><p>Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p>`,acts:`<button class="main" id="si">Sign in to play</button>${pracAlt()}`,sheet});$('si').onclick=signInView;return}
- if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p><button class="main" id="si">Sign in to play</button>${pracBtn()}${await boardHTML(false)}`);$('si').onclick=signInView;return}
+ if(!user&&f3){const sheet=await preSheet();viewTag='home';fullPage({info:`<div id="msg">One shot a day</div><p>Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p>`,acts:`<button class="main" id="si">Sign in to play</button>${rangeAlt()}`,sheet});$('si').onclick=signInView;return}
+ if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p><button class="main" id="si">Sign in to play</button>${rangeBtn()}${await boardHTML(false)}`);$('si').onclick=signInView;return}
  if(!profile){nameView();return}
  const open=mine&&(mine.distance==null||!!mine.retake_started),rt=mine&&mine.distance!=null;
  if(open&&!token&&savedTok()&&savedTok().pending){const st=savedTok();token=st.token;pending=st.pending;P(`<div id="msg">Your ${rt?'retake':'shot'} didn't post</div><p style="text-align:center">You swung but the score didn't reach the leaderboard. Sending it now…</p>`);post();return}
  if(open&&!token&&savedTok()){const st=savedTok(),left=Math.max(1,Math.round((9.5*6e4-(Date.now()-st.t))/6e4));if(f3)fullPage({info:`<div id="msg">Your ${rt?'retake':'shot'} is waiting</div><p>You started ${rt?'your retake':"today's shot"} but haven't swung yet. You've got about ${left} min left.</p>`,acts:'<button class="main" id="rs">Carry on with my shot</button>'});else P(`<div id="msg">Your ${rt?'retake':'shot'} is waiting</div><p style="text-align:center">You started ${rt?'your retake':"today's shot"} but haven't swung yet. You've got about ${left} min left.</p>${holePreview()}<button class="main" id="rs">Carry on with my shot</button>`);$('rs').onclick=async()=>{await askMotion();token=st.token;begin(false)};return}
- if(mine&&mine.distance==null&&!token&&f3){const board=await boardBody();viewTag='home';fullPage({info:`<div id="msg">No score today</div><p>You started today's shot but it was never posted, so it's used up.</p>`,acts:retakeHTML().replace('<button','<button class="main"')+pracAlt(),sheet:{back:"Today's pin",tabs:true,sub:'',body:`<div id="board">${board}</div>${nextPin()}${testerHTML()}`}});return}
- if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p>${retakeHTML()}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}${testerHTML()}`);return}
+ if(mine&&mine.distance==null&&!token&&f3){const board=await boardBody();viewTag='home';fullPage({info:`<div id="msg">No score today</div><p>You started today's shot but it was never posted, so it's used up.</p>`,acts:retakeHTML().replace('<button','<button class="main"')+rangeAlt(),sheet:{back:"Today's pin",tabs:true,sub:'',body:`<div id="board">${board}</div>${nextPin()}${testerHTML()}`}});return}
+ if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p>${retakeHTML()}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${rangeBtn()}${testerHTML()}`);return}
  if(mine&&mine.distance!=null&&mine.carry!=null&&look3D())return fullHome();
- if(mine&&mine.distance!=null){P(`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Watch my shot</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}${testerHTML()}`);if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));$('sh').onclick=shareShot;return}
- if(f3){const sheet=await preSheet();viewTag='home';fullPage({info:`<div id="msg">You get one shot</div><p>Once you start, you have 10 minutes to swing, even if you leave and come back.</p>`,acts:`<button class="main" id="go">Start today's shot</button>${pracAlt()}`,sheet});$('go').onclick=startShot;return}
- P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or warm up on the driving range first.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p>${pracBtn()}${testerHTML()}${await boardHTML(false)}`);
+ if(mine&&mine.distance!=null){P(`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Watch my shot</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${rangeBtn()}${testerHTML()}`);if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));$('sh').onclick=shareShot;return}
+ if(f3){const sheet=await preSheet();viewTag='home';fullPage({info:`<div id="msg">You get one shot</div><p>Once you start, you have 10 minutes to swing, even if you leave and come back.</p>`,acts:`<button class="main" id="go">Start today's shot</button>${rangeAlt()}`,sheet});$('go').onclick=startShot;return}
+ P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or warm up on the driving range first.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p>${rangeBtn()}${testerHTML()}${await boardHTML(false)}`);
  $('go').onclick=startShot}
 /* full-screen result: after today's shot the real hole fills the screen. Swipe up for the leaderboard, down to come back.
    Phones without the 3D hole keep the older page above. */
@@ -479,11 +478,12 @@ function fullPage({s,label,info='',acts='',aim=false,back,more='',sheet,zoom=tru
  const up='<svg viewBox="0 0 18 10" width="18" height="10" aria-hidden="true"><path d="M2 8l7-6 7 6"/></svg>',bk='<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2L2 8l6 6"/></svg>';
  P(`<div id="fs"><canvas id="fc" class="flight" role="img" aria-label="${label||`The hole from the tee: ${esc(windTxt(cur.wind))}`}"></canvas></div>
   ${back?`<button class="fsback" id="fsx">${bk}Back</button>`:''}${info?`<div id="fsi">${info}</div>`:''}${more}
-  <div id="fsa">${zoom?zBtn():''}${aim?aimHTML():''}${acts}${sheet?`<button class="fsup" id="fsup">${up}Leaderboard</button>`:''}</div>
-  ${sheet?`<div id="fsh"><div class="fstop"><button class="fsback" id="fsbk">${bk}${sheet.back}</button><button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></div><h2>Leaderboard</h2><p id="${sheet.tabs?'fsrank':'fscount'}">${sheet.sub}</p></div>
+  <div id="fsa">${zoom?zBtn():''}${aim?aimHTML():''}${acts}${sheet?`<button class="fsup" id="fsup">${up}${sheet.up||'Leaderboard'}</button>`:''}</div>
+  ${sheet?`<div id="fsh"><div class="fstop"><button class="fsback" id="fsbk">${bk}${sheet.back}</button><button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></div><h2>${sheet.title||'Leaderboard'}</h2><p id="${sheet.tabs?'fsrank':'fscount'}">${sheet.sub}</p></div>
   <div id="fsb"><button id="fsgr"></button>${sheet.tabs?`<div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div>`:''}<div id="fsl">${sheet.body}</div></div>`:''}`);
  // the units switch and page links that P adds go at the end of the leaderboard
  {const l=$('fsl'),u=$('un');if(u){const n=u.nextElementSibling;if(l){l.append(u);if(n)l.append(n)}else{u.remove();if(n)n.remove()}}}
+ if(sheet&&sheet.title&&$('rfb'))$('rfb').remove();
  if(aim)bindAim();
  if(back){document.body.classList.add('back');$('fsx').onclick=back}
  if(sheet){$('fsup').onclick=e=>fsGo('b',!e.detail);$('fsbk').onclick=e=>fsGo('r',!e.detail);$('fsgr').onclick=e=>fsGo(!$('board')?'r':fsV=='x'?'b':'x',!e.detail)}
@@ -491,7 +491,7 @@ function fullPage({s,label,info='',acts='',aim=false,back,more='',sheet,zoom=tru
 const bar=L=>`<div class="fsbar">${L.map(([n,a,d])=>`<button ${a}>${fsIco(d)}<span class="lb">${n}</span></button>`).join('')}</div>`;
 const B_SWING=['Swing','id="sa" aria-haspopup="dialog"','<path d="M6 20L17 4"/><path d="M14 5.5l4.5 3"/><circle cx="6" cy="20" r="1.6" fill="currentColor"/>'];
 const B_WATCH=['Watch','id="rp"','<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'],B_BREAK=['Breakdown','id="bd" aria-haspopup="dialog"','<path d="M5 20v-7M12 20V4M19 20v-11"/>'];
-const pracAlt=()=>pracBtn().replace('<button','<button class="alt"');
+const rangeAlt=()=>rangeBtn().replace('<button','<button class="alt"');
 // before you've played the board stays hidden: just how many have
 async function countTxt(){const {count}=await sb.from('scores').select('id',{count:'exact',head:true}).eq('day',DAY).not('distance','is',null);return count?`${count} player${count>1?'s have':' has'} played today.`:'No shots yet today. Be first.'}
 const nextPin=()=>`<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>`;
@@ -500,7 +500,7 @@ async function fullHome(){const s=fromRow(mine),canRt=!!retakeHTML(),board=await
  viewTag='home';
  fullPage({s,label:`${shapeName(s)} ball flight, ${mine.water?'into the water':lrls(mine)}`,info:`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p>${esc(mine.club)} · ${lrls(mine)}</p>`,
   acts:bar([['Retake',canRt?'id="rtk" aria-haspopup="dialog"':'disabled aria-label="Retake, already used today"','<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.5v5h5"/>'],B_WATCH,B_BREAK,...(daySwing()?[B_SWING]:[]),['Share','id="sh"','<path d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11.5H5v9h14v-9h-1"/>']]),
-  sheet:{back:'My shot',tabs:true,sub:fsRank(),body:`<div id="board">${board}</div>${nextPin()}${pracBtn()}${testerHTML()}`}});
+  sheet:{back:'My shot',tabs:true,sub:fsRank(),body:`<div id="board">${board}</div>${nextPin()}${rangeBtn()}${testerHTML()}`}});
  $('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);$('sh').onclick=shareShot;if($('sa'))$('sa').onclick=()=>swingView(daySwing())}
 // Watch: everything but the hole fades away while the ball flies, then comes back
 // the shot itself: the same clean view, with one line at the bottom
@@ -619,8 +619,8 @@ async function begin(pr){practice=pr;aimDeg=0;cur=pr?(mode=='range'?{pin:rangeT(
 // pick a club (and aim) for the current hole. Back leaves the hole; a started daily shot stays open to carry on
 function clubs(){const pr=practice;phase='idle';closeHow();if(cur.range){cur.noFlag=1;cur.pin=rangeT()[2]}header();away();viewTag='clubs';
  const RG=mode=='range';
- if(look3D())fullPage({aim:true,info:`<div id="msg">${RG?'Driving range':mode?modeName():pr?'Practice':mine&&mine.retake?'Your retake':"Today's shot"}</div><p>${RG?`Pick a club and a flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.`:(mode?'Testing, not saved. ':'')+'Drag to aim, then pick your club.'}</p>${RG?handBtn():''}`,acts:`<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>`,back:leaveShot});
- else P(`<p>${mode=='range'?`<b style="color:var(--gold)">Driving range</b>: pick a club and a flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.</p><p>${handBtn()}`:mode?`<b style="color:var(--gold)">${modeName()}</b> (testing, not saved). ${mode=='odd'?'Only these clubs in the bag:':'Drag the dashed line to aim, then pick a club.'}`:(pr?'Practice: this shot won\'t be saved.':mine&&mine.retake?'Your retake.':'Today\'s shot.')+' Drag the dashed line to aim, then pick your club.'}</p>${holePreview()}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div><button id="bk">${mode=='range'?'Leave the range':'Back'}</button>${!pr&&token?'<p class="note" style="text-align:center">Your shot stays open for 10 minutes if you go back.</p>':''}`);
+ if(look3D())fullPage({aim:true,info:`<div id="msg">${RG?'Pick a club':mode?modeName():mine&&mine.retake?'Your retake':"Today's shot"}</div><p>${RG?`A flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.`:(mode?'Testing, not saved. ':'')+'Drag to aim, then pick your club.'}</p>${RG?handBtn():''}`,acts:`<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>`,back:leaveShot});
+ else P(`<p>${mode=='range'?`<b style="color:var(--gold)">Driving range</b>: pick a club and a flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.</p><p>${handBtn()}`:mode?`<b style="color:var(--gold)">${modeName()}</b> (testing, not saved). ${mode=='odd'?'Only these clubs in the bag:':'Drag the dashed line to aim, then pick a club.'}`:(mine&&mine.retake?'Your retake.':'Today\'s shot.')+' Drag the dashed line to aim, then pick your club.'}</p>${holePreview()}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div><button id="bk">${mode=='range'?'Leave the range':'Back'}</button>${!pr&&token?'<p class="note" style="text-align:center">Your shot stays open for 10 minutes if you go back.</p>':''}`);
  document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));if($('bk'))$('bk').onclick=leaveShot;
  aimDrag()}
 async function leaveShot(){phase='idle';closeHow();if(!practice&&token){token=null;if(online)await loadMine()}home()}
@@ -653,7 +653,7 @@ async function shoot(){phase='result';
  {const m=$('msg');if(m)m.textContent='Hold your finish…';await new Promise(r=>setTimeout(r,700))}
  const SA=swingRead(),NEW=!SA.error;
  if(mode=='range'&&!NEW){P(`<div id="msg">Couldn't read that swing</div><p style="text-align:center">${esc(SA.error)}</p><p class="note" style="text-align:center">That one didn't use a range ball.</p><button class="main" id="ag">Try again</button><button id="bk">Leave the range</button>`);$('ag').onclick=()=>address(club);$('bk').onclick=home;return}
- if(mode=='range')rangeBump();else if(practice&&!mode)pracBump('n');
+ if(mode=='range')rangeBump();
  const[cn,cd]=bag()[club],w=cur.wind,p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
  const carry=cd*Math.pow(eff,.9)*(1+w[0]*.012)*(1+(Math.random()*2-1)*.03);
  // new swing: start line and curve from your path and face at impact. If the swing couldn't be followed, the old twist reading
@@ -679,13 +679,13 @@ async function shoot(){phase='result';
  const verdict=s.hitT?'Hit the trees':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';
  const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`};
  if(view)LSset('dp_swing_view',JSON.stringify(view));
- if(mode=='range'){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();return rangeResult(s,NEW?SA:null,view)}
+ if(mode=='range'){if(look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`);await new Promise(r=>setTimeout(r,700))}else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s)}reveal();return rangeResult(s,NEW?SA:null,view)}
  if((practice||!online)&&look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`);await new Promise(r=>setTimeout(r,700));reveal();
   fullPage({s,label:`${shapeName(s)} ball flight, ${s.water?'into the water':lrls(s)}`,info:`<div id="msg">${verdict}</div><p>${lrls(s)}</p>`,back:home,
-   acts:`${bar([B_WATCH,B_BREAK,...(view?[B_SWING]:[])])}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:practice?(pracLeft()>0?`Another practice shot (${pracLeft()} left)`:adsReady()?'Watch an ad for another':'No practice left today'):'Play again'}</button>`});
-  $('ag').onclick=()=>mode?startMode(mode):practice?practiceGo():begin(false);$('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
+   acts:`${bar([B_WATCH,B_BREAK,...(view?[B_SWING]:[])])}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:'Play again'}</button>`});
+  $('ag').onclick=()=>mode?startMode(mode):begin(false);$('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
  if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
-  P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}${view?'<button id="sa">Swing analysis</button>':''}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:practice?(pracLeft()>0?`Another practice shot (${pracLeft()} left)`:adsReady()?'Watch an ad for another':'No practice left today'):'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>mode?startMode(mode):practice?practiceGo():begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
+  P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}${view?'<button id="sa">Swing analysis</button>':''}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>mode?startMode(mode):begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
  if(!practice&&!mode){LSset('dp_aim',JSON.stringify({day:DAY,aim:aimDeg,dir,shape:s.shapeTxt||null}));LSset('dp_swing_day',view?JSON.stringify({day:DAY,...view}):'null')}
  pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+s.long.toFixed(1),p_side:+s.side.toFixed(1),p_water:!!s.water};
  {const st=savedTok();if(st){st.pending=pending;LSset('dp_tok',JSON.stringify(st))}}
@@ -1158,7 +1158,7 @@ function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
 (async()=>{header();requestAnimationFrame(loop);
  if(online){let session=null;try{const {data}=await sb.auth.getSession();session=data.session;
    if(session){const {error}=await sb.auth.getUser();if(error){await sb.auth.signOut({scope:'local'});session=null}}}catch(e){try{await sb.auth.signOut({scope:'local'})}catch(_){}session=null}
-  try{const {data}=await sb.from('app_config').select('ads_on,free_practice').maybeSingle();if(data)cfg=data}catch(e){}
+  try{const {data}=await sb.from('app_config').select('ads_on').maybeSingle();if(data)cfg=data}catch(e){}
   if('serviceWorker' in navigator)swReady();
   await loadUser(session);
   // never call Supabase inside this callback directly: it can deadlock the auth lock
