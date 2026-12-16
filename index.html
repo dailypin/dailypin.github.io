@@ -108,7 +108,7 @@ body.back #top{visibility:hidden}#fsx{position:fixed;z-index:2;left:16px;top:max
 .fstop{display:flex;justify-content:space-between;align-items:center}.fsback{background:none;width:auto;padding:0;min-height:44px;display:flex;align-items:center;gap:7px;font-size:15px;font-weight:600}
 #fsb{position:fixed;z-index:2;left:0;right:0;bottom:0;background:var(--bg);border-radius:24px 24px 0 0;padding:8px 12px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;--dim:#a6c9b1}
 #fsl{flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px}#fsl>*{flex:none}
-#fsb td{padding:8px 4px}#fsb td:first-child{padding-left:10px;width:2.6em}#fsb td:last-child{padding-right:10px}#fsb img.av,span.av{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;object-fit:cover;vertical-align:middle;font-weight:800;color:#0d2a1a;background:#2b6141}td.n .av{margin-right:8px;float:left}.nc{display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:12px;font-weight:700;color:var(--gold);vertical-align:middle}td.n small{display:block;font-size:13px;font-weight:400;color:var(--dim);overflow:hidden;text-overflow:ellipsis}#fsb td.n b{font-weight:800}
+#fsb td{padding:8px 4px}#fsb td:first-child{padding-left:10px;width:2.6em}#fsb td:last-child{padding-right:10px}#fsb img.av,span.av{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;object-fit:cover;vertical-align:middle;font-weight:800;color:#0d2a1a;background:#2b6141}td.n .av{margin-right:8px;float:left}.nc{display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:12px;font-weight:700;color:var(--gold);vertical-align:middle}tr.me .nc{color:inherit}td.n small{display:block;font-size:13px;font-weight:400;color:var(--dim);overflow:hidden;text-overflow:ellipsis}#fsb td.n b{font-weight:800}
 #fsb tr.tap td.n::after{content:none}#fsb tr.tap td.n b::after{content:' ▶';color:var(--dim);font-size:10px}
 #fsb tr.me td{position:sticky;top:0;bottom:0;z-index:1;background:var(--gold);color:#0d2a1a;border-bottom:0}#fsb tr.me td.n small,#fsb tr.me td.n b::after{color:#3a3a12}#fsb tr.me td:first-child{border-radius:14px 0 0 14px}#fsb tr.me td:last-child{border-radius:0 14px 14px 0}
 /* short phones: smaller numbers and buttons, so the ball on its tee still shows */
@@ -131,10 +131,11 @@ body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;
 <div id="panel"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>/* test copies with ?demo use made-up players instead of the real database (demo/mock-supabase.js) */if(/\.workers\.dev$|^localhost$|^127\./.test(location.hostname)&&/[?&]demo\b/.test(location.search))document.write('<script src="demo/mock-supabase.js"><\/script>')</script>
 <script>
 {
 // test copies (Cloudflare previews of branches, a local server) never touch the real leaderboard: no sign-in, nothing saved
-const TESTCOPY=/\.workers\.dev$|^localhost$|^127\./.test(location.hostname);
+const TESTCOPY=/\.workers\.dev$|^localhost$|^127\./.test(location.hostname),DEMO=TESTCOPY&&/[?&]demo\b/.test(location.search);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // The 9-club bag the new tester modes use (yards, stored in metres)
@@ -142,7 +143,7 @@ const BAG9=[['Driver',250],['3 wood',225],['Hybrid',205],['5 iron',185],['7 iron
 // Clubs are set in yards (stored in metres for the ball physics). The 9-club set starts with the 15 Dec 2026 pin.
 const CLUBS=new Date().toISOString().slice(0,10)>='2026-12-15'?[['Driver',250],['3 wood',225],['Hybrid',205],['5 iron',185],['7 iron',165],['9 iron',140],['PW',115],['SW',90],['LW',65]].map(([n,y])=>[n,y*.9144])
   :[['Driver',210],['3 wood',190],['5 iron',160],['6 iron',150],['7 iron',140],['8 iron',130],['9 iron',120],['PW',105],['GW',90],['SW',75],['LW',55]];
-const C=window.DAILY_CONFIG||{},online=C.url&&!/PASTE/.test(C.url)&&window.supabase&&!TESTCOPY;
+const C=window.DAILY_CONFIG||{},online=C.url&&!/PASTE/.test(C.url)&&window.supabase&&(!TESTCOPY||DEMO);
 const sb=online?supabase.createClient(C.url,C.anonKey):null;
 /* today's course: same for everyone, from the UTC date */
 const DAY=new Date().toISOString().slice(0,10);
@@ -425,7 +426,7 @@ function green(shots,hl){if(look3D())return green3(shots,hl);const sc=v=>Math.ma
 const untilNext=()=>{const n=new Date();const m=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n;const h=Math.floor(m/36e5),mi=Math.floor(m%36e5/6e4);return`${h}h ${mi}m`};
 /* views */
 async function home(){practice=false;aimDeg=0;mode=null;rangeShots=[];if(history.state&&history.state.away){popSkip=true;history.back()}cur=TODAY;phase='idle';viewTag='home';header();
- if(!online){P(`<div class="warn">${TESTCOPY?'Test copy: the leaderboard is switched off here, so nothing is saved. Play as much as you like.':'Leaderboard isn\'t connected yet, so scores aren\'t saved. You can still play.'}</div><button class="main" id="go">Take today's shot</button>${rangeBtn()}`);$('go').onclick=()=>begin(false);return}
+ if(!online){P(`<div class="warn">${TESTCOPY?'Test copy: the leaderboard is switched off here, so nothing is saved. Play as much as you like. <a href="?demo" style="color:inherit">Try the leaderboard demo</a> with made-up players, comments and photos.':'Leaderboard isn\'t connected yet, so scores aren\'t saved. You can still play.'}</div><button class="main" id="go">Take today's shot</button>${rangeBtn()}`);$('go').onclick=()=>begin(false);return}
  const f3=look3D();
  if(!user&&f3){const sheet=await preSheet();viewTag='home';fullPage({info:`<div id="msg">One shot a day</div><p>Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p>`,acts:`<button class="main" id="si">Sign in to play</button>${rangeAlt()}`,sheet});$('si').onclick=signInView;return}
  if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p><button class="main" id="si">Sign in to play</button>${rangeBtn()}${await boardHTML(false)}`);$('si').onclick=signInView;return}
@@ -577,7 +578,7 @@ async function boardBody(){const meId=user&&user.id;
  const head=tab=='week'?`<p class="note">Since Monday. Most days played first, then lowest average.</p>`:`<p class="note">Most daily wins, then lowest average.</p>`;
  return`${i>=0?`<p class="rank">You're <b>${ord(i+1)}</b> of ${rows.length} ${tab=='week'?'this week':'all time'}</p>`:''}${head}<table><tr><td></td><td class="n" style="color:var(--dim)">Player</td><td style="color:var(--dim)">${tab=='week'?'Days':'Wins'}</td><td style="color:var(--dim)">Avg</td></tr>${rows.slice(0,100).map((r,k)=>`<tr class="${r.id==meId?'me':''}"><td>${k+1}</td><td class="n">${avatar(r.prof,24)}${esc(r.name)}</td><td>${tab=='week'?r.n:r.wins}</td><td><b>${U(r.avg,1)}</b></td></tr>`).join('')}</table>`}
 /* profile pictures: <user id>.jpg in the public avatars bucket; profiles.avatar_v changes on every upload. No photo: a coloured initial */
-const avURL=p=>p&&p.avatar_v&&p.id&&C.url?`${C.url}/storage/v1/object/public/avatars/${p.id}.jpg?v=${p.avatar_v}`:null;
+const avURL=p=>p&&window.DEMO_AV&&DEMO_AV[p.id]||(p&&p.avatar_v&&p.id&&C.url?`${C.url}/storage/v1/object/public/avatars/${p.id}.jpg?v=${p.avatar_v}`:null);
 const avatar=(p,sz=32)=>{const u=avURL(p),n=(p&&p.name)||'?';if(u)return`<img class="av" src="${esc(u)}" alt="" width="${sz}" height="${sz}" loading="lazy" style="width:${sz}px;height:${sz}px">`;let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))%360;return`<span class="av" aria-hidden="true" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.45)}px;background:hsl(${h} 55% 62%)">${esc(n[0].toUpperCase())}</span>`};
 // shrink a photo to a 256px square (centre crop) as a JPEG, on the phone, before it's uploaded
 async function squarePhoto(file){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('That file isn\'t a photo we can read.'));i.src=URL.createObjectURL(file)});
