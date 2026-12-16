@@ -89,6 +89,10 @@ body.full #msg,.fst{text-align:left;font:27px/1.1 'Archivo Black',sans-serif}#fs
 #fsa{position:fixed;z-index:1;left:16px;right:16px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;touch-action:none;max-width:560px;margin:0 auto}
 #fsa>button.main,#fsa>button.alt{min-height:58px;border-radius:20px}#fsa>button.alt{background:#12382a}
 #fsa .zbtn{align-self:flex-end;width:50px;min-height:50px;height:50px;border-radius:50%;background:rgba(10,32,20,.72);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+#aim{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(250px,calc(100% - 116px));height:50px;display:flex;border-radius:25px;background:rgba(10,32,20,.72);overflow:hidden;touch-action:none}
+#aim button{flex:none;width:46px;min-height:50px;padding:0;background:none;border-radius:0;display:flex;align-items:center;justify-content:center;touch-action:none}#aim button:active{background:rgba(255,255,255,.16)}#aim button:focus-visible,#aimd:focus-visible{outline-offset:-4px}
+#aimd{flex:1;position:relative;cursor:ew-resize;touch-action:none;text-align:center;font:800 14px/20px Archivo,sans-serif;padding-top:7px;white-space:nowrap;border-radius:8px}#aimd:focus-visible{outline:3px solid #fff}
+#aimd i{position:absolute;left:0;right:0;bottom:7px;height:11px;background:linear-gradient(90deg,transparent 7px,rgba(255,255,255,.6) 7px 9px,transparent 9px) calc(50% + var(--a,0px)) 0/16px 100% repeat-x;-webkit-mask:linear-gradient(90deg,transparent,#000 25% 75%,transparent);mask:linear-gradient(90deg,transparent,#000 25% 75%,transparent)}#aimd::after{content:'';position:absolute;left:50%;bottom:5px;width:3px;height:15px;margin-left:-1.5px;border-radius:2px;background:var(--gold)}
 #fsa .clubs{background:#12382a;border-radius:20px;gap:1px;overflow:hidden;padding:4px}#fsa .clubs button{background:none;min-height:54px;font-size:16px}#fsa .clubs small{color:#bcd6c8}
 body.back #top{visibility:hidden}#fsx{position:fixed;z-index:2;left:16px;top:max(13px,calc(env(safe-area-inset-top) - 3px))}body.vw #fsx{opacity:0;visibility:hidden}
 #fsr{position:fixed;z-index:1;left:0;right:0;top:57%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}#fsr .in{width:212px;height:212px;border-radius:50%;background:rgba(10,32,20,.78);display:flex;align-items:center;justify-content:center;position:relative}#fsr .ring{position:absolute;inset:6px;width:200px;height:200px}body.full #fsr #msg{font-size:23px;text-align:center;width:146px}
@@ -395,6 +399,15 @@ function fsPlace(){const el=$('fs'),cv=$('fc');if(!full||!el||!cv)return;const H
 addEventListener('resize',fsPlace);try{document.fonts.ready.then(fsPlace)}catch(e){}
 const fsRank=()=>{const i=user?todayRows.findIndex(r=>r.user_id==user.id):-1;return i>=0?`You're ${ord(i+1)} of ${todayRows.length} today`:''};
 const fsIco=d=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${d}</svg>`;
+/* the aim dial: slide it, or tap or hold an arrow for a degree at a time. It moves the same aim as dragging the hole, in both views */
+const aimTxt=()=>{const a=Math.round(aimDeg);return a?`Aim ${Math.abs(a)}° ${a>0?'right':'left'}`:'Aim straight'},setAim=a=>{aimDeg=Math.max(-40,Math.min(40,a));syncAim()};
+function syncAim(){const d=$('aimd');if(!d)return;const x=aimTxt(),l=d.firstChild;if(l.textContent!=x){l.textContent=x;d.setAttribute('aria-valuenow',Math.round(aimDeg));d.setAttribute('aria-valuetext',x)}d.lastChild.style.setProperty('--a',(aimDeg*8%16).toFixed(1)+'px')}
+const aimHTML=()=>{const b=(id,n,p)=>`<button id="${id}" aria-label="Aim 1 degree ${n}"><svg viewBox="0 0 12 16" width="12" height="16" fill="currentColor" aria-hidden="true"><path d="${p}"/></svg></button>`;return`<div id="aim">${b('aiml','left','M11 1v14L1 8z')}<div id="aimd" role="slider" tabindex="0" aria-label="Aim" aria-valuemin="-40" aria-valuemax="40" aria-valuenow="0"><span></span><i></i></div>${b('aimr','right','M1 1v14l10-7z')}</div>`};
+function bindAim(){const d=$('aimd');let x0=null,a0=0;syncAim();
+ d.onpointerdown=e=>{x0=e.clientX;a0=aimDeg;try{d.setPointerCapture(e.pointerId)}catch(_){}};d.onpointermove=e=>{if(x0!=null)setAim(a0+(e.clientX-x0)/8)};d.onpointerup=d.onpointercancel=()=>{x0=null};
+ d.onkeydown=e=>{const s={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(s){e.preventDefault();setAim(Math.round(aimDeg)+s)}};
+ for(const[id,s]of[['aiml',-1],['aimr',1]]){const b=$(id);let t=0;const step=()=>setAim(Math.round(aimDeg)+s),stop=()=>clearTimeout(t),hold=()=>{if(!b.isConnected)return;step();t=setTimeout(hold,80)};
+  b.onpointerdown=()=>{stop();step();t=setTimeout(hold,400)};b.onpointerup=b.onpointercancel=b.onpointerleave=stop;b.oncontextmenu=e=>e.preventDefault();b.onclick=e=>{if(!e.detail)step()}}}
 /* every full-screen page is built here, so they all share one layout.
    s: the shot to draw, or nothing for the hole before you play. info: words under the numbers. acts: the buttons at the bottom.
    aim: show the aim readout. back: a Back button in the top corner. more: anything else. sheet: what slides up from the bottom */
@@ -403,11 +416,12 @@ function fullPage({s,label,info='',acts='',aim=false,back,more='',sheet,zoom=tru
  const up='<svg viewBox="0 0 18 10" width="18" height="10" aria-hidden="true"><path d="M2 8l7-6 7 6"/></svg>',bk='<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2L2 8l6 6"/></svg>';
  P(`<div id="fs"><canvas id="fc" class="flight" role="img" aria-label="${label||`The hole from the tee: ${esc(windTxt(cur.wind))}`}"></canvas></div>
   ${back?`<button class="fsback" id="fsx">${bk}Back</button>`:''}${info?`<div id="fsi">${info}</div>`:''}${more}
-  <div id="fsa">${zoom?zBtn():''}${acts}${sheet?`<button class="fsup" id="fsup">${up}Leaderboard</button>`:''}</div>
+  <div id="fsa">${zoom?zBtn():''}${aim?aimHTML():''}${acts}${sheet?`<button class="fsup" id="fsup">${up}Leaderboard</button>`:''}</div>
   ${sheet?`<div id="fsh"><div class="fstop"><button class="fsback" id="fsbk">${bk}${sheet.back}</button><button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></div><h2>Leaderboard</h2><p id="${sheet.tabs?'fsrank':'fscount'}">${sheet.sub}</p></div>
   <div id="fsb"><button id="fsgr"></button>${sheet.tabs?`<div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div>`:''}<div id="fsl">${sheet.body}</div></div>`:''}`);
  // the units switch and page links that P adds go at the end of the leaderboard
  {const l=$('fsl'),u=$('un');if(u){const n=u.nextElementSibling;if(l){l.append(u);if(n)l.append(n)}else{u.remove();if(n)n.remove()}}}
+ if(aim)bindAim();
  if(back){document.body.classList.add('back');$('fsx').onclick=back}
  if(sheet){$('fsup').onclick=e=>fsGo('b',!e.detail);$('fsbk').onclick=e=>fsGo('r',!e.detail);$('fsgr').onclick=e=>fsGo(!$('board')?'r':fsV=='x'?'b':'x',!e.detail)}
  if($('pr'))$('pr').onclick=practiceGo;
@@ -740,7 +754,7 @@ function renderMap(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=Math.min(
  if(k>0){const N=50,A=[];for(let i=0;i<=N;i++){const b=ball3({...s,xm:1},k*i/N);A.push([...M(...flatXY(s,k*i/N)),b[2]])}c.lineCap=c.lineJoin='round';for(const[col,lw]of[['rgba(14,50,28,.45)',5],['#ffd23f',2.8]]){c.strokeStyle=col;c.lineWidth=lw;c.beginPath();A.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke()}
   const e=A[N],z=e[2],R=4.4+z*.13;c.fillStyle='rgba(14,50,28,.4)';c.beginPath();c.ellipse(e[0]+2+z*.45,e[1]-1-z*.25,R*.95,R*.8,-.5,0,7);c.fill();if(!(k>=1&&s.water))mapBall(c,e[0],e[1],R);if(k>=1){c.strokeStyle='#fff';c.lineWidth=1.8;for(const m of s.water?[1,1.8]:[1]){c.globalAlpha=1/m;c.beginPath();c.arc(e[0],e[1],9*m,0,7);c.stroke()}c.globalAlpha=1}}
  else{const b=M(0,0);c.fillStyle='rgba(14,50,28,.4)';c.beginPath();c.ellipse(b[0]+3,b[1]-2,5,3.6,-.5,0,7);c.fill();mapBall(c,b[0],b[1],4.4)}
- if(!FS)windBadge(c,wa,wc,ws);else if(fsPill&&k<=0)aimPill(c,W,fsBot-35)}
+ if(!FS)windBadge(c,wa,wc,ws);else syncAim()}
 /* the result green: a close-up of the same land with where every ball finished */
 let greenJobs=[];
 function green3(shots,hl){const id='g3'+Math.random().toString(36).slice(2,8);greenJobs.push([id,shots,hl,cur]);setTimeout(paintGreens,0);return`<canvas id="${id}" class="green g3" role="img" aria-label="Where ${shots.length>1?'the shots':'your shot'} finished on the green"></canvas>`}
@@ -864,7 +878,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
   const A=rad(k>0&&s.aim!=null?s.aim:aimDeg),L=Math.max(pin,40),ex=Math.sin(A)*L,ey=Math.cos(A)*L,a=pr(Math.sin(A)*1.5,Math.cos(A)*1.5),b=pr(ex,ey,EL*.9);
   if(k<=0){const tb=pr(0,0,.25),ts=pr(0,0);if(tb&&ts){c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(ts[0],ts[1],Math.max(3,ts[2]*.35),Math.max(1.2,ts[2]*.12),0,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(tb[0],tb[1],Math.max(3,tb[2]*.25),0,7);c.fill()}}
   if(a&&b){c.setLineDash([6,5]);c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([]);const g=Math.atan2(b[1]-a[1],b[0]-a[0]);c.fillStyle='#fff';c.beginPath();c.moveTo(b[0]+Math.cos(g)*9,b[1]+Math.sin(g)*9);c.lineTo(b[0]+Math.cos(g+2.5)*8,b[1]+Math.sin(g+2.5)*8);c.lineTo(b[0]+Math.cos(g-2.5)*8,b[1]+Math.sin(g-2.5)*8);c.fill()}
-  if(k<=0&&(!FS||fsPill))aimPill(c,W,FS?fsBot-35:H-22)
+  if(FS)syncAim();else if(k<=0)aimPill(c,W,H-22)
  }
  if(cam)c.globalAlpha=1-up2;
  // flag: a little bigger, and it flies harder in more wind
