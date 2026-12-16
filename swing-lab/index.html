@@ -69,7 +69,7 @@ body.embed{padding:8px 16px 24px}body.embed .lab,.embed-only{display:none!import
  <p class="note">0%: the path is the club's direction at the moment of impact, which jumps around with timing. 100%: the direction the whole downswing points along (its plane), which is steadier.</p>
  <label class="note" for="t_alim" style="display:block;margin-top:10px">Angle limit: <b id="v_alim"></b></label>
  <input type="range" id="t_alim" min="0" max="30" step="1">
- <p class="note">Optional. Wild paths and the face error that counts level off towards this, so nothing gets silly. 0 means off.</p>
+ <p class="note">Optional. The face error that counts levels off towards this, so a crazy face can only miss by so much. Your path is left alone. 0 means off.</p>
  <div class="row"><button id="t_reset">Back to the starting settings</button></div>
  <p class="note" id="t_sum" style="background:var(--chip);border-radius:12px;padding:10px 14px;color:var(--ink)"></p>
 </section>
@@ -332,7 +332,7 @@ function renderShot() {
   const sideOf = m => Math.abs(toU(m)) < 0.5 ? 'on the target line' : `${side(m)} of the target line`;
   $('steps').innerHTML = [
     `<b>Power:</b> peak acceleration ${A.old.peakAccel.toFixed(1)} m/s² and peak spin ${A.old.peakSpin.toFixed(0)}°/s give power ${(S.power * 100).toFixed(0)}% (the game's formula). Carry = ${cn} ${d(cd)} × (power ÷ 85%)<sup>0.9</sup>, capped at 110% in the game = <b>${d(S.carry)}</b>.`,
-    `<b>Path:</b> ${S.planeW ? `${100 - Math.round(S.planeW * 100)}% of the path at impact (${deg(A.path)}) + ${Math.round(S.planeW * 100)}% of the swing plane's direction (${deg(A.planePath)}) = <b>${deg(S.pathUsed)}</b>.` : `the club's direction at impact, <b>${deg(A.path)}</b> (the swing plane points ${deg(A.planePath)}, not used).`}${Math.abs(S.pathRaw - S.pathUsed) > 0.05 ? ` The ${S.angleLimit}° angle limit levels ${deg(S.pathRaw)} off to <b>${deg(S.pathUsed)}</b>, and the face moves with it so your face-to-path is kept.` : ''}`,
+    `<b>Path:</b> ${S.planeW ? `${100 - Math.round(S.planeW * 100)}% of the path at impact (${deg(A.path)}) + ${Math.round(S.planeW * 100)}% of the swing plane's direction (${deg(A.planePath)}) = <b>${deg(S.pathUsed)}</b>.` : `the club's direction at impact, <b>${deg(A.path)}</b> (the swing plane points ${deg(A.planePath)}, not used).`}`,
     `<b>Face:</b> with that path, a face of ${deg(S.ideal)} would have finished on the target line. Your face (${deg(S.faceShifted)}) was ${deg(S.error)} from that. ${Math.round(S.factor * 100)}% of that counts: ${deg(S.errorScaled)}.${S.angleLimit && Math.abs(S.errorScaled - S.errorUsed) > 0.05 ? ` The ${S.angleLimit}° angle limit levels it off to <b>${deg(S.errorUsed)}</b>.` : ''} So the face used is ${deg(S.face)}.`,
     `<b>Start line:</b> ${M.startFace} × face (${deg(S.face)}) + ${M.startPath} × path (${deg(S.pathUsed)}) = ${deg(S.start)}, so by landing the ball would be ${sideOf(S.startSide)} if it didn't curve.`,
     `<b>Curve:</b> ${M.curveK} × sin(face-to-path ${deg(S.faceToPath)}) × carry = ${side(S.curve)}.`,

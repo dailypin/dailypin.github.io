@@ -20,7 +20,7 @@
     faceLimit: 4,     // game limit: the face error levels off towards this many degrees, so a crazy face can't send the ball miles
     // The newer "factor" mechanic, tuned in the swing lab. factor null = the game's limit mechanic above.
     factor: null,     // share of the face error that counts: 0.3 means a face 10 degrees from perfect plays as 3 degrees
-    angleLimit: 0,    // optional soft cap (degrees, 0 = off) on the path and on the face error that counts
+    angleLimit: 0,    // optional soft cap (degrees, 0 = off) on the face error that counts; the path is left alone
     planeW: 0,        // path used = (1 - planeW) x path at impact + planeW x the swing plane's direction (steadier: averaged over the downswing)
   };
 
@@ -292,9 +292,8 @@
     const lim = o.limit != null ? o.limit : MODEL.faceLimit;
     const eff = Math.min(A.old.power / 0.85, 1.12), carry = clubM * Math.pow(eff, 0.9);
     // path: the clubhead's direction at impact, blended with the swing plane's direction if planeW is set,
-    // then (factor mechanic only) softly capped by the angle limit; the face moves with the path so face-to-path is kept
     const pathRaw = A.planePath != null ? (1 - planeW) * A.path + planeW * A.planePath : A.path;
-    const path = soft(pathRaw, angleLimit), face = A.face + (path - pathRaw);
+    const path = pathRaw, face = A.face;
     const ideal = idealFace(path), error = face - ideal;
     // factor mechanic: that share of the error counts (then the optional angle limit). Otherwise: the soft face limit.
     const errorScaled = factor != null ? error * factor : error;
