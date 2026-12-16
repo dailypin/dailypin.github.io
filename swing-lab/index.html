@@ -64,12 +64,15 @@ body.embed{padding:8px 16px 24px}body.embed .lab,.embed-only{display:none!import
  <label class="note" for="t_factor" style="display:block;margin-top:10px">Face error counts: <b id="v_factor"></b></label>
  <input type="range" id="t_factor" min="0" max="100" step="5">
  <p class="note">30% means a face 10° from perfect plays as 3°. Lower is more forgiving. Bigger mistakes always cost more, and the curve you swing (face to path) still decides draw or fade.</p>
+ <label class="note" for="t_zone" style="display:block;margin-top:10px">Forgiveness zone: <b id="v_zone"></b></label>
+ <input type="range" id="t_zone" min="0" max="15" step="1">
+ <p class="note">Face errors smaller than this count much less, so a few degrees of wobble barely moves the ball. Bigger mistakes still count, just half the zone less. 0 means off.</p>
  <label class="note" for="t_planeW" style="display:block;margin-top:10px">Path from the swing plane: <b id="v_planeW"></b></label>
  <input type="range" id="t_planeW" min="0" max="100" step="5">
  <p class="note">0%: the path is the club's direction at the moment of impact, which jumps around with timing. 100%: the direction the whole downswing points along (its plane), which is steadier.</p>
  <label class="note" for="t_alim" style="display:block;margin-top:10px">Angle limit: <b id="v_alim"></b></label>
  <input type="range" id="t_alim" min="0" max="30" step="1">
- <p class="note">Optional. The face error that counts levels off towards this, so a crazy face can only miss by so much. Your path is left alone. 0 means off.</p>
+ <p class="note">Optional cap: past this, a bigger face mistake barely adds more miss. Keep it off, or at 10° or more: low values let huge swings off lightly. 0 means off.</p>
  <div class="row"><button id="t_reset">Back to the starting settings</button></div>
  <p class="note" id="t_sum" style="background:var(--chip);border-radius:12px;padding:10px 14px;color:var(--ink)"></p>
 </section>
@@ -257,7 +260,7 @@ function renderNums() {
     ['Path used', dirWord(h * S.pathUsed, 'in-to-out', 'out-to-in'), `${Math.round(S.planeW * 100)}% from the swing plane${Math.abs(S.pathRaw - S.pathUsed) > 0.05 ? `, capped from ${dirWord(h * S.pathRaw, 'in-to-out', 'out-to-in')}` : ''}`, true],
     ['Face to target', dirWord(h * A.face, 'open', 'closed'), 'Where the face pointed at impact. Mostly sets the start line', true],
     ['Face to path', dirWord(h * A.faceToPath, 'open', 'closed'), 'Open to the path curves it away (fade), closed curves it in (draw)', true],
-    ['Face error', dirWord(h * S.errorUsed, 'open', 'closed'), `How far the face was from the ${dirWord(h * S.ideal, 'open', 'closed')} that would hit the target. Measured ${dirWord(h * S.error, 'open', 'closed')}; ${Math.round(S.factor * 100)}% counts${S.angleLimit ? `, levelled off towards ${S.angleLimit}°` : ''}`, true],
+    ['Face error', dirWord(h * S.errorUsed, 'open', 'closed'), `How far the face was from the ${dirWord(h * S.ideal, 'open', 'closed')} that would hit the target. Measured ${dirWord(h * S.error, 'open', 'closed')}; ${Math.round(S.factor * 100)}% counts${S.zone ? `, ${S.zone}° forgiveness zone` : ''}${S.angleLimit ? `, levelled off towards ${S.angleLimit}°` : ''}`, true],
     ['Shot shape', shapeName(S), `With the tuning. Pure physics: ${shapeName(S.raw).toLowerCase()}`],
     ['Club speed', `${(A.clubSpeed * (YD ? 2.237 : 3.6)).toFixed(0)} ${YD ? 'mph' : 'km/h'}`, 'At the end of a 1 m virtual club'],
     ['Swing plane', `${A.planeAngle.toFixed(0)}°`, 'Tilt of the swing from the ground'],
@@ -333,7 +336,7 @@ function renderShot() {
   $('steps').innerHTML = [
     `<b>Power:</b> peak acceleration ${A.old.peakAccel.toFixed(1)} m/s² and peak spin ${A.old.peakSpin.toFixed(0)}°/s give power ${(S.power * 100).toFixed(0)}% (the game's formula). Carry = ${cn} ${d(cd)} × (power ÷ 85%)<sup>0.9</sup>, capped at 110% in the game = <b>${d(S.carry)}</b>.`,
     `<b>Path:</b> ${S.planeW ? `${100 - Math.round(S.planeW * 100)}% of the path at impact (${deg(A.path)}) + ${Math.round(S.planeW * 100)}% of the swing plane's direction (${deg(A.planePath)}) = <b>${deg(S.pathUsed)}</b>.` : `the club's direction at impact, <b>${deg(A.path)}</b> (the swing plane points ${deg(A.planePath)}, not used).`}`,
-    `<b>Face:</b> with that path, a face of ${deg(S.ideal)} would have finished on the target line. Your face (${deg(S.faceShifted)}) was ${deg(S.error)} from that. ${Math.round(S.factor * 100)}% of that counts: ${deg(S.errorScaled)}.${S.angleLimit && Math.abs(S.errorScaled - S.errorUsed) > 0.05 ? ` The ${S.angleLimit}° angle limit levels it off to <b>${deg(S.errorUsed)}</b>.` : ''} So the face used is ${deg(S.face)}.`,
+    `<b>Face:</b> with that path, a face of ${deg(S.ideal)} would have finished on the target line. Your face (${deg(S.faceShifted)}) was ${deg(S.error)} from that. ${Math.round(S.factor * 100)}% of that counts${S.zone ? `, eased by the ${S.zone}° forgiveness zone` : ''}: ${deg(S.errorScaled)}.${S.angleLimit && Math.abs(S.errorScaled - S.errorUsed) > 0.05 ? ` The ${S.angleLimit}° angle limit levels it off to <b>${deg(S.errorUsed)}</b>.` : ''} So the face used is ${deg(S.face)}.`,
     `<b>Start line:</b> ${M.startFace} × face (${deg(S.face)}) + ${M.startPath} × path (${deg(S.pathUsed)}) = ${deg(S.start)}, so by landing the ball would be ${sideOf(S.startSide)} if it didn't curve.`,
     `<b>Curve:</b> ${M.curveK} × sin(face-to-path ${deg(S.faceToPath)}) × carry = ${side(S.curve)}.`,
     `<b>Finish:</b> ${sideOf(S.side)}, carrying ${d(S.carry)}. Shape: ${shapeName(S).toLowerCase()}. With none of the tuning (pure physics) it would finish ${sideOf(S.raw.side)}.`,
@@ -385,21 +388,22 @@ function startRange() {
 $('rplay').onclick = startRange;
 $('ghost').onchange = $('ghostRaw').onchange = () => drawRange(performance.now());
 // tuning sliders, kept between visits. They start at the game's settings (the MODEL defaults in swing/swing.js)
-const GAME = { factor: 0.3, planeW: 0, angleLimit: 0 };
-const TUNE_IDS = { factor: 't_factor', planeW: 't_planeW', angleLimit: 't_alim' };
-const toSlider = { factor: v => v * 100, planeW: v => v * 100, angleLimit: v => v };
-const LIM = () => ({ factor: +$('t_factor').value / 100, planeW: +$('t_planeW').value / 100, angleLimit: +$('t_alim').value });
+const GAME = { factor: 0.3, zone: 6, planeW: 0, angleLimit: 0 };
+const TUNE_IDS = { factor: 't_factor', zone: 't_zone', planeW: 't_planeW', angleLimit: 't_alim' };
+const toSlider = { factor: v => v * 100, zone: v => v, planeW: v => v * 100, angleLimit: v => v };
+const LIM = () => ({ factor: +$('t_factor').value / 100, zone: +$('t_zone').value, planeW: +$('t_planeW').value / 100, angleLimit: +$('t_alim').value });
 function setTune(t) { for (const k in TUNE_IDS) $(TUNE_IDS[k]).value = toSlider[k](t[k] != null ? t[k] : GAME[k]); }
-try { setTune(JSON.parse(localStorage.getItem('lab_tune2') || 'null') || GAME); } catch (e) { setTune(GAME); }
+try { setTune(JSON.parse(localStorage.getItem('lab_tune3') || 'null') || GAME); } catch (e) { setTune(GAME); }
 const limLabel = () => {
   const t = LIM();
   $('v_factor').textContent = Math.round(t.factor * 100) + '%';
+  $('v_zone').textContent = t.zone ? t.zone + '°' : 'off';
   $('v_planeW').textContent = Math.round(t.planeW * 100) + '%';
   $('v_alim').textContent = t.angleLimit ? t.angleLimit + '°' : 'off';
-  $('t_sum').innerHTML = `<b>Your settings:</b> face error counts ${Math.round(t.factor * 100)}%, path from swing plane ${Math.round(t.planeW * 100)}%, angle limit ${t.angleLimit ? t.angleLimit + '°' : 'off'}. Tell Claude these numbers to put them in the game.`;
+  $('t_sum').innerHTML = `<b>Your settings:</b> face error counts ${Math.round(t.factor * 100)}%, forgiveness zone ${t.zone ? t.zone + '°' : 'off'}, path from swing plane ${Math.round(t.planeW * 100)}%, angle limit ${t.angleLimit ? t.angleLimit + '°' : 'off'}. Tell Claude these numbers to put them in the game.`;
 };
 limLabel();
-const onTune = () => { limLabel(); try { localStorage.setItem('lab_tune2', JSON.stringify(LIM())); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
+const onTune = () => { limLabel(); try { localStorage.setItem('lab_tune3', JSON.stringify(LIM())); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
 for (const id of Object.values(TUNE_IDS)) $(id).oninput = onTune;
 $('t_reset').onclick = () => { setTune(GAME); onTune(); };
 // where the ball is a share u of the way through its flight (metres: x right, y down the range, z up)
