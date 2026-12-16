@@ -198,6 +198,11 @@ function urbanCourse(seed,cityName){const c=course(seed),r=rngFrom('urban'+seed)
  for(let i=0;i<5;i++){if(i==slot&&lms.length){const m=lms.shift(),L=LM[m];add(.22+i*.12,sd,L.hw,L.hd,L.h,m);continue}
   add(.22+i*.12,sd,8+r()*6,9+r()*3,i<slot?10+r()*8:(30+r()*28)*k)}
  for(let u=.1,i=0;u<.86;u+=.13,i++){if(i==3&&lms.length){const m=lms.shift(),L=LM[m];add(u,-sd,L.hw,L.hd,L.h,m);continue}add(u,-sd,6+r()*5,9+r()*3,(12+r()*16)*k)}
+ // people on the pavements, standing about. A ball that hits one stops dead at their feet
+ const pr2=rngFrom('peds'+seed),shirts=['#d9534f','#f0ad4e','#4fb3d9','#9b6bc4','#e9e4da','#4cc38a','#e07bb0'];c.peds=[];
+ for(let i=0;i<9;i++){const u=.08+i*.095+pr2()*.04,side=pr2()<.5?-1:1,f=fairAt(c,u),o=f.w+1+pr2()*2;
+  const pd={ped:1,x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,shirt:shirts[Math.floor(pr2()*shirts.length)],legs:pr2()<.5?'#2c3440':'#5b4a3a',skin:['#f1c9a5','#c98e63','#8d5a3b','#e0b48c'][Math.floor(pr2()*4)],flip:pr2()<.5?-1:1};
+  if(Math.hypot(pd.x-px,pd.y-py)>18)c.peds.push(pd)}
  // the skyline: the city's big landmark beyond the green, near the middle of the view and far enough off that it isn't cropped.
  // It's scenery, so the ball never hits it.
  if(city.sky){const L=LM[city.sky],sc=L.sc||1,y=Math.max(py+140,4.4*(L.h*sc-20)-70);c.sky=[{lm:city.sky,name:L.name,sc,haze:.28,x:-sd*.04*(y+70),y,tx:0,ty:1,nx:1,ny:0,hw:L.hw,hd:L.hd,h:L.h}]}
@@ -206,7 +211,10 @@ function urbanCourse(seed,cityName){const c=course(seed),r=rngFrom('urban'+seed)
 const inBld=(b,x,y,z)=>{const dx=x-b.x,dy=y-b.y;return z<b.h&&Math.abs(dx*b.tx+dy*b.ty)<b.hd&&Math.abs(dx*b.nx+dy*b.ny)<b.hw};
 /* urban bounce: after the flight the ball skips along the street, kicks off walls and checks up on the green.
    Returns the whole path in world metres [x, y, height], the flight first. */
-function urbanPath(sb,a,c){const T=3.2+sb.carry/90,P=[],du=1/120,B=c.blds||[],[px,py]=pinXY(c);
+function urbanPath(sb,a,c){const T=3.2+sb.carry/90,P=[],du=1/120,B=c.blds||[],[px,py]=pinXY(c),PD=c.peds||[];
+ // which person (if any) the ball touches between p and q: within half a metre of them and below head height
+ const pedHit=(p,q)=>{const dx=q[0]-p[0],dy=q[1]-p[1],L2=dx*dx+dy*dy||1e-9;for(let i=0;i<PD.length;i++){const d=PD[i],t=Math.max(0,Math.min(1,((d.x-p[0])*dx+(d.y-p[1])*dy)/L2)),
+  x=p[0]+dx*t,y=p[1]+dy*t,z=p[2]+(q[2]-p[2])*t;if(z<1.8&&Math.hypot(x-d.x,y-d.y)<.7)return i}return-1};
  const W=u=>{const[lx,ly,lz]=ball3(sb,u);return[ly*Math.sin(a)+lx*Math.cos(a),ly*Math.cos(a)-lx*Math.sin(a),lz]};
  // which surface is at (x, y): the green, the street and its pavements, or grass
  const surf=(x,y)=>{if(Math.hypot(x-px,y-py)<16.5)return'green';for(let u=0;u<=1;u+=.02){const f=fairAt(c,u);if(Math.hypot(x-f.x,y-f.y)<f.w+3.5)return'street'}return'grass'};
@@ -216,7 +224,9 @@ function urbanPath(sb,a,c){const T=3.2+sb.carry/90,P=[],du=1/120,B=c.blds||[],[p
   n=side?[b.nx*Math.sign(ac),b.ny*Math.sign(ac)]:[b.tx*Math.sign(al),b.ty*Math.sign(al)],vn=v[0]*n[0]+v[1]*n[1];
   if(vn<0){v[0]-=1.7*vn*n[0];v[1]-=1.7*vn*n[1];v[0]*=.86;v[1]*=.86}};
  let pos=null,v=null,walls=0,bounces=0,first=true;
+ let ped=null;
  for(let i=0;i<=120;i++){const w=W(i*du),b=i&&B.find(b=>inBld(b,w[0],w[1],w[2]));
+  if(i){const h=pedHit(P[P.length-1],w);if(h>=0){const d=PD[h];P.push([d.x,d.y,Math.min(w[2],1)],[d.x+.3,d.y+.3,0]);ped={id:h,i:P.length-2};return{path:P,nFlight:P.length,walls:0,bounces:0,ped}}}
   if(b){const p0=P[P.length-1];v=[(w[0]-p0[0])/(du*T),(w[1]-p0[1])/(du*T),(w[2]-p0[2])/(du*T)];pos=p0.slice();wall(b,pos,v);v[0]*=.6;v[1]*=.6;walls++;break}
   P.push(w)}
  const nFlight=P.length;
@@ -224,11 +234,29 @@ function urbanPath(sb,a,c){const T=3.2+sb.carry/90,P=[],du=1/120,B=c.blds||[],[p
  const dt=1/30;let n=0;
  for(let t=0;t<15;t+=dt){v[2]-=9.8*dt;const q=[pos[0]+v[0]*dt,pos[1]+v[1]*dt,pos[2]+v[2]*dt],b=B.find(b=>inBld(b,q[0],q[1],Math.max(0,q[2])));
   if(b){wall(b,pos,v);walls++;continue}
+  {const h=pedHit(pos,q);if(h>=0){const d=PD[h];P.push([d.x,d.y,Math.min(q[2],1)]);ped={id:h,i:P.length-1};pos=[d.x+.3,d.y+.3,0];break}}
   pos=q;if(pos[2]<=0){pos[2]=0;const S=SURF[surf(pos[0],pos[1])];
    if(v[2]<-(S.min||1.5)){const F=S.first||{cap:7,keep:.45},vz=first?Math.min(-v[2],F.cap):-v[2],keep=first?F.keep:S.keep;v[2]=vz*S.e;v[0]*=keep;v[1]*=keep;first=false;bounces++}
    else{v[2]=0;const sp=Math.hypot(v[0],v[1]),dec=S.fr*dt;if(sp<=dec){P.push(pos.slice());break}v[0]*=(sp-dec)/sp;v[1]*=(sp-dec)/sp}}
   if(++n%2==0)P.push(pos.slice())}
- P.push(pos.slice());return{path:P,nFlight,walls,bounces}}
+ P.push(pos.slice());return{path:P,nFlight,walls,bounces,ped}}
+/* a person on the pavement, about 1.75 m tall. Hit, they're on the ground clutching a leg, with an "Ow!" */
+const pedDown=(s,k,p)=>!!(s&&s.ped&&s.path&&cur.peds&&cur.peds[s.ped.id]===p&&Math.round(k*(s.path.length-1))>=s.ped.i);
+function drawPed(c,pr,p,down){const g=pr(p.x,p.y,0);if(!g)return;const m=g[2],X=g[0],Y=g[1];if(m*1.75<2.5)return;
+ const shade=(hex,k)=>dusk(hex,k*1.55),blob=(x,y,w,h,col)=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fill()},quad=(pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fill()};
+ blob(X,Y,(down?1:.45)*m,.16*m,'rgba(10,30,20,.35)');
+ if(!down){const f=p.flip,w=.2*m;
+  quad([[X-w,Y],[X-w*.15,Y],[X-w*.1,Y-.85*m],[X-w*1.05,Y-.85*m]],shade(p.legs,.85));quad([[X+w*.15,Y],[X+w,Y],[X+w*1.05,Y-.85*m],[X+w*.1,Y-.85*m]],shade(p.legs,1));
+  quad([[X-w*1.25,Y-.82*m],[X+w*1.25,Y-.82*m],[X+w*1.35,Y-1.42*m],[X-w*1.35,Y-1.42*m]],shade(p.shirt,1));quad([[X+f*w*.2,Y-.82*m],[X+f*w*1.25,Y-.82*m],[X+f*w*1.35,Y-1.42*m],[X+f*w*.2,Y-1.42*m]],shade(p.shirt,.82));
+  blob(X,Y-1.58*m,.15*m,.17*m,shade(p.skin,1))}
+ else{const f=p.flip,L=(x,y)=>[X+f*x*m,Y-y*m];
+  quad([L(-.9,.05),L(.05,.05),L(.05,.38),L(-.9,.34)],shade(p.shirt,1));blob(...L(-1.08,.22),.15*m,.15*m,shade(p.skin,1));
+  quad([L(.05,.05),L(.75,.05),L(.75,.2),L(.05,.22)],shade(p.legs,.85));// the other leg pulled up, both hands on the shin
+  quad([L(.02,.2),L(.2,.2),L(.5,.8),L(.34,.84)],shade(p.legs,1.7));quad([L(.34,.84),L(.5,.8),L(.82,.46),L(.72,.36)],shade(p.legs,1.5));blob(...L(.8,.4),.09*m,.06*m,'#2a2a2a');
+  blob(...L(.44,.66),.09*m,.09*m,shade(p.skin,1.1));blob(...L(.58,.6),.09*m,.09*m,shade(p.skin,1.1));
+  if(m>7){const[bx,by]=L(-.6,1.5),fs=Math.max(9,Math.min(16,.42*m));c.font=`800 ${fs}px Archivo,sans-serif`;const tw=c.measureText('Ow!').width;
+   c.fillStyle='rgba(255,255,255,.92)';c.beginPath();c.roundRect?c.roundRect(bx-tw/2-5,by-fs,tw+10,fs+6,6):c.rect(bx-tw/2-5,by-fs,tw+10,fs+6);c.fill();
+   c.fillStyle='#c0392b';c.textAlign='center';c.fillText('Ow!',bx,by+1);c.textAlign='left'}}}
 /* city colours in the game's dusk palette: muted, darker, tinted towards the scene's blue-green, and hazier with distance.
    k is the light on that face, haze 0..1 fades towards the horizon. */
 const dusk=(hex,k=1,haze=0)=>{const n=parseInt(hex.slice(1),16),c=[n>>16,n>>8&255,n&255],l=.3*c[0]+.59*c[1]+.11*c[2],T=[22,74,66],H=[74,112,116];
@@ -792,7 +820,7 @@ async function shoot(){phase='result';
  if(cur.shape){const el=cur.shape.el,ce=Math.max(1,carry-el),a=rad(dir);let X=ce*Math.sin(a)+side*Math.cos(a),Y=ce*Math.cos(a)-side*Math.sin(a);
   // follow the flight: does it clip a tree on the way?
   const sb={...s,carry:ce,xm:1};let hit=null;
-  if(cur.urban){const U2=urbanPath(sb,a,cur),L=U2.path[U2.path.length-1];X=L[0];Y=L[1];Object.assign(s,{path:U2.path,nFlight:U2.nFlight,walls:U2.walls,bounces:U2.bounces})}
+  if(cur.urban){const U2=urbanPath(sb,a,cur),L=U2.path[U2.path.length-1];X=L[0];Y=L[1];Object.assign(s,{path:U2.path,nFlight:U2.nFlight,walls:U2.walls,bounces:U2.bounces,ped:U2.ped})}
   else for(let i=1;i<=120&&!hit;i++){const u=i/120,[lx,ly,lz]=ball3(sb,u),wx=ly*Math.sin(a)+lx*Math.cos(a),wy=ly*Math.cos(a)-lx*Math.sin(a),wz=lz+el*u;
    for(const tr of cur.trees||[])if(Math.hypot(wx-tr.x,wy-tr.y)<tr.r&&wz<tr.h){hit={u,x:wx,y:wy,z:wz};break}
    for(const b of cur.blds||[])if(!hit&&inBld(b,wx,wy,wz)){hit={u,x:wx,y:wy,z:wz,b:1};break}}
@@ -800,7 +828,7 @@ async function shoot(){phase='result';
   const[px,py]=pinXY(cur),t=rad(cur.shape.th),dx=X-px,dy=Y-py;
   Object.assign(s,{long:dx*Math.sin(t)+dy*Math.cos(t),side:dx*Math.cos(t)-dy*Math.sin(t),distance:Math.hypot(dx,dy),aim:aimDeg,dir,ce,X,Y,xm:1,hitT:hit?hit.u:null,hitZ:hit?hit.z:0,hitB:!!(hit&&hit.b),water:!hit&&inPond(cur.pond,X,Y)});d=s.distance}
  beep(220,.15,.25);buzz(40);$('big').style.fontSize='';$('big').innerHTML=`${cn}`;$('sub').textContent=`Swing ${Math.round(Math.min(p/.85,1.1)*100)}%`;
- const verdict=s.walls&&d>=13.5?'Off the wall':s.walls&&d>=.6?'Off the wall and on!':s.hitB?'Hit a building':s.hitT?'Hit the trees':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':d<13.5?'On the green':d<25?'Missed the green':'Way off';
+ const verdict=s.ped?'Hit a pedestrian!':s.walls&&d>=13.5?'Off the wall':s.walls&&d>=.6?'Off the wall and on!':s.hitB?'Hit a building':s.hitT?'Hit the trees':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':d<13.5?'On the green':d<25?'Missed the green':'Way off';
  const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`};
  if(view)LSset('dp_swing_view',JSON.stringify(view));
  if(mode=='range'){if(look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`);await new Promise(r=>setTimeout(r,700))}else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s)}reveal();return rangeResult(s,NEW?SA:null,view)}
@@ -1083,7 +1111,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
   const tree=(tr)=>{const b=pr(tr.x,tr.y),t=pr(tr.x,tr.y,tr.h);if(!b||!t)return;const hgt=b[1]-t[1],rw=Math.max(2,tr.r*b[2]);
    c.fillStyle='#4a3424';c.fillRect(b[0]-rw*.12,b[1]-hgt*.35,rw*.24,hgt*.35);
    for(const[dx,dy,s2,col]of[[0,.55,1,'#123a24'],[-.35,.45,.75,'#174a2d'],[.3,.38,.7,'#1a5232'],[0,.2,.6,'#21613a']]){c.fillStyle=col;c.beginPath();c.ellipse(b[0]+dx*rw,b[1]-hgt*(1-dy*.9)+hgt*.1,rw*s2,hgt*.33*s2,0,0,7);c.fill()}};
-  (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));(cur.trees||[]).slice().sort((a,b)=>b.y-a.y).forEach(tree);(cur.blds||[]).slice().sort((a,b)=>b.y-a.y).forEach(b=>drawBld(c,pr,b,CH))}
+  (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));(cur.trees||[]).slice().sort((a,b)=>b.y-a.y).forEach(tree);[...(cur.blds||[]),...(cur.peds||[])].sort((a,b)=>b.y-a.y).forEach(b=>b.ped?drawPed(c,pr,b,pedDown(s,k,b)):drawBld(c,pr,b,CH))}
  if(!SH)sideTrees(c,W,pr,camY);
  // yardage markers every 50
  if(!SH)for(let n=1,st=D3&&YD?45.72:50,y=st;y<pin-(D3?17:0);n++,y=n*st)for(const sd of[-1,1]){const x=FW.at(y)[0]+sd*(Math.max(8,FW.at(y)[1])+4),v=pr(x,y),t=pr(x,y,1.2);if(v&&t&&solid){if(y-camY<8)continue;const hh=Math.max(5.5,v[2]*1.5),ww=Math.max(2.4,v[2]*.36),Y=n%2,sd2=ww*.42;c.fillStyle='rgba(18,58,30,.5)';c.beginPath();c.ellipse(v[0]+hh*.42,v[1],hh*.46,Math.max(.8,hh*.09),0,0,7);c.fill();c.fillStyle=Y?'#f4f6f2':'#ffd84a';c.fillRect(v[0]-ww/2,v[1]-hh,ww-sd2,hh);c.fillStyle=Y?'#aebab4':'#c99a1c';c.fillRect(v[0]+ww/2-sd2,v[1]-hh,sd2,hh);c.fillStyle=Y?'#fff':'#ffec96';c.fillRect(v[0]-ww/2,v[1]-hh,ww,Math.max(1,hh*.14))}else if(v&&t){c.strokeStyle=y%100?'#fff':'#ffd23f';c.lineWidth=Math.max(1.2,v[2]*.12);c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(t[0],t[1]);c.stroke()}}
@@ -1174,7 +1202,7 @@ function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=
   const tree=(tr)=>{const b=pr(tr.x,tr.y),t=pr(tr.x,tr.y,tr.h);if(!b||!t)return;const hgt=b[1]-t[1],rw=Math.max(2,tr.r*b[2]);
    c.fillStyle='#4a3424';c.fillRect(b[0]-rw*.12,b[1]-hgt*.35,rw*.24,hgt*.35);
    for(const[dx,dy,s2,col]of[[0,.55,1,'#123a24'],[-.35,.45,.75,'#174a2d'],[.3,.38,.7,'#1a5232'],[0,.2,.6,'#21613a']]){c.fillStyle=col;c.beginPath();c.ellipse(b[0]+dx*rw,b[1]-hgt*(1-dy*.9)+hgt*.1,rw*s2,hgt*.33*s2,0,0,7);c.fill()}};
-  (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));(cur.trees||[]).slice().sort((a,b)=>b.y-a.y).forEach(tree);(cur.blds||[]).slice().sort((a,b)=>b.y-a.y).forEach(b=>drawBld(c,pr,b,CH))}
+  (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));(cur.trees||[]).slice().sort((a,b)=>b.y-a.y).forEach(tree);[...(cur.blds||[]),...(cur.peds||[])].sort((a,b)=>b.y-a.y).forEach(b=>b.ped?drawPed(c,pr,b,pedDown(s,k,b)):drawBld(c,pr,b,CH))}
  // yardage markers every 50
  if(!SH)for(let y=50;y<pin;y+=50)for(const sd of[-1,1]){const v=pr(sd*(fw+1.5),y),t=pr(sd*(fw+1.5),y,1.2);if(v&&t){c.strokeStyle=y%100?'#fff':'#ffd23f';c.lineWidth=Math.max(1.2,v[2]*.12);c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(t[0],t[1]);c.stroke()}}
  quad([[-1.5,-1],[1.5,-1],[1.5,1],[-1.5,1]],'#5ed17e');
@@ -1235,6 +1263,7 @@ function renderTop(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePix
  if(SH)for(const t of cur.trees||[]){const v=M(t.x,t.y),r=Math.max(3,t.r*sc);c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.arc(v[0]+r*.35,v[1]+r*.3,r,0,7);c.fill();c.fillStyle='#14432a';c.beginPath();c.arc(v[0],v[1],r,0,7);c.fill();c.fillStyle='#1f6b3f';c.beginPath();c.arc(v[0]-r*.25,v[1]-r*.25,r*.6,0,7);c.fill()}
  // buildings from above: a shadow, then the roof, labelled with its height
  if(SH)for(const b of cur.blds||[]){const B=bldCorners(b),o=Math.min(9,b.h*.12);poly(B.map(([x,y])=>[x+o,y-o]),'rgba(0,0,0,.3)');poly(B,dusk(b.col,1.08));c.strokeStyle='rgba(0,0,0,.18)';c.lineWidth=1;c.beginPath();B.forEach(([x,y],i)=>{const v=M(x,y);i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.closePath();c.stroke();const v=M(b.x,b.y);if(b.lm||b.hw*sc>9){c.fillStyle=b.lm?'#ffd23f':'rgba(255,255,255,.85)';c.font=`${b.lm?800:600} 10px Archivo,sans-serif`;c.textAlign='center';c.fillText(b.lm?b.name:U(b.h),v[0],v[1]+3);c.textAlign='left'}}
+ if(SH)for(const p of cur.peds||[]){const v=M(p.x,p.y),dn=pedDown(s,k,p);c.fillStyle=dn?'#ff4250':dusk(p.shirt,1.6);c.beginPath();c.arc(v[0],v[1],dn?3.4:2.4,0,7);c.fill();c.strokeStyle='rgba(0,0,0,.4)';c.lineWidth=1;c.stroke()}
  if(SH&&cur.sky&&cur.sky.length){c.fillStyle='#ffd23f';c.font='800 11px Archivo,sans-serif';c.textAlign='center';c.fillText(`\u2191 Skyline: ${cur.sky[0].name}`,W/2,16);c.textAlign='left'}
  // flag
  rangeMarks(c,mapPt(M));if(!cur.noFlag){const v=M(PX,PY);c.fillStyle='#111';c.beginPath();c.arc(v[0],v[1],2.2,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(v[0],v[1]-14);c.stroke();c.fillStyle='#ff4250';c.beginPath();c.moveTo(v[0],v[1]-14);c.lineTo(v[0]+9,v[1]-11);c.lineTo(v[0],v[1]-8);c.fill()}
