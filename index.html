@@ -1083,7 +1083,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  const lift=SH?()=>0:y=>{const v=Math.min(y,pin+46)-(pin-34);return v<=0?0:v<14?v*v/28*(D3?.17:.11):(v-7)*(D3?.17:.11)};
  // e: how far the camera has climbed towards the map (full screen only)
  const cam=e>0?zoomCam(W,H,hz,f,CH,camY,e,mapFit(s,k,W,H,FS)):null,zc=cam&&Math.cos(cam.th),zs=cam&&Math.sin(cam.th),hzE=cam?Math.max(-200,cam.py-cam.S*Math.tan(cam.th)/cam.q):hz,up2=cam?ease2((e-.3)/.45):0;
- const pr=(x,y,z=0)=>{z+=lift(y);if(cam){const a=y-cam.ty,b=z-cam.tz,m=1+cam.q*(a*zc-b*zs);if(m<.03)return null;const K=cam.S/m;return[W/2+K*x,cam.py-K*(a*zs+b*zc),K]}const d=y-camY;if(d<1.5)return null;return[W/2+f*(x-camX)/d,hz+f*(CH-z)/d,f/d]};
+ const pr=(x,y,z=0,abs)=>{if(!abs)z+=lift(y);if(cam){const a=y-cam.ty,b=z-cam.tz,m=1+cam.q*(a*zc-b*zs);if(m<.03)return null;const K=cam.S/m;return[W/2+K*x,cam.py-K*(a*zs+b*zc),K]}const d=y-camY;if(d<1.5)return null;return[W/2+f*(x-camX)/d,hz+f*(CH-z)/d,f/d]};
  const quad=(pts,col)=>{const q=pts.map(p=>pr(...p));if(q.some(v=>!v))return;c.fillStyle=col;c.beginPath();q.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()};
  const disc=(cx,cy,r,col,z=0)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<=72;i++){const a=i/72*6.283,v=pr(cx+Math.cos(a)*r,cy+Math.sin(a)*r,z);if(!v)return;i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])}c.fill()};
  // sky, treeline and ground
@@ -1150,17 +1150,17 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  if(cam){c.globalAlpha=up2;if(up2>0){mapBits(c,(x,y)=>pr(x,y,moundAt(x,y)*(1-e))||[-999,-999],cam.S,{trees:1,posts:1});mapWind(c,W,H,wa,wc,ws,tm)}c.globalAlpha=1}
  if(k<=0){if(!FS)windBadge(c,wa,wc,ws);return}
  // shadow on the ground, then the ball's path through the air
- const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=rad(s.dir!=null?s.dir:s.aim||0),E1=ball3(sb,1),
-  W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}const[X,Y]=rot(x,y,A);return[X,Y,SH?z+EL*t:z+(D3?moundAt(...rot(E1[0],E1[1],A))*t*t:0)]};
+ const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=rad(s.dir!=null?s.dir:s.aim||0),E1=ball3(sb,1),EW=rot(E1[0],E1[1],A),
+  W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}const[X,Y]=rot(x,y,A);return[X,Y,SH?z+EL*t:z+((D3?moundAt(...EW):0)+lift(EW[1]))*t*t]};
  if(s.path){const m=Math.max(1,Math.round(k*(s.path.length-1)));for(let i=0;i<=m;i++)pts.push(s.path[i])}else for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
  // full screen: the flight fades out below your numbers, and goes altogether on the leaderboard
  const ink=(col,clear)=>{if(!FS||fsWatching)return col;const g=c.createLinearGradient(0,fsFade,0,fsFade+70);g.addColorStop(0,clear);g.addColorStop(1,col);return g};
  if(FS){const to=fsV!='r'?1:0;fsT=Math.abs(to-fsT)<.04?to:fsT+(to-fsT)*.16;c.globalAlpha=1-fsT}
- const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const v=pr(x,y,air?h:SH?0:moundAt(x,y));if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
+ const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const g=SH?0:moundAt(x,y),v=air?pr(x,y,Math.max(h,g+lift(y)),1):pr(x,y,g);if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
  c.lineCap='round';if(!SH)path(false,'rgba(0,0,0,.3)',1.5);
  if(Math.abs(s.drift)>=1&&!s.path){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);const ga=c.globalAlpha;c.globalAlpha=ga*(1-e);path(true,ink('rgba(255,255,255,.55)','rgba(255,255,255,0)'),FS?2:1.4);c.globalAlpha=ga;c.setLineDash([]);pts.length=0;pts.push(...keep)}
  path(true,ink('#ffd23f','rgba(255,210,63,0)'),FS?4-1.2*e:2.4);
- const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by,s.path?0:SH?(s.hitT!=null&&k>s.hitT?0:EL*k):moundAt(bx,by)),bv=pr(bx,by,bz);
+ const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by,s.path?0:SH?(s.hitT!=null&&k>s.hitT?0:EL*k):moundAt(bx,by)),bv=pr(bx,by,Math.max(bz,(SH?0:moundAt(bx,by))+lift(by)),1);
  if(sh){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35),Math.max(.8,sh[2]*.12),0,0,7);c.fill()}
  if(bv){c.fillStyle='#fff';c.beginPath();c.arc(bv[0],bv[1],mixE(Math.max(2.2,bv[2]*.3),4.4),0,7);c.fill()}
  if(!FS)windBadge(c,wa,wc,ws);
