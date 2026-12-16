@@ -17,6 +17,7 @@
     startFace: 0.8,   // start line = startFace x face + startPath x path
     startPath: 0.2,
     curveK: 1.3,      // sideways curve at landing = curveK x sin(face-to-path) x carry
+    startBack: 0.5,   // curved shots start out on the other side of your aim by this share of the curve
     faceLimit: 4,     // game limit: the face error levels off towards this many degrees, so a crazy face can't send the ball miles
   };
 
@@ -277,20 +278,22 @@
   }
   // The game rule on top of the physics. A phone turns very fast through impact (about 20 degrees between readings),
   // so face and path compared with the target jump about with timing; face-to-path is far steadier. So:
-  //   the ball starts on your aim (your path and face don't push or pull it off line), and
-  //   it curves by your face-to-path, softly limited: small differences pass through, a crazy face levels off.
+  //   it curves by your face-to-path, softly limited: small differences pass through, a crazy face levels off, and
+  //   it starts out on the other side of your aim by half that curve, so a draw starts right and comes back like a draw.
+  //   Your path and face against the target don't push or pull it off line.
   const soft = (x, max) => max > 0 ? max * Math.tanh(x / max) : x;
   function shot(A, clubM, o = {}) {
     const limit = o.limit != null ? o.limit : MODEL.faceLimit;
     const eff = Math.min(A.old.power / 0.85, 1.12), carry = clubM * Math.pow(eff, 0.9);
     const error = A.faceToPath, errorUsed = soft(error, limit), curve = MODEL.curveK * Math.sin(errorUsed * D) * carry;
+    const startSide = -MODEL.startBack * curve, start = Math.asin(Math.max(-1, Math.min(1, startSide / carry))) / D;
     const oldCurve = Math.sin(A.old.face * D) * carry;
     return {
-      face: errorUsed, faceToPath: errorUsed, start: 0, startSide: 0, curve, side: curve,
+      face: errorUsed, faceToPath: errorUsed, start, startSide, curve, side: startSide + curve,
       limit, error, errorUsed, power: A.old.power, eff, carry,
       raw: flight(A.face, A.path, carry),
       // the biggest curve this limit allows with this club, for the label
-      worst: MODEL.curveK * Math.sin(limit * D) * carry,
+      worst: (1 - MODEL.startBack) * MODEL.curveK * Math.sin(limit * D) * carry,
       old: { face: A.old.face, curve: oldCurve, side: oldCurve },
     };
   }
