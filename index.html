@@ -330,6 +330,9 @@ const fairAt=(c,u)=>{const f=c.fair,[a,b,d]=[f.P0,f.P1,f.P2],m=1-u,x=m*m*a[0]+2*
  w=(u<.06?8+u/.06*4:12)+2.6*Math.sin(u*9+f.ph)+1.6*Math.sin(u*23+f.ph*2),z=c.shape.el*Math.min(1,Math.max(0,(u-.42)/.45))**2*(3-2*Math.min(1,Math.max(0,(u-.42)/.45)));
  return{x,y,nx:ty/tl,ny:-tx/tl,w,z}};
 const pinXY=c=>[c.pin*Math.sin(rad(c.shape.th)),c.pin*Math.cos(rad(c.shape.th))];
+// the street as the 3D ground wants it: at each distance up the hole, its middle and how wide it is across (it only ever runs forwards)
+function streetShape(c){if(c._st&&c._st.c===c)return c._st;const N=200,S=[];for(let i=0;i<=N;i++){const f=fairAt(c,i/N);S.push([f.y,f.x,f.w])}
+ return c._st={c,at(y){if(y>S[N][0])return[S[N][1],-20];if(y<=S[0][0])return[S[0][1],S[0][2]];let i=1;while(i<N&&S[i][0]<y)i++;const a=S[i-1],b=S[i],dy=(b[0]-a[0])||1,t=(y-a[0])/dy,sl=(b[1]-a[1])/dy;return[a[1]+(b[1]-a[1])*t,(a[2]+(b[2]-a[2])*t)*Math.sqrt(1+sl*sl)]}}}
 const playsLike=c=>c.pin+(c.shape?c.shape.el:0);
 const holeDesc=c=>{if(!c.shape)return'';const{th,el}=c.shape,a=Math.abs(th)<3?'Straight':`${c.urban?'Urban dogleg':'Dogleg'} ${th>0?'right':'left'}`,b=Math.abs(el)<1.5?'flat':`${el>0?'uphill':'downhill'} ${U(Math.abs(el))}`;return`${a}${c.city?` · ${c.city}`:''}, ${b} · plays like ${U(playsLike(c))}${c.pond?` · water ${c.pond.where}`:''}`};
 const testerHTML=()=>(isTester()&&online)||TESTCOPY?`<h2 style="margin-top:22px">Tester modes</h2><p class="note">${TESTCOPY?'Shown on test copies so you can try them.':'Only testers can see these.'} Unlimited goes on random holes, nothing is saved.</p><button id="m1">Odd bag: 3 random clubs</button><button id="m2">Shaped holes: doglegs and slopes</button><button id="m3">Urban doglegs: play round the buildings</button>`:'';
@@ -636,12 +639,12 @@ function bindAim(){const d=$('aimd');let x0=null,a0=0;syncAim();
 /* every full-screen page is built here, so they all share one layout.
    s: the shot to draw, or nothing for the hole before you play. info: words under the numbers. acts: the buttons at the bottom.
    aim: show the aim readout. back: a Back button in the top corner. more: anything else. sheet: what slides up from the bottom */
-function fullPage({s,label,info='',acts='',aim=false,back,more='',sheet,zoom=true}){
+function fullPage({s,label,info='',acts='',aim=false,back,more='',sheet,zoom=true}){if(cur&&cur.urban)zoom=false;
  fcShot=s?{s,still:true}:{s:{carry:cur.pin,curve:0,drift:0,face:0},still:false};fsPill=aim;fsTee=!s;fsNext=sheet?'board':'page';
  const up='<svg viewBox="0 0 18 10" width="18" height="10" aria-hidden="true"><path d="M2 8l7-6 7 6"/></svg>',bk='<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2L2 8l6 6"/></svg>';
  P(`<div id="fs"><canvas id="fc" class="flight" role="img" aria-label="${label||`The hole from the tee: ${esc(windTxt(cur.wind))}`}"></canvas></div>
   ${back?`<button class="fsback" id="fsx">${bk}Back</button>`:''}${info?`<div id="fsi">${info}</div>`:''}${more}
-  <div id="fsa">${zoom?zBtn():''}${aim?aimHTML()+flightCtl():''}${acts}${sheet?`<button class="fsup" id="fsup">${up}${sheet.up||'Leaderboard'}</button>`:''}</div>
+  <div id="fsa">${zoom?zBtn():aim?'<div style="height:50px" aria-hidden="true"></div>':''}${aim?aimHTML()+flightCtl():''}${acts}${sheet?`<button class="fsup" id="fsup">${up}${sheet.up||'Leaderboard'}</button>`:''}</div>
   ${sheet?`<div id="fsh"><div class="fstop"><button class="fsback" id="fsbk">${bk}${sheet.back}</button><button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></div><h2>${sheet.title||'Leaderboard'}</h2><p id="${sheet.tabs?'fsrank':'fscount'}">${sheet.sub}</p></div>
   <div id="fsb"><button id="fsgr"></button>${sheet.tabs?`<div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div>`:''}<div id="fsl">${sheet.body}</div></div>`:''}`);
  // the units switch and page links that P adds go at the end of the leaderboard
@@ -901,23 +904,23 @@ const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s
 let TREES=0,D3=false;
 // the land as a shaded 3D surface: a raised fairway and green, sand bunkers, a sunken pond and rolling sides. Same camera and scale as everything else
 const LAND3=`#version 300 es
-precision highp float;out vec4 o;uniform vec2 R,fw[49];uniform vec4 V,pond,bk[3],top,z1,z2;uniform float camY,P,seed;uniform vec2 lump;
+precision highp float;out vec4 o;uniform vec2 R,fw[49];uniform vec4 V,pond,bk[3],top,z1,z2;uniform float camY,P,seed,urb;uniform vec2 lump,gp;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
-float lift(float y){float v=min(y,P+46.)-(P-34.);return v<=0.?0.:v<14.?v*v/28.*.17:(v-7.)*.17;}
+float lift(float y){if(urb>.5)return 0.;float v=min(y,P+46.)-(P-34.);return v<=0.?0.:v<14.?v*v/28.*.17:(v-7.)*.17;}
 vec2 row(float y){float u=clamp((y+40.)/(P+46.)*48.,0.,47.999);int i=int(u);return mix(fw[i],fw[i+1],fract(u));}
 float fairD(vec2 w){vec2 r=row(w.y);float yc=min(22.,P*.30)+10.;if(w.y<yc){vec2 rc=row(yc),q=vec2(w.x-rc.x,w.y-yc),a=vec2(rc.y,10.);float k=length(q/a);return k<.01?-8.:k*(k-1.)/length(q/(a*a));}return max(abs(w.x-r.x)-r.y,w.y-P-3.);}
-float greenD(vec2 w){vec2 q=w-vec2(0.,P);float a=atan(q.y,q.x);return length(q)-14.*(1.+.05*sin(2.*a+seed)+.035*sin(3.*a+seed*2.));}
+float greenD(vec2 w){vec2 q=w-gp;float a=atan(q.y,q.x);return length(q)-14.*(1.+.05*sin(2.*a+seed)+.035*sin(3.*a+seed*2.));}
 float sandD(vec2 w){float d=99.;for(int i=0;i<3;i++){if(bk[i].z<=0.)continue;vec2 q=w-bk[i].xy;float c=cos(bk[i].w),s=sin(bk[i].w);q=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);float r=bk[i].z,a=length((q-vec2(-.5*r,0.))/vec2(1.,1.25))-r*.85,b=length((q-vec2(.6*r,.3*r))/vec2(1.,1.2))-r*.68,k=r*.5,h=clamp(.5+.5*(b-a)/k,0.,1.);d=min(d,mix(b,a,h)-k*h*(1.-h));}return d;}
 float pondD(vec2 w){if(pond.z<=0.)return 99.;return (length((w-pond.xy)/pond.zw)-1.)*min(pond.z,pond.w);}
 float teeD(vec2 w);
 float hgt(vec2 w){float tb=teeD(w);float f=fairD(w),g=greenD(w),b=sandD(w),p=pondD(w),side=smoothstep(2.,20.,min(f,g));
  float h=(n2(w*.045+seed)-.5)*.35*side+(n2(w*.11+seed*2.)-.5)*.06*side+(n2(w*.03+9.+seed)-.5)*.5;
- h+=(n2((w-vec2(0.,P))*.12+seed)-.5)*.75*smoothstep(0.,-6.,g);return h;}
+ h+=(n2((w-gp)*.12+seed)-.5)*.75*smoothstep(0.,-6.,g);return h;}
 float teeD(vec2 w){vec2 q=abs(w-vec2(0.,1.2))-vec2(5.0,5.6);return length(max(q,0.))+min(max(q.x,q.y),0.)-1.2;}
 float E(float s,float a){return smoothstep(a,-a,s);}
 float pondD(vec2 w);
-float mound(vec2 w){float s=max(smoothstep(17.,36.,abs(w.x)),smoothstep(P+20.,P+38.,w.y));s*=1.-smoothstep(P+52.,P+78.,w.y);if(s<=0.)return 0.;s*=smoothstep(3.,13.,pondD(w));float q=.5+.36*sin(w.x*.088+seed*1.3)*cos(w.y*.060+seed*.7)+.24*sin(w.y*.118+w.x*.046+seed*2.1);return 8.*s*max(q,0.);}
+float mound(vec2 w){if(urb>.5)return 0.;float s=max(smoothstep(17.,36.,abs(w.x)),smoothstep(P+20.,P+38.,w.y));s*=1.-smoothstep(P+52.,P+78.,w.y);if(s<=0.)return 0.;s*=smoothstep(3.,13.,pondD(w));float q=.5+.36*sin(w.x*.088+seed*1.3)*cos(w.y*.060+seed*.7)+.24*sin(w.y*.118+w.x*.046+seed*2.1);return 8.*s*max(q,0.);}
 const vec3 SUN=vec3(-.62,-.18,.70);
 // which big triangle a point is in: its three corners, on an even triangular grid
 void tri(vec2 p,out vec2 a,out vec2 b,out vec2 c){vec2 i=floor(p+dot(p,vec2(.36603))),f=p-i+dot(i,vec2(.21132));vec2 o=f.x>f.y?vec2(1,0):vec2(0,1);a=i;b=i+o;c=i+1.;}
@@ -953,6 +956,19 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
  w=(O+t*D).xy;d=t+V.w;px=(1.+z1.y*t)/z1.x;py=px*length(D)/-D.z*mix(.55,1.,ze);}else if(top.w>.5){w=top.xy+vec2(p.x-R.x*.5,R.y*.5-p.y)/top.z;px=py=1./top.z;}else{
  float zt=lift(P+46.),a=1.,b=CH/m;if(camY+(CH-zt)/m>P+46.)a=b=(CH-zt)/m;for(int i=0;i<18;i++){float c=(a+b)*.5;if(CH-c*m<lift(camY+c))b=c;else a=c;}
  d=(a+b)*.5;{float x=(p.x-R.x*.5)/f,n=d*.55,st=(d-n)/18.,q=n;bool hit=false;for(int i=0;i<18;i++){q+=st;if(CH-q*m<lift(camY+q)+mound(vec2(x*q,camY+q))){hit=true;break;}}if(hit){float l=q-st,u=q;for(int i=0;i<7;i++){float c=(l+u)*.5;if(CH-c*m<lift(camY+c)+mound(vec2(x*c,camY+c)))u=c;else l=c;}d=u;}}w=vec2((p.x-R.x*.5)/f*d,camY+d);px=d/f;py=d*d/(f*CH)*.55;}float aw=.05+px*.7+py*.25;
+ if(urb>.5){ // a city street: faceted paving, a pavement with a kerb, asphalt and a dashed centre line, lit like the land
+  vec2 r=row(w.y);float sl=(row(w.y+1.).x-row(w.y-1.).x)*.5,cs=inversesqrt(1.+sl*sl),sd=(abs(w.x-r.x)-r.y)*cs,cl=abs(w.x-r.x)*cs;
+  float fz=clamp(1.6-py*.10,0.,1.),fl=mix(1.,face(w+13.,9.,0.,1.),fz),fp=mix(1.,face(w+41.,4.5,0.,.7),fz);
+  vec3 c=tone(vec3(.47,.47,.46),vec3(.60,.59,.56),vec3(.72,.70,.64),fl);
+  c=mix(c,tone(vec3(.55,.56,.55),vec3(.68,.68,.66),vec3(.80,.79,.75),fp),E(sd-3.5,aw));
+  c=mix(c,vec3(.83,.83,.80),E(abs(sd-.3)-.3,aw));
+  vec3 ac=tone(vec3(.19,.21,.22),vec3(.26,.28,.29),vec3(.33,.34,.34),mix(1.,face(w+29.,6.,0.,.6),fz));c=mix(c,ac,E(sd,aw));
+  c=mix(c,vec3(.92,.91,.84),E(cl-.16,aw)*smoothstep(.55,.45,fract(w.y/6.))*E(sd+1.,aw)*clamp(1.4-py*.2,0.,1.));
+  float gd=greenD(w),td=teeD(w),ts=smoothstep(-.1-px,.1+px,sin(w.x*1.9));
+  if(td<1.8&&td>-.6)c=mix(c,bank(GRAD(teeD),vec3(.355,.595,.255),8.),E(td-1.3,aw));c=mix(c,mix(vec3(.482,.712,.326),vec3(.505,.735,.342),ts),E(td,aw));
+  if(gd<4.2&&gd>1.6)c=mix(c,bank(GRAD(greenD),vec3(.345,.585,.248),20.),E(gd-3.8,aw));c=mix(c,vec3(.440,.690,.300),E(gd-2.4,aw));
+  float mw=smoothstep(-.25,.25,sin((w.x*.8+(w.y-gp.y)*.55)*1.5));mw=mix(mw,.5,clamp(px*1.2-.15,0.,1.));c=mix(c,mix(vec3(.535,.79,.375),vec3(.565,.82,.40),mw),E(gd,aw));
+  c*=vec3(1.02,1.,.96);c=mix(c,vec3(.30,.46,.50),(1.-exp(-max(0.,d-70.)*.0021))*.62*(1.-ze));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);return;}
  float fd=fairD(w),gd=greenD(w),bd=sandD(w),pd=pondD(w);
  vec3 c=mix(vec3(.262,.492,.214),vec3(.278,.512,.222),n2(w*.06+seed));
  float ff=clamp(1.6-py*.10,0.,1.)*mix(1.,.75,ze);float fl=mix(1.,ze>=1.?face(w,21.,1.,1.1):ze<=0.?face(w,10.5,1.,1.3):mix(face(w,10.5,1.,1.3),face(w,21.,1.,1.1),ze),ff);c=tone(vec3(.170,.375,.190),vec3(.258,.490,.212),vec3(.400,.600,.240),fl);c=mix(c,vec3(.292,.532,.230),E(fd-3.4,aw));if(fd<1.9&&fd>-.6)c=mix(c,bank(GRAD(fairD),vec3(.335,.575,.245),18.),E(fd-1.5,aw));
@@ -972,12 +988,12 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
  c=mix(c,vec3(.30,.46,.50),(1.-exp(-max(0.,d-70.)*.0021))*.62*(1.-ze));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);}`;
 let L3;
 const start3D=()=>{if(L3===undefined){L3=null;try{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2',{antialias:false,depth:false,preserveDrawingBuffer:true});if(gl){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,'#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1);}'],[gl.FRAGMENT_SHADER,LAND3]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
-  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));gl.useProgram(p);gl.bindVertexArray(gl.createVertexArray());cv.addEventListener('webglcontextlost',()=>{L3=null;land3Key='';setTimeout(()=>{L3=undefined},1500)});const u={};for(const n of['R','fw','V','pond','bk','camY','P','seed','top','lump','z1','z2'])u[n]=gl.getUniformLocation(p,n);L3={cv,gl,u}}}catch(e){console.warn('3D land: '+(e.message||e));L3=null}}
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));gl.useProgram(p);gl.bindVertexArray(gl.createVertexArray());cv.addEventListener('webglcontextlost',()=>{L3=null;land3Key='';setTimeout(()=>{L3=undefined},1500)});const u={};for(const n of['R','fw','V','pond','bk','camY','P','seed','top','lump','z1','z2','urb','gp'])u[n]=gl.getUniformLocation(p,n);L3={cv,gl,u}}}catch(e){console.warn('3D land: '+(e.message||e));L3=null}}
  return !!L3};
-function paintLand3(c,W,H,v){if(!start3D())return false;const{cv,gl,u}=L3,q=Math.min(v.fs?(flying||zooming()?1.5:2):flying&&!v.top?2:3,devicePixelRatio||1),w=Math.round(W*q),h=Math.round(H*q),key=[W,H,v.hz,v.camY.toFixed(3),v.pin,cur.wind[0],v.top||0,v.cam?[v.cam.S,v.cam.q,v.cam.th,v.cam.ty,v.cam.py]:0].join();
+function paintLand3(c,W,H,v){if(!start3D())return false;const{cv,gl,u}=L3,q=Math.min(v.fs?(flying||zooming()?1.5:2):flying&&!v.top?2:3,devicePixelRatio||1),w=Math.round(W*q),h=Math.round(H*q),key=[W,H,v.hz,v.camY.toFixed(3),v.pin,cur.wind[0],v.top||0,v.cam?[v.cam.S,v.cam.q,v.cam.th,v.cam.ty,v.cam.py]:0,cur.urban?cur.city+cur.shape.th:0].join();
  // standing still, the same picture is reused instead of being painted again
  if(key!==land3Key||cv.width!=w||cv.height!=h){land3Key=key;if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);const A=[];for(let i=0;i<=48;i++)A.push(...v.FW.at(-40+(v.pin+46)*i/48));const wt=cur.water;
-  gl.uniform2f(u.R,w,h);gl.uniform2fv(u.fw,A);gl.uniform4f(u.V,v.hz*q,v.f*q,v.CH,v.cam?v.cam.D0:0);{const m=v.cam;if(m){gl.uniform4f(u.z1,m.S*q,m.q,m.ty,m.tz);gl.uniform4f(u.z2,Math.cos(m.th),Math.sin(m.th),m.py*q,m.e)}}{const t=v.cam?[0,0,1,2]:v.top||[0,0,1,0];gl.uniform4f(u.top,t[0],t[1],t[2]*q,t[3])}gl.uniform4f(u.pond,wt?wt.x:0,wt?v.pin+wt.y:0,wt?wt.rx:0,wt?wt.ry:0);gl.uniform2f(u.lump,wt&&wt.ph!=null?1:0,wt&&wt.ph||0);gl.uniform4fv(u.bk,bunkers().flat());gl.uniform1f(u.camY,v.camY);gl.uniform1f(u.P,v.pin);gl.uniform1f(u.seed,landSeed());gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
+  gl.uniform2f(u.R,w,h);gl.uniform2fv(u.fw,A);gl.uniform4f(u.V,v.hz*q,v.f*q,v.CH,v.cam?v.cam.D0:0);{const m=v.cam;if(m){gl.uniform4f(u.z1,m.S*q,m.q,m.ty,m.tz);gl.uniform4f(u.z2,Math.cos(m.th),Math.sin(m.th),m.py*q,m.e)}}{const t=v.cam?[0,0,1,2]:v.top||[0,0,1,0];gl.uniform4f(u.top,t[0],t[1],t[2]*q,t[3])}gl.uniform4f(u.pond,wt?wt.x:0,wt?v.pin+wt.y:0,wt?wt.rx:0,wt?wt.ry:0);gl.uniform2f(u.lump,wt&&wt.ph!=null?1:0,wt&&wt.ph||0);gl.uniform4fv(u.bk,bunkers().flat());gl.uniform1f(u.camY,v.camY);gl.uniform1f(u.P,v.pin);gl.uniform1f(u.seed,landSeed());{const U=!!cur.urban,g=U?pinXY(cur):[0,v.pin];gl.uniform1f(u.urb,U?1:0);gl.uniform2f(u.gp,g[0],g[1])}gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
  c.drawImage(cv,0,0,W,H);return true}
 let land3Key='';
 // a small clubhouse and a few loose clumps of trees where the course meets the hills
@@ -1080,7 +1096,7 @@ function windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm){if(ws<.5)return;const ux=wc/ws
 function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=full&&cv.id==='fc',dp=FS?Math.min(2,devicePixelRatio||1):devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
  const mixE=(a,b)=>a+(b-a)*e,c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=FS?fsHzNow():H*(SH?.25:D3?.36:.4),f=FS?Math.min(W*1.25,H*.75):W*1.25,CH=SH?20:D3?14:12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:0;
  const camX=SH&&s.X!=null?s.X*Math.max(0,Math.min(1,(camY+70)/(Math.max(s.Y,1)+70))):0;
- const lift=SH?()=>0:y=>{const v=Math.min(y,pin+46)-(pin-34);return v<=0?0:v<14?v*v/28*(D3?.17:.11):(v-7)*(D3?.17:.11)};
+ const U3=!!cur.urban&&D3,lift=SH?()=>0:y=>{const v=Math.min(y,pin+46)-(pin-34);return v<=0?0:v<14?v*v/28*(D3?.17:.11):(v-7)*(D3?.17:.11)};
  // e: how far the camera has climbed towards the map (full screen only)
  const cam=e>0?zoomCam(W,H,hz,f,CH,camY,e,mapFit(s,k,W,H,FS)):null,zc=cam&&Math.cos(cam.th),zs=cam&&Math.sin(cam.th),hzE=cam?Math.max(-200,cam.py-cam.S*Math.tan(cam.th)/cam.q):hz,up2=cam?ease2((e-.3)/.45):0;
  const pr=(x,y,z=0,abs)=>{if(!abs)z+=lift(y);if(cam){const a=y-cam.ty,b=z-cam.tz,m=1+cam.q*(a*zc-b*zs);if(m<.03)return null;const K=cam.S/m;return[W/2+K*x,cam.py-K*(a*zs+b*zc),K]}const d=y-camY;if(d<1.5)return null;return[W/2+f*(x-camX)/d,hz+f*(CH-z)/d,f/d]};
@@ -1088,7 +1104,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  const disc=(cx,cy,r,col,z=0)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<=72;i++){const a=i/72*6.283,v=pr(cx+Math.cos(a)*r,cy+Math.sin(a)*r,z);if(!v)return;i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])}c.fill()};
  // sky, treeline and ground
  let gr=c.createLinearGradient(0,hzE-hz,0,hzE);if(FS){gr.addColorStop(0,'#10273f');gr.addColorStop(.62,'#274d6c');gr.addColorStop(1,'#6796ad')}else{gr.addColorStop(0,'#14324a');gr.addColorStop(1,'#6f9cb2')}c.fillStyle=gr;c.fillRect(0,0,W,Math.max(0,hzE));
- if(SH){// two rows of rounded tree crowns, the back row hazier
+ if(SH&&!U3){// two rows of rounded tree crowns, the back row hazier
   for(const[row,col,sz,dy]of[[0,'#2a5a45',.8,-3],[1,'#173f2a',1,1]])for(let i=0;i<16;i++){const x=(i+.5*row)*W/14+((i*53+row*17)%19)-9,rr=(W/26)*(.8+((i*37+row*11)%9)/12)*sz,y=hz+dy;c.fillStyle=col;c.beginPath();c.arc(x,y-rr*.35,rr,Math.PI,0);c.arc(x+rr*.6,y-rr*.1,rr*.7,Math.PI,0);c.fill()}
  }else if(!cam&&(!D3||L3===null))bushLine(c,W,Math.min(hz,pr(0,pin+46)[1]));
  gr=c.createLinearGradient(0,hz,0,H);gr.addColorStop(0,'#1a5030');gr.addColorStop(1,'#236b3d');c.fillStyle=gr;{const t=cam?Math.max(0,hzE):SH?hz:Math.min(hz,pr(0,pin+46)[1]);c.fillRect(0,t,W,H-t)}
@@ -1110,7 +1126,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
   c.restore()};
  if(SH){// a natural fairway: first cut, then mown stripes along a curve through the bend
   const N=56,fpt=(u,ex)=>{const f=fairAt(cur,u);return[[f.x-f.nx*(f.w+ex),f.y-f.ny*(f.w+ex),f.z],[f.x+f.nx*(f.w+ex),f.y+f.ny*(f.w+ex),f.z]]};
-  if(cur.urban)streetFair(quad,fpt);else{
+  if(U3);else if(cur.urban)streetFair(quad,fpt);else{
   for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,3.5),[a2,b2]=fpt((j+1)/N,3.5);quad([a1,b1,b2,a2],'#2a7d46')}
   for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,0),[a2,b2]=fpt((j+1)/N,0);quad([a1,b1,b2,a2],Math.floor(j/3)%2?'#34965a':'#2f8a4c')}}
   if(cur.pond){const w=cur.pond;let z=0,bd=1e9;for(let u=0;u<=1;u+=.05){const f=fairAt(cur,u),dd=Math.hypot(f.x-w.x,f.y-w.y);if(dd<bd){bd=dd;z=f.z}}pond(w.x,w.y,w.rx,w.ry,z,1)}
@@ -1120,9 +1136,9 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  strip(2.6,'#27753f','#27753f');strip(0,'#34965a','#2f8a4c')}
  if(!SH&&!cam&&cur.water){const w=cur.water;betterPond(c,pr,w.x,pin+w.y,w.rx,w.ry,tm)}
  disc(PX,PY,16.5,'#3aa860',EL);disc(PX,PY,14,'#4cc36e',EL);
- const solid=!SH&&D3&&paintLand3(c,W,H,{hz,f,CH,camY,pin,FW,fs:FS,cam});
+ const solid=(!SH||U3)&&D3&&paintLand3(c,W,H,{hz,f,CH,camY,pin:U3?PY:pin,FW:U3?streetShape(cur):FW,fs:FS,cam});
  if(cam)c.globalAlpha=1-up2; // the standing trees, posts and flag give way to the ones drawn from above
- if(solid&&hzE>-10)farDetail(c,W,hzE);
+ if(solid&&hzE>-10&&!U3)farDetail(c,W,hzE);
  if(SH){// trees: trunk plus a layered crown, far ones first
   const tree=(tr)=>{const b=pr(tr.x,tr.y),t=pr(tr.x,tr.y,tr.h);if(!b||!t)return;const hgt=b[1]-t[1],rw=Math.max(2,tr.r*b[2]);
    c.fillStyle='#4a3424';c.fillRect(b[0]-rw*.12,b[1]-hgt*.35,rw*.24,hgt*.35);
@@ -1167,10 +1183,10 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  if(k>=1&&sh){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],mixE(Math.max(6,sh[2]*1.2),9)*m,mixE(Math.max(2.5,sh[2]*.4),9)*m,0,0,7);c.stroke()}}else{c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],mixE(Math.max(6,sh[2]*1.2),9),mixE(Math.max(2.5,sh[2]*.4),9),0,0,7);c.stroke()}}
  if(FS){c.globalAlpha=1;fsMarks(c,pr,W)}}
 // everyone gets the 3D hole. Shaped holes, and phones without WebGL2, get the classic one
-const look3D=()=>!!cur&&!cur.shape&&start3D();
-function renderFlight(cv,s,k,camY){D3=look3D();const Z=full&&cv.id==='fc'&&D3?zoomE():0,map=Z>=1||topView&&cv.id==='fc'&&!full;
+const look3D=()=>!!cur&&(!cur.shape||!!cur.urban)&&start3D();
+function renderFlight(cv,s,k,camY){D3=look3D();const Z=full&&cv.id==='fc'&&D3&&!cur.urban?zoomE():0,map=Z>=1||topView&&cv.id==='fc'&&!full;
  if(!D3)return map?renderTop(cv,s,k):renderClassic(cv,s,k,camY);
- if(map)return renderMap(cv,s,k);
+ if(map)return cur.urban?renderTop(cv,s,k):renderMap(cv,s,k);
  // the camera stays behind the ball, and starts far enough back to see the tee
  if(k>0)camY=Math.min(camY,Math.max(-30,ball3({...s,xm:1},k)[1]-60));const q=Math.max(0,Math.min(1,(camY+30)/70));camY-=10*(1-q*q*(3-2*q));return render3D(cv,s,k,camY,Z)}
 function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
