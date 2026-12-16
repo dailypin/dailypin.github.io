@@ -79,14 +79,26 @@ tr.tap{cursor:pointer}tr.tap td.n::after{content:' ▶';color:var(--dim);font-si
 button.split{display:flex;flex-direction:row;align-items:stretch;padding:0;overflow:hidden}button.split .sa{flex:1;align-self:stretch;display:flex;align-items:center;justify-content:center;padding-left:52px}button.split .sb{width:52px;align-self:stretch;display:flex;align-items:center;justify-content:center;border-left:1px solid rgba(255,255,255,.14);color:var(--dim)}
 button.opt{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:14px;padding:10px 16px;min-height:64px;text-align:left}button.opt .t{display:flex;flex-direction:column;gap:2px}button.opt small{font:500 13px/1.3 Archivo,sans-serif;color:var(--dim)}button.opt.main small{color:#3b5a47}button.opt:disabled{opacity:.45;cursor:default}
 .good{background:#123d22;color:#fff3b8;border:2px solid var(--gold);border-radius:12px;padding:10px 12px;font-size:15px;font-weight:600;text-align:center}
-/* full-screen result: the hole fills the phone, your numbers sit in the sky, the leaderboard slides up over the fairway */
+/* full screen: from the first look to the result the hole fills the phone, the numbers sit in the sky, the buttons sit on the fairway and the leaderboard slides up */
 body.full{height:100dvh;overflow:hidden;overscroll-behavior:none;background:#10273f;--dim:#dcebe6}
 body.full #top,body.full #big,body.full #sub,#fsi,body.full #panel>.good,body.full #panel>.warn{position:relative;z-index:1}
 body.full #big{margin:8px 0 2px}body.full #sub{font-size:15px;line-height:21px;text-wrap:balance}body.full #panel{margin-top:14px}
-body.full #msg{text-align:left;font-size:27px}#fsi p{font-size:15px;margin-top:4px}
+body.full #msg,.fst{text-align:left;font:27px/1.1 'Archivo Black',sans-serif}#fsi p{font-size:15px;margin-top:4px}
 #fs{position:fixed;inset:0;overflow:hidden;touch-action:none}#fs .flight{position:absolute;left:0;top:0;width:100%;margin:0;border-radius:0;aspect-ratio:auto;will-change:transform;transition:transform .55s cubic-bezier(.22,1,.36,1)}
 #fs::after{content:'';position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(transparent,rgba(10,32,20,.85));pointer-events:none}
-#fsa{position:fixed;z-index:1;left:16px;right:16px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;touch-action:none}
+/* on the map there's no sky behind the numbers, so the top darkens as the camera climbs */
+#fs::before{content:'';position:absolute;z-index:1;left:0;right:0;top:0;height:calc(var(--fade,280px) + 50px);background:linear-gradient(rgba(10,32,20,.94) 60%,rgba(10,32,20,0));pointer-events:none;opacity:0;transition:opacity .9s ease}body.topv:not(.vb,.vw) #fs::before{opacity:1}
+#fsa{position:fixed;z-index:1;left:16px;right:16px;bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;touch-action:none;max-width:560px;margin:0 auto}
+#fsa>button.main,#fsa>button.alt{min-height:58px;border-radius:20px}#fsa>button.alt{background:#12382a}
+#fsa .zbtn{align-self:flex-end;width:50px;min-height:50px;height:50px;border-radius:50%;background:rgba(10,32,20,.72);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+#aim{position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(250px,calc(100% - 116px));height:50px;display:flex;border-radius:25px;background:rgba(10,32,20,.72);overflow:hidden;touch-action:none}
+#aim button{flex:none;width:46px;min-height:50px;padding:0;background:none;border-radius:0;display:flex;align-items:center;justify-content:center;touch-action:none}#aim button:active{background:rgba(255,255,255,.16)}#aim button:focus-visible,#aimd:focus-visible{outline-offset:-4px}
+#aimd{flex:1;position:relative;cursor:ew-resize;touch-action:none;text-align:center;font:800 14px/20px Archivo,sans-serif;padding-top:7px;white-space:nowrap;border-radius:8px}#aimd:focus-visible{outline:3px solid #fff}
+#aimd i{position:absolute;left:0;right:0;bottom:7px;height:11px;background:linear-gradient(90deg,transparent 7px,rgba(255,255,255,.6) 7px 9px,transparent 9px) calc(50% + var(--a,0px)) 0/16px 100% repeat-x;-webkit-mask:linear-gradient(90deg,transparent,#000 25% 75%,transparent);mask:linear-gradient(90deg,transparent,#000 25% 75%,transparent)}#aimd::after{content:'';position:absolute;left:50%;bottom:5px;width:3px;height:15px;margin-left:-1.5px;border-radius:2px;background:var(--gold)}
+#fsa .clubs{background:#12382a;border-radius:20px;gap:1px;overflow:hidden;padding:4px}#fsa .clubs button{background:none;min-height:54px;font-size:16px}#fsa .clubs small{color:#bcd6c8}
+body.back #top{visibility:hidden}#fsx{position:fixed;z-index:2;left:16px;top:max(13px,calc(env(safe-area-inset-top) - 3px))}body.vw #fsx{opacity:0;visibility:hidden}
+#fsr{position:fixed;z-index:1;left:0;right:0;top:57%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}#fsr .in{width:212px;height:212px;border-radius:50%;background:rgba(10,32,20,.78);display:flex;align-items:center;justify-content:center;position:relative}#fsr .ring{position:absolute;inset:6px;width:200px;height:200px}body.full #fsr #msg{font-size:23px;text-align:center;width:146px}
+#fsn{position:fixed;z-index:1;left:16px;right:16px;bottom:max(26px,calc(env(safe-area-inset-bottom) + 12px));text-align:center}#fsn b{display:block;color:var(--ink);font-size:17px}body.full #fsn p{font-size:14px}
 .fsbar{display:flex;background:#12382a;border-radius:20px}.fsbar button{flex:1 1 0;min-height:68px;padding:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600;line-height:16px}.fsbar button:disabled{opacity:.4;cursor:default}
 .fsbar svg,.fsup svg,.fsback svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .fsup{background:none;width:180px;min-height:48px;align-self:center;font-size:15px;font-weight:600;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
@@ -97,6 +109,8 @@ body.full #msg{text-align:left;font-size:27px}#fsi p{font-size:15px;margin-top:4
 #fsb td{padding:8px 4px}#fsb td:first-child{padding-left:10px;width:2.6em}#fsb td:last-child{padding-right:10px}#fsb td.n small{display:block;font-size:13px;font-weight:400;color:var(--dim);overflow:hidden;text-overflow:ellipsis}#fsb td.n b{font-weight:800}
 #fsb tr.tap td.n::after{content:none}#fsb tr.tap td.n b::after{content:' ▶';color:var(--dim);font-size:10px}
 #fsb tr.me td{position:sticky;top:0;bottom:0;z-index:1;background:var(--gold);color:#0d2a1a;border-bottom:0}#fsb tr.me td.n small,#fsb tr.me td.n b::after{color:#3a3a12}#fsb tr.me td:first-child{border-radius:14px 0 0 14px}#fsb tr.me td:last-child{border-radius:0 14px 14px 0}
+/* short phones: smaller numbers and buttons, so the ball on its tee still shows */
+@media (max-height:700px){body.full #big{font-size:min(19vw,72px);margin:0}body.full #sub{font-size:14px;line-height:18px}body.full #panel{margin-top:8px}body.full #msg,.fst{font-size:22px}#fsi p{font-size:14px;line-height:18px;margin-top:2px}#fsa{gap:6px;bottom:max(8px,env(safe-area-inset-bottom))}#fsa>button.main,#fsa>button.alt{min-height:48px}#fsa .clubs button{min-height:44px;padding:3px;font-size:15px}.fsbar button{min-height:58px}.fsup{min-height:44px}}
 body.full #top,body.full #big,body.full #sub,#fsi,#fsa,#fsh{transition:opacity .25s ease,transform .55s cubic-bezier(.22,1,.36,1),visibility 0s}
 #fsb{transition:transform .55s cubic-bezier(.22,1,.36,1),visibility 0s,top .5s cubic-bezier(.22,1,.36,1),padding-top .5s cubic-bezier(.22,1,.36,1),border-radius .5s}
 /* pulled up again: the leaderboard covers the hole, with its title on top */
@@ -409,47 +423,88 @@ const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?
 function green(shots,hl){if(look3D())return green3(shots,hl);const sc=v=>Math.max(-28,Math.min(28,v)),w=cur&&cur.water;return`<svg class="green" viewBox="-30 -30 60 60">${w?`<polygon points="${pondEdge(w).map(([x,y])=>x.toFixed(2)+','+(-y).toFixed(2)).join(' ')}" fill="#2f78a8"/><ellipse cx="${w.x-w.rx*.25}" cy="${-w.y-w.ry*.3}" rx="${w.rx*.45}" ry="${w.ry*.2}" fill="#5fa3cf" opacity=".6"/>`:''}<circle r="14" fill="#2f9a52"/><circle r="22" fill="none" stroke="#1d5c35" stroke-width=".5"/><circle r=".9" fill="#111"/><line x1="0" y1="0" x2="0" y2="-7" stroke="#fff" stroke-width=".4"/><path d="M0 -7 L4 -6 L0 -5Z" fill="#ff4250"/>${shots.map(s=>`<circle cx="${sc(+s.side||0).toFixed(1)}" cy="${sc(-(+s.long||0)).toFixed(1)}" r="${s===hl?1.5:.9}" fill="${s===hl?'#ffd23f':'#ffffff77'}"/>`).join('')}</svg>`}
 const untilNext=()=>{const n=new Date();const m=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n;const h=Math.floor(m/36e5),mi=Math.floor(m%36e5/6e4);return`${h}h ${mi}m`};
 /* views */
-async function home(){practice=false;mode=null;rangeShots=[];if(history.state&&history.state.away){popSkip=true;history.back()}cur=TODAY;phase='idle';viewTag='home';header();
+async function home(){practice=false;aimDeg=0;mode=null;rangeShots=[];if(history.state&&history.state.away){popSkip=true;history.back()}cur=TODAY;phase='idle';viewTag='home';header();
  if(!online){P(`<div class="warn">${TESTCOPY?'Test copy: the leaderboard is switched off here, so nothing is saved. Play as much as you like.':'Leaderboard isn\'t connected yet, so scores aren\'t saved. You can still play.'}</div><button class="main" id="go">Take today's shot</button>${pracBtn()}`);$('go').onclick=()=>begin(false);return}
+ const f3=look3D();
+ if(!user&&f3){const sheet=await preSheet();viewTag='home';fullPage({info:`<div id="msg">One shot a day</div><p>Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p>`,acts:`<button class="main" id="si">Sign in to play</button>${pracAlt()}`,sheet});$('si').onclick=signInView;return}
  if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p><button class="main" id="si">Sign in to play</button>${pracBtn()}${await boardHTML(false)}`);$('si').onclick=signInView;return}
  if(!profile){nameView();return}
  const open=mine&&(mine.distance==null||!!mine.retake_started),rt=mine&&mine.distance!=null;
  if(open&&!token&&savedTok()&&savedTok().pending){const st=savedTok();token=st.token;pending=st.pending;P(`<div id="msg">Your ${rt?'retake':'shot'} didn't post</div><p style="text-align:center">You swung but the score didn't reach the leaderboard. Sending it now…</p>`);post();return}
- if(open&&!token&&savedTok()){const st=savedTok(),left=Math.max(1,Math.round((9.5*6e4-(Date.now()-st.t))/6e4));P(`<div id="msg">Your ${rt?'retake':'shot'} is waiting</div><p style="text-align:center">You started ${rt?'your retake':"today's shot"} but haven't swung yet. You've got about ${left} min left.</p>${holePreview()}<button class="main" id="rs">Carry on with my shot</button>`);$('rs').onclick=async()=>{await askMotion();token=st.token;begin(false)};return}
+ if(open&&!token&&savedTok()){const st=savedTok(),left=Math.max(1,Math.round((9.5*6e4-(Date.now()-st.t))/6e4));if(f3)fullPage({info:`<div id="msg">Your ${rt?'retake':'shot'} is waiting</div><p>You started ${rt?'your retake':"today's shot"} but haven't swung yet. You've got about ${left} min left.</p>`,acts:'<button class="main" id="rs">Carry on with my shot</button>'});else P(`<div id="msg">Your ${rt?'retake':'shot'} is waiting</div><p style="text-align:center">You started ${rt?'your retake':"today's shot"} but haven't swung yet. You've got about ${left} min left.</p>${holePreview()}<button class="main" id="rs">Carry on with my shot</button>`);$('rs').onclick=async()=>{await askMotion();token=st.token;begin(false)};return}
+ if(mine&&mine.distance==null&&!token&&f3){const board=await boardBody();viewTag='home';fullPage({info:`<div id="msg">No score today</div><p>You started today's shot but it was never posted, so it's used up.</p>`,acts:retakeHTML().replace('<button','<button class="main"')+pracAlt(),sheet:{back:"Today's pin",tabs:true,sub:'',body:`<div id="board">${board}</div>${nextPin()}${testerHTML()}`}});return}
  if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p>${retakeHTML()}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}${testerHTML()}`);return}
  if(mine&&mine.distance!=null&&mine.carry!=null&&look3D())return fullHome();
- if(mine&&mine.distance!=null){P(`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Watch my shot</button>':''}${daySwing()?'<button id="sa">Swing analysis</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}${testerHTML()}`);if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));if($('sa'))$('sa').onclick=()=>swingView(daySwing());$('sh').onclick=shareShot;return}
+ if(mine&&mine.distance!=null){P(`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Watch my shot</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${pracBtn()}${testerHTML()}`);if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));$('sh').onclick=shareShot;return}
+ if(f3){const sheet=await preSheet();viewTag='home';fullPage({info:`<div id="msg">You get one shot</div><p>Once you start, you have 10 minutes to swing, even if you leave and come back.</p>`,acts:`<button class="main" id="go">Start today's shot</button>${pracAlt()}`,sheet});$('go').onclick=startShot;return}
  P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or warm up on the driving range first.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p>${pracBtn()}${testerHTML()}${await boardHTML(false)}`);
  $('go').onclick=startShot}
 /* full-screen result: after today's shot the real hole fills the screen. Swipe up for the leaderboard, down to come back.
    Phones without the 3D hole keep the older page above. */
-let full=false,fsNext=false,fsV='r',fsT=0,fsWatching=false,fsHz=0,fsFade=0;
-function setFull(on){const b=document.body.classList;full=on;b.toggle('full',on);b.remove('vw');fsWatching=false;if(!on){fsV='r';fsT=0;b.remove('vb','vx')}document.querySelector('meta[name="theme-color"]').content=on?'#10273f':'#0d2a1a';if(on)scrollTo(0,0)}
-const fsGo=(v,key)=>{if(!full||fsWatching||fsV==v)return;fsV=v;{const b=document.body.classList;b.toggle('vb',v!='r');b.toggle('vx',v=='x')}fsPlace();if(key)$(v=='r'?'fsup':v=='x'?'fsgr':'fsbk').focus({preventScroll:true})};
+let full=false,fsNext=false,fsV='r',fsT=0,fsWatching=false,fsHz=0,fsFade=0,fsBot=0,fsPill=false,fsTee=false,fsHzE=0;
+// when one screen gives way to the next the horizon glides to its new place
+const fsHzNow=()=>fsHzE=!fsHzE||Math.abs(fsHz-fsHzE)<.5||matchMedia('(prefers-reduced-motion: reduce)').matches?fsHz:fsHzE+(fsHz-fsHzE)*.14;
+function setFull(on){const b=document.body.classList,keep=on=='board';full=!!on;b.toggle('full',full);b.remove('vw','back');fsWatching=false;if(!keep){fsV='r';b.remove('vb','vx')}if(!on){fsT=0;fsHzE=0}b.toggle('topv',topView);document.querySelector('meta[name="theme-color"]').content=on?'#10273f':'#0d2a1a';if(on)scrollTo(0,0)}
+const fsGo=(v,key)=>{if(!full||fsWatching||fsV==v||!$('fsb')||(v=='x'&&!$('board')))return;fsV=v;{const b=document.body.classList;b.toggle('vb',v!='r');b.toggle('vx',v=='x')}fsPlace();if(key)$(v=='r'?'fsup':v=='x'?'fsgr':'fsbk').focus({preventScroll:true})};
 // one step per swipe: your shot, the half-screen leaderboard, the full-screen leaderboard
 const fsStep=up=>fsGo(up?(fsV=='r'?'b':'x'):(fsV=='x'?'b':'r'));
 // where the horizon goes: below the numbers on the result, higher up (by sliding the picture) on the leaderboard
-function fsPlace(){const el=$('fs'),cv=$('fc');if(!full||!el||!cv)return;const H=el.clientHeight,i=$('fsi'),r=i.getBoundingClientRect(),y=new DOMMatrix(getComputedStyle(i).transform).m42;
- fsFade=r.bottom-y+6;fsHz=Math.round(Math.min(H*.62,Math.max(H*.53,fsFade+58)));
+function fsPlace(){const el=$('fs'),cv=$('fc');if(!full||!el||!cv)return;const H=el.clientHeight,W=el.clientWidth,at=e=>{const r=e.getBoundingClientRect(),y=new DOMMatrix(getComputedStyle(e).transform).m42;return[r.top-y,r.bottom-y]},i=$('fsi'),a=$('fsa'),z=a&&a.querySelector('.zbtn');
+ fsFade=at(i||$('sub'))[1]+6;el.style.setProperty('--fade',fsFade+'px');
+ fsBot=z?at(a)[0]+z.offsetHeight+8:a&&a.offsetHeight?at(a)[0]:H-110;
+ // before the shot the ball on its tee has to clear the buttons; afterwards the horizon sits just under the numbers
+ const tee=fsBot-(fsPill?62:34)-Math.min(W*1.25,H*.75)*.35;
+ fsHz=Math.round(fsTee?Math.min(H*.6,Math.max(fsFade+26,tee)):Math.min(H*.62,Math.max(H*.53,fsFade+58)));
+ const b=$('fsb');if(!b){cv.style.height=H+'px';cv.style.transform='none';return}
  const up=Math.round(fsHz-Math.max(H*.29,$('fsh').offsetTop+$('fsh').offsetHeight+46)),top=Math.round(H*.515);
- cv.style.height=H+Math.max(0,up)+'px';cv.style.transform=fsV!='r'?`translateY(${-up}px)`:'none';
- const x=fsV=='x',b=$('fsb'),g=$('fsgr');b.style.top=(x?0:top)+'px';b.style.paddingTop=x?$('fsh').offsetTop+$('fsh').offsetHeight+10+'px':'';g.setAttribute('aria-label',x?'Show the hole again':'Make the leaderboard full screen')}
+ cv.style.height=H+Math.max(0,up)+'px';cv.style.transform=fsV!='r'?`translateY(${-Math.max(0,up)}px)`:'none';
+ const x=fsV=='x',g=$('fsgr');b.style.top=(x?0:top)+'px';b.style.paddingTop=x?$('fsh').offsetTop+$('fsh').offsetHeight+10+'px':'';g.setAttribute('aria-label',x?'Show the hole again':$('board')?'Make the leaderboard full screen':'Close')}
 addEventListener('resize',fsPlace);try{document.fonts.ready.then(fsPlace)}catch(e){}
 const fsRank=()=>{const i=user?todayRows.findIndex(r=>r.user_id==user.id):-1;return i>=0?`You're ${ord(i+1)} of ${todayRows.length} today`:''};
 const fsIco=d=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${d}</svg>`;
-async function fullHome(){const s=fromRow(mine),canRt=!!retakeHTML(),board=await boardBody();
- const bar=[['Retake',canRt?'id="rtk" aria-haspopup="dialog"':'disabled aria-label="Retake, already used today"','<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.5v5h5"/>'],['Watch','id="rp"','<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'],['Breakdown','id="bd" aria-haspopup="dialog"','<path d="M5 20v-7M12 20V4M19 20v-11"/>'],...(daySwing()?[['Swing','id="sa" aria-haspopup="dialog"','<path d="M6 20L17 4"/><path d="M14 5.5l4.5 3"/><circle cx="6" cy="20" r="1.6" fill="currentColor"/>']]:[]),['Share','id="sh"','<path d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11.5H5v9h14v-9h-1"/>']];
- fcShot={s,still:true};fsNext=true;viewTag='home';
- P(`<div id="fs"><canvas id="fc" class="flight" role="img" aria-label="${shapeName(s)} ball flight, ${mine.water?'into the water':lrls(mine)}"></canvas></div>
-  <div id="fsi"><div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p>${esc(mine.club)} · ${lrls(mine)}</p></div>
-  <div id="fsa"><div class="fsbar">${bar.map(([n,a,d])=>`<button ${a}>${fsIco(d)}<span class="lb">${n}</span></button>`).join('')}</div><button class="fsup" id="fsup"><svg viewBox="0 0 18 10" width="18" height="10" aria-hidden="true"><path d="M2 8l7-6 7 6"/></svg>Leaderboard</button></div>
-  <div id="fsh"><div class="fstop"><button class="fsback" id="fsbk"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2L2 8l6 6"/></svg>My shot</button><button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></div><h2>Leaderboard</h2><p id="fsrank">${fsRank()}</p></div>
-  <div id="fsb"><button id="fsgr"></button><div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div><div id="fsl"><div id="board">${board}</div><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${pracBtn()}${testerHTML()}</div></div>`);
+/* the aim dial: slide it, or tap or hold an arrow for a degree at a time. It moves the same aim as dragging the hole, in both views */
+const aimTxt=()=>{const a=Math.round(aimDeg);return a?`Aim ${Math.abs(a)}° ${a>0?'right':'left'}`:'Aim straight'},setAim=a=>{aimDeg=Math.max(-40,Math.min(40,a));syncAim()};
+function syncAim(){const d=$('aimd');if(!d)return;const x=aimTxt(),l=d.firstChild;if(l.textContent!=x){l.textContent=x;d.setAttribute('aria-valuenow',Math.round(aimDeg));d.setAttribute('aria-valuetext',x)}d.lastChild.style.setProperty('--a',(aimDeg*8%16).toFixed(1)+'px')}
+const aimHTML=()=>{const b=(id,n,p)=>`<button id="${id}" aria-label="Aim 1 degree ${n}"><svg viewBox="0 0 12 16" width="12" height="16" fill="currentColor" aria-hidden="true"><path d="${p}"/></svg></button>`;return`<div id="aim">${b('aiml','left','M11 1v14L1 8z')}<div id="aimd" role="slider" tabindex="0" aria-label="Aim" aria-valuemin="-40" aria-valuemax="40" aria-valuenow="0"><span></span><i></i></div>${b('aimr','right','M1 1v14l10-7z')}</div>`};
+function bindAim(){const d=$('aimd');let x0=null,a0=0;syncAim();
+ d.onpointerdown=e=>{x0=e.clientX;a0=aimDeg;try{d.setPointerCapture(e.pointerId)}catch(_){}};d.onpointermove=e=>{if(x0!=null)setAim(a0+(e.clientX-x0)/8)};d.onpointerup=d.onpointercancel=()=>{x0=null};
+ d.onkeydown=e=>{const s={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(s){e.preventDefault();setAim(Math.round(aimDeg)+s)}};
+ for(const[id,s]of[['aiml',-1],['aimr',1]]){const b=$(id);let t=0;const step=()=>setAim(Math.round(aimDeg)+s),stop=()=>clearTimeout(t),hold=()=>{if(!b.isConnected)return;step();t=setTimeout(hold,80)};
+  b.onpointerdown=()=>{stop();step();t=setTimeout(hold,400)};b.onpointerup=b.onpointercancel=b.onpointerleave=stop;b.oncontextmenu=e=>e.preventDefault();b.onclick=e=>{if(!e.detail)step()}}}
+/* every full-screen page is built here, so they all share one layout.
+   s: the shot to draw, or nothing for the hole before you play. info: words under the numbers. acts: the buttons at the bottom.
+   aim: show the aim readout. back: a Back button in the top corner. more: anything else. sheet: what slides up from the bottom */
+function fullPage({s,label,info='',acts='',aim=false,back,more='',sheet,zoom=true}){
+ fcShot=s?{s,still:true}:{s:{carry:cur.pin,curve:0,drift:0,face:0},still:false};fsPill=aim;fsTee=!s;fsNext=sheet?'board':'page';
+ const up='<svg viewBox="0 0 18 10" width="18" height="10" aria-hidden="true"><path d="M2 8l7-6 7 6"/></svg>',bk='<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2L2 8l6 6"/></svg>';
+ P(`<div id="fs"><canvas id="fc" class="flight" role="img" aria-label="${label||`The hole from the tee: ${esc(windTxt(cur.wind))}`}"></canvas></div>
+  ${back?`<button class="fsback" id="fsx">${bk}Back</button>`:''}${info?`<div id="fsi">${info}</div>`:''}${more}
+  <div id="fsa">${zoom?zBtn():''}${aim?aimHTML():''}${acts}${sheet?`<button class="fsup" id="fsup">${up}Leaderboard</button>`:''}</div>
+  ${sheet?`<div id="fsh"><div class="fstop"><button class="fsback" id="fsbk">${bk}${sheet.back}</button><button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></div><h2>Leaderboard</h2><p id="${sheet.tabs?'fsrank':'fscount'}">${sheet.sub}</p></div>
+  <div id="fsb"><button id="fsgr"></button>${sheet.tabs?`<div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div>`:''}<div id="fsl">${sheet.body}</div></div>`:''}`);
  // the units switch and page links that P adds go at the end of the leaderboard
- {const l=$('fsl'),u=$('un');if(u){const n=u.nextElementSibling;l.append(u);if(n)l.append(n)}}
- $('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);if($('sa'))$('sa').onclick=()=>swingView(daySwing());$('sh').onclick=shareShot;$('fsup').onclick=e=>fsGo('b',!e.detail);$('fsbk').onclick=e=>fsGo('r',!e.detail);$('fsgr').onclick=e=>fsGo(fsV=='x'?'b':'x',!e.detail);
- $('sub').innerHTML=$('sub').innerHTML.replace(' · ','<br>');fsPlace()}
+ {const l=$('fsl'),u=$('un');if(u){const n=u.nextElementSibling;if(l){l.append(u);if(n)l.append(n)}else{u.remove();if(n)n.remove()}}}
+ if(aim)bindAim();
+ if(back){document.body.classList.add('back');$('fsx').onclick=back}
+ if(sheet){$('fsup').onclick=e=>fsGo('b',!e.detail);$('fsbk').onclick=e=>fsGo('r',!e.detail);$('fsgr').onclick=e=>fsGo(!$('board')?'r':fsV=='x'?'b':'x',!e.detail)}
+ $('sub').innerHTML=$('sub').innerHTML.replace(' · Water','<br>Water');fsPlace()}
+const bar=L=>`<div class="fsbar">${L.map(([n,a,d])=>`<button ${a}>${fsIco(d)}<span class="lb">${n}</span></button>`).join('')}</div>`;
+const B_SWING=['Swing','id="sa" aria-haspopup="dialog"','<path d="M6 20L17 4"/><path d="M14 5.5l4.5 3"/><circle cx="6" cy="20" r="1.6" fill="currentColor"/>'];
+const B_WATCH=['Watch','id="rp"','<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'],B_BREAK=['Breakdown','id="bd" aria-haspopup="dialog"','<path d="M5 20v-7M12 20V4M19 20v-11"/>'];
+const pracAlt=()=>pracBtn().replace('<button','<button class="alt"');
+// before you've played the board stays hidden: just how many have
+async function countTxt(){const {count}=await sb.from('scores').select('id',{count:'exact',head:true}).eq('day',DAY).not('distance','is',null);return count?`${count} player${count>1?'s have':' has'} played today.`:'No shots yet today. Be first.'}
+const nextPin=()=>`<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>`;
+const preSheet=async()=>({back:"Today's pin",sub:await countTxt(),body:`<p style="padding:6px 4px 0">Take your shot to see the board and where you rank.</p>${testerHTML()}`});
+async function fullHome(){const s=fromRow(mine),canRt=!!retakeHTML(),board=await boardBody();
+ viewTag='home';
+ fullPage({s,label:`${shapeName(s)} ball flight, ${mine.water?'into the water':lrls(mine)}`,info:`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p>${esc(mine.club)} · ${lrls(mine)}</p>`,
+  acts:bar([['Retake',canRt?'id="rtk" aria-haspopup="dialog"':'disabled aria-label="Retake, already used today"','<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.5v5h5"/>'],B_WATCH,B_BREAK,...(daySwing()?[B_SWING]:[]),['Share','id="sh"','<path d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11.5H5v9h14v-9h-1"/>']]),
+  sheet:{back:'My shot',tabs:true,sub:fsRank(),body:`<div id="board">${board}</div>${nextPin()}${pracBtn()}${testerHTML()}`}});
+ $('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);$('sh').onclick=shareShot;if($('sa'))$('sa').onclick=()=>swingView(daySwing())}
 // Watch: everything but the hole fades away while the ball flies, then comes back
+// the shot itself: the same clean view, with one line at the bottom
+function fullFlight(s,note){fullPage({s,label:`${shapeName(s)} ball flight`,zoom:false,more:`<div id="fsn"><p><b>${shapeName(s)}</b>${note}</p></div>`});fsWatching=true;document.body.classList.add('vw');return flyBall(s)}
 async function fsWatch(s){if(fsWatching||flying)return;fsWatching=true;const b=document.body.classList,cv=$('fc');b.add('vw');await flyBall(s);await new Promise(r=>setTimeout(r,900));if($('fc')!==cv)return;fsWatching=false;b.remove('vw')}
 // Breakdown: how the curve and the wind added up to where it finished
 function breakdown(s){document.getElementById('pv')?.remove();const n=shapeName(s),ao=s.aim!=null?s.side-s.curve-s.drift:0,am=s.aim?s.carry*Math.sin(rad(s.aim)):0,lo=Math.min(0,am,ao,ao+s.curve,s.side),hi=Math.max(0,am,ao,ao+s.curve,s.side),k=Math.min(5.5,290/Math.max(1,hi-lo)),x=v=>172+(v-(lo+hi)/2)*k,lr=v=>Math.abs(v)<1?'None':`${U(Math.abs(v))} ${v>0?'right':'left'}`;
@@ -457,10 +512,10 @@ function breakdown(s){document.getElementById('pv')?.remove();const n=shapeName(
  const lane=(t,v,g)=>`<div class="lane"><div><span>${t}</span><b>${v}</b></div><svg viewBox="0 0 345 18" aria-hidden="true"><path d="M0 9H345" stroke="#2b6141" stroke-width="2"/><path d="M${x(0)} 0V18" stroke="#dcebe6" stroke-width="2" stroke-dasharray="3 3"/>${g}</svg></div>`;
  const d=document.createElement('div');d.id='pv';d.className='bot';
  d.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-label="Shot breakdown"><div class="fstop"><h2>Shot breakdown</h2><button id="bdx" aria-label="Close" style="background:none;width:44px;min-height:44px;margin-right:-12px;padding:0"><svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></div>
-  <div class="bd3"><div>Club<b>${esc(mine.club)}</b></div><div>Carried<b>${U(s.carry)}</b></div><div>${s.long<0?'Short of the pin':'Past the pin'}<b>${U(Math.abs(s.long))}</b></div></div>
+  <div class="bd3"><div>Club<b>${esc(s.club||mine.club)}</b></div><div>Carried<b>${U(s.carry)}</b></div><div>${s.long<0?'Short of the pin':'Past the pin'}<b>${U(Math.abs(s.long))}</b></div></div>
   ${Math.abs(am)>=1?lane(`You aimed ${Math.abs(Math.round(s.aim))}° ${s.aim>0?'right':'left'}`,lr(am),arrow(x(0),x(am),'#ffffff')):''}
   ${Math.abs(ao-am)>=1?lane(`It started ${ao-am>0?'right':'left'} of your aim`,lr(ao-am),arrow(x(am),x(ao),'#ff9d5c')):''}
-  ${lane(Math.abs(s.curve)<1?'It flew straight':`Your ${n.toLowerCase()} curved it`,lr(s.curve),arrow(x(ao),x(ao+s.curve),'#ffd23f'))}
+  ${lane(Math.abs(s.curve)<1?'You hit it straight':`Your ${n.toLowerCase()} curved it`,lr(s.curve),arrow(x(ao),x(ao+s.curve),'#ffd23f'))}
   ${lane(Math.abs(s.drift)<1?'The wind barely moved it':s.drift*s.curve<0&&Math.abs(s.curve)>=1?'The wind pushed it back':'The wind pushed it',lr(s.drift),arrow(x(ao+s.curve),x(s.side),'#8cc8ea'))}
   ${lane(s.water?'Where it went in the water':'Where it finished',Math.abs(s.side)<1?'In line':lr(s.side),`<circle cx="${x(s.side)}" cy="9" r="7" fill="#fff"/>`)}
   <p class="note">Dashed line: the line to the pin. ${esc(windTxt(cur.wind))}.</p></div>`;
@@ -563,15 +618,20 @@ function deleteView(){away();P(`<div id="msg">Delete your account?</div><p style
 async function begin(pr){practice=pr;aimDeg=0;cur=pr?(mode=='range'?{pin:rangeT()[2],wind:[0,0],range:1,noFlag:1}:mode=='odd'?(k=>addWater(oddCourse(k),k))('o'+Math.random()):mode=='shape'?shapeCourse('s'+Math.random()):(k=>addWater(course(k),k))('p'+Math.random())):TODAY;await askMotion();clubs();motionCheck(pr)}
 // pick a club (and aim) for the current hole. Back leaves the hole; a started daily shot stays open to carry on
 function clubs(){const pr=practice;phase='idle';closeHow();if(cur.range){cur.noFlag=1;cur.pin=rangeT()[2]}header();away();viewTag='clubs';
- P(`<p>${mode=='range'?`<b style="color:var(--gold)">Driving range</b>: pick a club and a flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.</p><p>${handBtn()}`:mode?`<b style="color:var(--gold)">${modeName()}</b> (testing, not saved). ${mode=='odd'?'Only these clubs in the bag:':'Drag the dashed line to aim, then pick a club.'}`:(pr?'Practice: this shot won\'t be saved.':mine&&mine.retake?'Your retake.':'Today\'s shot.')+' Drag the dashed line to aim, then pick your club.'}</p>${holePreview()}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div><button id="bk">${mode=='range'?'Leave the range':'Back'}</button>${!pr&&token?'<p class="note" style="text-align:center">Your shot stays open for 10 minutes if you go back.</p>':''}`);
- document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));$('bk').onclick=leaveShot;
+ const RG=mode=='range';
+ if(look3D())fullPage({aim:true,info:`<div id="msg">${RG?'Driving range':mode?modeName():pr?'Practice':mine&&mine.retake?'Your retake':"Today's shot"}</div><p>${RG?`Pick a club and a flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.`:(mode?'Testing, not saved. ':'')+'Drag to aim, then pick your club.'}</p>${RG?handBtn():''}`,acts:`<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>`,back:leaveShot});
+ else P(`<p>${mode=='range'?`<b style="color:var(--gold)">Driving range</b>: pick a club and a flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.</p><p>${handBtn()}`:mode?`<b style="color:var(--gold)">${modeName()}</b> (testing, not saved). ${mode=='odd'?'Only these clubs in the bag:':'Drag the dashed line to aim, then pick a club.'}`:(pr?'Practice: this shot won\'t be saved.':mine&&mine.retake?'Your retake.':'Today\'s shot.')+' Drag the dashed line to aim, then pick your club.'}</p>${holePreview()}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div><button id="bk">${mode=='range'?'Leave the range':'Back'}</button>${!pr&&token?'<p class="note" style="text-align:center">Your shot stays open for 10 minutes if you go back.</p>':''}`);
+ document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));if($('bk'))$('bk').onclick=leaveShot;
  aimDrag()}
 async function leaveShot(){phase='idle';closeHow();if(!practice&&token){token=null;if(online)await loadMine()}home()}
 function aimDrag(){{const fc=$('fc');if(fc){fc.style.touchAction='none';fc.style.cursor='ew-resize';let x0=null,a0=0;const toMap=e=>{const r=fc.getBoundingClientRect(),m=topMap;if(!m)return;const wx=(e.clientX-r.left-m.W/2)/m.sc+m.cx,wy=(m.H-m.oy-(e.clientY-r.top))/m.sc+m.y0;if(wy>2)aimDeg=Math.max(-40,Math.min(40,Math.atan2(wx,wy)*180/Math.PI))};
   fc.onpointerdown=e=>{x0=e.clientX;a0=aimDeg;try{fc.setPointerCapture(e.pointerId)}catch(_){}if(topView)toMap(e)};fc.onpointermove=e=>{if(x0==null)return;if(topView)toMap(e);else aimDeg=Math.max(-30,Math.min(30,a0+(e.clientX-x0)*.15))};fc.onpointerup=fc.onpointercancel=()=>{x0=null}}}}
 function motionCheck(pr){
  setTimeout(()=>{if(!motOK)P(`<div class="warn">This page isn't getting your phone's motion sensors. Open it in Safari or Chrome on your phone and allow motion access.${pr?'':' Today\'s shot is already used, sorry.'}</div><button class="main" id="bk">Back</button>`)||($('bk').onclick=()=>{token=null;home()})},900)}
-function address(i){club=i;const RG=mode=='range';if(RG){cur.pin=Math.round(bag()[i][1]);cur.noFlag=0;header()}phase='address';steady=0;P(`<div id="msg">${bag()[i][0]}</div>${RG?holePreview():''}<p style="text-align:center">${RG?'Drag to aim if you want. ':''}Grip the phone like a club and hold still.</p><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}<button id="ab">${calib?'Cancel':'Change club'}</button>`);away();$('ab').onclick=()=>{if(calib){calib=null;phase='idle';home()}else clubs()};
+const RING='<svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>';
+function address(i){club=i;const RG=mode=='range';if(RG){cur.pin=Math.round(bag()[i][1]);cur.noFlag=0;header()}phase='address';steady=0;
+ if(look3D()&&!calib)fullPage({zoom:false,aim:RG,info:`<div class="fst">${bag()[i][0]}</div><p>${RG?'Drag to aim if you want. ':''}Grip the phone like a club. When the ring fills, swing.</p>`,more:`<div id="fsr"><div class="in">${RING}<div id="msg" role="status">Hold still</div></div></div>`,acts:'<button class="alt" id="hs">How do I swing?</button><button class="alt" id="ab">Change club</button>'});
+ else P(`<div id="msg">${bag()[i][0]}</div>${RG?holePreview():''}<p style="text-align:center">${RG?'Drag to aim if you want. ':''}Grip the phone like a club and hold still.</p>${RING}${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}<button id="ab">${calib?'Cancel':'Change club'}</button>`);away();$('ab').onclick=()=>{if(calib){calib=null;phase='idle';home()}else clubs()};
  if(mode=='range')aimDrag();
  if(!calib){$('hs').onclick=()=>{if(phase=='address')howTo()};if(LS('dp_howto')!='off')howTo()}}
 /* how-to-swing pop-up: the game waits (phase 'howto') until it's closed, so the ring can't fill while someone is reading */
@@ -620,14 +680,19 @@ async function shoot(){phase='result';
  const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`};
  if(view)LSset('dp_swing_view',JSON.stringify(view));
  if(mode=='range'){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();return rangeResult(s,NEW?SA:null,view)}
+ if((practice||!online)&&look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`);await new Promise(r=>setTimeout(r,700));reveal();
+  fullPage({s,label:`${shapeName(s)} ball flight, ${s.water?'into the water':lrls(s)}`,info:`<div id="msg">${verdict}</div><p>${lrls(s)}</p>`,back:home,
+   acts:`${bar([B_WATCH,B_BREAK,...(view?[B_SWING]:[])])}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:practice?(pracLeft()>0?`Another practice shot (${pracLeft()} left)`:adsReady()?'Watch an ad for another':'No practice left today'):'Play again'}</button>`});
+  $('ag').onclick=()=>mode?startMode(mode):practice?practiceGo():begin(false);$('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
  if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
   P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}${view?'<button id="sa">Swing analysis</button>':''}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:practice?(pracLeft()>0?`Another practice shot (${pracLeft()} left)`:adsReady()?'Watch an ad for another':'No practice left today'):'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>mode?startMode(mode):practice?practiceGo():begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
  if(!practice&&!mode){LSset('dp_aim',JSON.stringify({day:DAY,aim:aimDeg,dir,shape:s.shapeTxt||null}));LSset('dp_swing_day',view?JSON.stringify({day:DAY,...view}):'null')}
  pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+s.long.toFixed(1),p_side:+s.side.toFixed(1),p_water:!!s.water};
  {const st=savedTok();if(st){st.pending=pending;LSset('dp_tok',JSON.stringify(st))}}
  // post while the ball is in the air, so leaving the page early still saves the score
- P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);
- const [,r]=await Promise.all([flyBall(s),send()]);reveal();posted(r)}
+ let fly;if(look3D())fly=fullFlight(s,'Posting your score… keep this page open.').then(()=>new Promise(r=>setTimeout(r,700)));
+ else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);fly=flyBall(s)}
+ const [,r]=await Promise.all([fly,send()]);reveal();posted(r)}
 const send=()=>Promise.race([sb.rpc('submit_shot',pending),new Promise(r=>setTimeout(()=>r({error:{message:'no reply from the server'}}),12000))]);
 async function post(){P(`<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);posted(await send())}
 async function posted({data,error}){
@@ -659,7 +724,7 @@ const zIcon=()=>topView?'<svg viewBox="0 0 24 24" width="20" height="20" fill="n
  :'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6H3M15 3v6h6M21 15h-6v6M3 15h6v6"/></svg>';
 const zBtn=()=>`<button class="zbtn" aria-label="${topView?'Zoom in to the 3D view':'Zoom out to the top-down map'}">${zIcon()}</button>`;
 document.addEventListener('click',e=>{const b=e.target.closest('.zbtn');if(!b)return;topView=!topView;try{localStorage.setItem('dp_view',topView?'top':'3d')}catch(_){}
- document.querySelectorAll('.zbtn').forEach(x=>{x.innerHTML=zIcon();x.setAttribute('aria-label',topView?'Zoom in to the 3D view':'Zoom out to the top-down map')});const f=$('fc');if(f)f.classList.toggle('top',topView)});
+ document.querySelectorAll('.zbtn').forEach(x=>{x.innerHTML=zIcon();x.setAttribute('aria-label',topView?'Zoom in to the 3D view':'Zoom out to the top-down map')});const f=$('fc');if(f&&!full)f.classList.toggle('top',topView);document.body.classList.toggle('topv',topView)});
 function holePreview(){fcShot={s:{carry:cur.pin,curve:0,drift:0,face:0},still:false};return`<div class="fwrap"><canvas id="fc" class="flight pre${topView?' top':''}" role="img" aria-label="The hole from the tee: ${esc(windTxt(cur.wind))}"></canvas>${zBtn()}</div>`}
 function flightSVG(s,still){fcShot={s,still};return`<div class="fwrap"><canvas id="fc" class="flight${topView?' top':''}" role="img" aria-label="${shapeName(s)} ball flight"></canvas>${zBtn()}</div>`}
 const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s.carry*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
@@ -668,7 +733,7 @@ const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s
 let TREES=0,D3=false;
 // the land as a shaded 3D surface: a raised fairway and green, sand bunkers, a sunken pond and rolling sides. Same camera and scale as everything else
 const LAND3=`#version 300 es
-precision highp float;out vec4 o;uniform vec2 R,fw[49];uniform vec4 V,pond,bk[3],top;uniform float camY,P,seed;uniform vec2 lump;
+precision highp float;out vec4 o;uniform vec2 R,fw[49];uniform vec4 V,pond,bk[3],top,z1,z2;uniform float camY,P,seed;uniform vec2 lump;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13+p.y);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
 float lift(float y){float v=min(y,P+46.)-(P-34.);return v<=0.?0.:v<14.?v*v/28.*.17:(v-7.)*.17;}
@@ -703,21 +768,28 @@ vec2 pondN(float a,float n){float st=6.2832/n;a=(floor(a/st)+.5)*st;vec2 t=pondP
 #define GRAD(F) normalize(vec2(F(w+vec2(.6,0.))-F(w-vec2(.6,0.)),F(w+vec2(0.,.6))-F(w-vec2(0.,.6)))+1e-5)
 float rk(float k,float i){return (i>1.5?.050:i>.5?.020:.002)+(i>1.5?.062:i>.5?.052:.026)*n2(vec2(k*(.34+i*.1)+seed*1.7+i*5.3,i))+(i>.5?.014:.005)*h1(vec2(k,i+seed));}
 float ridge(float az,float i){float q=az*(i>1.5?7.:9.)+40.,k=floor(q);return mix(rk(k,i),rk(k+1.,i),q-k);}
-void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=(p.y-V.x)/f;if(m<=.0006&&top.w<.5){ // beyond the course: three soft ranges of hills, the middle one with a few fields
-  float az=(p.x-R.x*.5)/f,e=-m;vec3 hz=vec3(.46,.63,.70);
+void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=(p.y-V.x)/f,az=(p.x-R.x*.5)/f;bool zm=top.w>1.5;float ze=zm?z2.w:top.w;
+ // zooming between the views: O + t*D is this pixel's line of sight. z1 = scale, 1/distance, the point looked at (y, z). z2 = cos and sin of the tilt, its place on screen, progress
+ vec3 O=vec3(0.),D=vec3(0.,1.,0.);if(zm){vec2 q=vec2(p.x-R.x*.5,z2.z-p.y)/z1.x;O=vec3(q.x,z1.z+q.y*z2.y,z1.w+q.y*z2.x);D=vec3(z1.y*q.x,z2.x+z1.y*q.y*z2.y,-z2.y+z1.y*q.y*z2.x);if(D.y>1e-4){m=-D.z/D.y;az=D.x/D.y;}else m=1.;}
+ if(m<=.0006&&(zm||top.w<.5)){ // beyond the course: three soft ranges of hills, the middle one with a few fields
+  float e=-m;vec3 hz=vec3(.46,.63,.70);
   vec4 acc=vec4(0);for(int i=2;i>=0;i--){float fi=float(i),hh=ridge(az,fi),cov=smoothstep(hh+.0013,hh-.0013,e);if(cov<=0.)continue;
    float sl=(ridge(az-.05,fi)-ridge(az+.05,fi))/.10;vec2 ta,tb,tc;tri(vec2(az*(i==2?6.5:9.)+fi*3.7+seed,(e-hh*.4)*(i==2?13.:20.)),ta,tb,tc);float k=h1(ta+tb*1.7+tc*2.3+fi*9.);
    float lit=clamp(1.-sl*(i==2?.55:.9)+(k-.5)*(i==2?.20:.34),.6,1.28);vec3 c=i==2?vec3(.33,.48,.47):i==1?tone(vec3(.21,.40,.23),vec3(.31,.51,.25),vec3(.47,.58,.28),lit):tone(vec3(.17,.36,.17),vec3(.23,.45,.19),vec3(.33,.52,.21),lit);lit=i==2?lit:mix(1.,lit,.35);
    c*=lit*vec3(1.05,1.,.93);c=mix(c,hz,i==2?.55:i==1?.24:.06);acc=mix(acc,vec4(c,1),cov);}
   o=acc;return;}
- float d=0.,px,py;vec2 w;if(top.w>.5){w=top.xy+vec2(p.x-R.x*.5,R.y*.5-p.y)/top.z;px=py=1./top.z;}else{
+ float d=0.,px,py;vec2 w;if(zm){
+ float zt=lift(P+46.),a=(zt-O.z)/D.z,b=-O.z/D.z;for(int i=0;i<20;i++){float c=(a+b)*.5;if(O.z+c*D.z<lift(O.y+c*D.y))b=c;else a=c;}
+ float t=(a+b)*.5,n=max(t+9./D.z,-1./max(z1.y,1e-4)+.55*(t+1./max(z1.y,1e-4))),st=(t-n)/18.,q=n;bool hit=false;for(int i=0;i<18;i++){q+=st;vec3 g=O+q*D;if(g.z<lift(g.y)+mound(g.xy)){hit=true;break;}}
+ if(hit){float l=q-st,u=q;for(int i=0;i<7;i++){float c=(l+u)*.5;vec3 g=O+c*D;if(g.z<lift(g.y)+mound(g.xy))u=c;else l=c;}t=u;}
+ w=(O+t*D).xy;d=t+V.w;px=(1.+z1.y*t)/z1.x;py=px*length(D)/-D.z*mix(.55,1.,ze);}else if(top.w>.5){w=top.xy+vec2(p.x-R.x*.5,R.y*.5-p.y)/top.z;px=py=1./top.z;}else{
  float zt=lift(P+46.),a=1.,b=CH/m;if(camY+(CH-zt)/m>P+46.)a=b=(CH-zt)/m;for(int i=0;i<18;i++){float c=(a+b)*.5;if(CH-c*m<lift(camY+c))b=c;else a=c;}
  d=(a+b)*.5;{float x=(p.x-R.x*.5)/f,n=d*.55,st=(d-n)/18.,q=n;bool hit=false;for(int i=0;i<18;i++){q+=st;if(CH-q*m<lift(camY+q)+mound(vec2(x*q,camY+q))){hit=true;break;}}if(hit){float l=q-st,u=q;for(int i=0;i<7;i++){float c=(l+u)*.5;if(CH-c*m<lift(camY+c)+mound(vec2(x*c,camY+c)))u=c;else l=c;}d=u;}}w=vec2((p.x-R.x*.5)/f*d,camY+d);px=d/f;py=d*d/(f*CH)*.55;}float aw=.05+px*.7+py*.25;
  float fd=fairD(w),gd=greenD(w),bd=sandD(w),pd=pondD(w);
  vec3 c=mix(vec3(.262,.492,.214),vec3(.278,.512,.222),n2(w*.06+seed));
- bool tv=top.w>.5;float ff=clamp(1.6-py*.10,0.,1.)*(tv?.75:1.);float fl=mix(1.,tv?face(w,21.,1.,1.1):face(w,10.5,1.,1.3),ff);c=tone(vec3(.170,.375,.190),vec3(.258,.490,.212),vec3(.400,.600,.240),fl);c=mix(c,vec3(.292,.532,.230),E(fd-3.4,aw));if(fd<1.9&&fd>-.6)c=mix(c,bank(GRAD(fairD),vec3(.335,.575,.245),18.),E(fd-1.5,aw));
+ float ff=clamp(1.6-py*.10,0.,1.)*mix(1.,.75,ze);float fl=mix(1.,ze>=1.?face(w,21.,1.,1.1):ze<=0.?face(w,10.5,1.,1.3):mix(face(w,10.5,1.,1.3),face(w,21.,1.,1.1),ze),ff);c=tone(vec3(.170,.375,.190),vec3(.258,.490,.212),vec3(.400,.600,.240),fl);c=mix(c,vec3(.292,.532,.230),E(fd-3.4,aw));if(fd<1.9&&fd>-.6)c=mix(c,bank(GRAD(fairD),vec3(.335,.575,.245),18.),E(fd-1.5,aw));
  float st=smoothstep(-.05-py*.10,.05+py*.10,sin(w.y*.349));st=mix(st,.5,clamp(py*.14-.5,0.,1.));
- {float wl=mix(1.,face(w+57.,10.,0.,2.0),clamp(1.6-py*.12,0.,1.)*(tv?.5:1.));vec3 fc=mix(vec3(.382,.616,.258),vec3(.438,.674,.292),st);c=mix(c,tone(fc*vec3(.76,.85,.88),fc,fc*vec3(1.22,1.13,1.02),wl),E(fd,aw));}
+ {float wl=mix(1.,face(w+57.,10.,0.,2.0),clamp(1.6-py*.12,0.,1.)*mix(1.,.5,ze));vec3 fc=mix(vec3(.382,.616,.258),vec3(.438,.674,.292),st);c=mix(c,tone(fc*vec3(.76,.85,.88),fc,fc*vec3(1.22,1.13,1.02),wl),E(fd,aw));}
  float td=teeD(w);float ts=smoothstep(-.1-px,.1+px,sin(w.x*1.9));if(td<1.8&&td>-.6)c=mix(c,bank(GRAD(teeD),vec3(.355,.595,.255),8.),E(td-1.3,aw));c=mix(c,mix(vec3(.482,.712,.326),vec3(.505,.735,.342),ts),E(td,aw));
  if(gd<4.2&&gd>1.6)c=mix(c,bank(GRAD(greenD),vec3(.345,.585,.248),20.),E(gd-3.8,aw));c=mix(c,vec3(.440,.690,.300),E(gd-2.4,aw));float mw=smoothstep(-.25,.25,sin((w.x*.8+(w.y-P)*.55)*1.5));mw=mix(mw,.5,clamp(px*1.2-.15,0.,1.));c=mix(c,mix(vec3(.535,.79,.375),vec3(.565,.82,.40),mw),E(gd,aw));
  float e=.45+px*1.2+py*.35,h0=hgt(w);vec3 N=normalize(vec3(h0-hgt(w+vec2(e,0.)),h0-hgt(w+vec2(0.,e)),e));vec3 L=normalize(vec3(-.62,-.18,.70));
@@ -728,16 +800,16 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
  if(pd<6.){vec2 q=w-pond.xy,r=pond.zw;float pe=pondE(q),an=atan(q.y/r.y,q.x/r.x);
   if(pe<2.2)c=mix(c,bank(-pondN(an,14.),vec3(.315,.555,.238),720.),E(pe-1.35,aw));
   float sl3=face(w*vec2(.8,1.)+71.,3.4,0.,1.15);vec3 wc=tone(vec3(.150,.370,.500),vec3(.255,.520,.655),vec3(.400,.665,.780),sl3);
-  if(!tv)wc*=mix(.90,1.08,smoothstep(-1.,1.,q.y/r.y));c=mix(c,wc,E(pe,aw*.8));}
- c=mix(c,vec3(.30,.46,.50),(1.-exp(-max(0.,d-70.)*.0021))*.62);if(top.w<.5)c*=1.-.14*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);}`;
+  wc*=mix(mix(.90,1.08,smoothstep(-1.,1.,q.y/r.y)),1.,ze);c=mix(c,wc,E(pe,aw*.8));}
+ c=mix(c,vec3(.30,.46,.50),(1.-exp(-max(0.,d-70.)*.0021))*.62*(1.-ze));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);}`;
 let L3;
 const start3D=()=>{if(L3===undefined){L3=null;try{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2',{antialias:false,depth:false,preserveDrawingBuffer:true});if(gl){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,'#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1);}'],[gl.FRAGMENT_SHADER,LAND3]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
-  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));gl.useProgram(p);gl.bindVertexArray(gl.createVertexArray());cv.addEventListener('webglcontextlost',()=>{L3=null;land3Key='';setTimeout(()=>{L3=undefined},1500)});const u={};for(const n of['R','fw','V','pond','bk','camY','P','seed','top','lump'])u[n]=gl.getUniformLocation(p,n);L3={cv,gl,u}}}catch(e){console.warn('3D land: '+(e.message||e));L3=null}}
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));gl.useProgram(p);gl.bindVertexArray(gl.createVertexArray());cv.addEventListener('webglcontextlost',()=>{L3=null;land3Key='';setTimeout(()=>{L3=undefined},1500)});const u={};for(const n of['R','fw','V','pond','bk','camY','P','seed','top','lump','z1','z2'])u[n]=gl.getUniformLocation(p,n);L3={cv,gl,u}}}catch(e){console.warn('3D land: '+(e.message||e));L3=null}}
  return !!L3};
-function paintLand3(c,W,H,v){if(!start3D())return false;const{cv,gl,u}=L3,q=Math.min(v.fs?(flying?1.5:2):flying&&!v.top?2:3,devicePixelRatio||1),w=Math.round(W*q),h=Math.round(H*q),key=[W,H,v.hz,v.camY.toFixed(3),v.pin,cur.wind[0],v.top||0].join();
+function paintLand3(c,W,H,v){if(!start3D())return false;const{cv,gl,u}=L3,q=Math.min(v.fs?(flying||zooming()?1.5:2):flying&&!v.top?2:3,devicePixelRatio||1),w=Math.round(W*q),h=Math.round(H*q),key=[W,H,v.hz,v.camY.toFixed(3),v.pin,cur.wind[0],v.top||0,v.cam?[v.cam.S,v.cam.q,v.cam.th,v.cam.ty,v.cam.py]:0].join();
  // standing still, the same picture is reused instead of being painted again
  if(key!==land3Key||cv.width!=w||cv.height!=h){land3Key=key;if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);const A=[];for(let i=0;i<=48;i++)A.push(...v.FW.at(-40+(v.pin+46)*i/48));const wt=cur.water;
-  gl.uniform2f(u.R,w,h);gl.uniform2fv(u.fw,A);gl.uniform4f(u.V,v.hz*q,v.f*q,v.CH,0);{const t=v.top||[0,0,1,0];gl.uniform4f(u.top,t[0],t[1],t[2]*q,t[3])}gl.uniform4f(u.pond,wt?wt.x:0,wt?v.pin+wt.y:0,wt?wt.rx:0,wt?wt.ry:0);gl.uniform2f(u.lump,wt&&wt.ph!=null?1:0,wt&&wt.ph||0);gl.uniform4fv(u.bk,bunkers().flat());gl.uniform1f(u.camY,v.camY);gl.uniform1f(u.P,v.pin);gl.uniform1f(u.seed,landSeed());gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
+  gl.uniform2f(u.R,w,h);gl.uniform2fv(u.fw,A);gl.uniform4f(u.V,v.hz*q,v.f*q,v.CH,v.cam?v.cam.D0:0);{const m=v.cam;if(m){gl.uniform4f(u.z1,m.S*q,m.q,m.ty,m.tz);gl.uniform4f(u.z2,Math.cos(m.th),Math.sin(m.th),m.py*q,m.e)}}{const t=v.cam?[0,0,1,2]:v.top||[0,0,1,0];gl.uniform4f(u.top,t[0],t[1],t[2]*q,t[3])}gl.uniform4f(u.pond,wt?wt.x:0,wt?v.pin+wt.y:0,wt?wt.rx:0,wt?wt.ry:0);gl.uniform2f(u.lump,wt&&wt.ph!=null?1:0,wt&&wt.ph||0);gl.uniform4fv(u.bk,bunkers().flat());gl.uniform1f(u.camY,v.camY);gl.uniform1f(u.P,v.pin);gl.uniform1f(u.seed,landSeed());gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
  c.drawImage(cv,0,0,W,H);return true}
 let land3Key='';
 // a small clubhouse and a few loose clumps of trees where the course meets the hills
@@ -747,6 +819,15 @@ function teeKit(c,pr,camY,k){const poly=(P,col)=>{if(P.some(p=>!p))return;c.fill
   poly([A(-1,-1,0),A(1,-1,0),A(1,-1,h),A(-1,-1,h)],'#e9ecea');poly([A(1,-1,0),A(1,1,0),A(1,1,h),A(1,-1,h)],'#a9b5b4');poly([A(-1,-1,h),A(1,-1,h),A(1,1,h),A(-1,1,h)],'#ffffff');poly([A(-1,-1,h*.62),A(1,-1,h*.62),A(1,-1,h*.82),A(-1,-1,h*.82)],'#ff4250')}
  if(k<=0){const b=pr(0,0,.05);if(!b)return;const R=Math.max(4.2,b[2]*.42);c.fillStyle='rgba(10,36,18,.4)';c.beginPath();c.ellipse(b[0]+R*.9,b[1],R*1.35,R*.36,0,0,7);c.fill();c.fillStyle='#e9d3a4';c.beginPath();c.moveTo(b[0]-R*.42,b[1]-R*.7);c.lineTo(b[0]+R*.42,b[1]-R*.7);c.lineTo(b[0]+R*.12,b[1]);c.lineTo(b[0]-R*.12,b[1]);c.fill();
   const g=c.createRadialGradient(b[0]-R*.35,b[1]-R*1.8,R*.1,b[0],b[1]-R*1.45,R);g.addColorStop(0,'#fff');g.addColorStop(.6,'#f2f4f3');g.addColorStop(1,'#b4bfc0');c.fillStyle=g;c.beginPath();c.arc(b[0],b[1]-R*1.45,R,0,7);c.fill()}}
+/* zooming out: one camera that climbs from behind the tee and tips over until it looks straight down. At 0 it is exactly the 3D view,
+   at 1 exactly the map, so nothing jumps at either end. zNow is how far along it is; the leaderboard always goes back to the 3D view. */
+let zNow=topView?1:0,zFrom=zNow,zTo=zNow,zT0=-1e9;
+const zWant=()=>topView&&fsV=='r'?1:0,zooming=()=>zNow!=zTo;
+function zoomE(){const w=zWant(),n=performance.now();if(w!=zTo){zFrom=zNow;zTo=w;zT0=n}const u=matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,(n-zT0)/1300);return zNow=u>=1?zTo:zFrom+(zTo-zFrom)*u*u*u*(u*(u*6-15)+10)}
+// how the map fits: the whole hole, and your shot, between the numbers at the top and the buttons at the bottom
+function mapFit(s,k,W,H,FS){const P=cur.pin,E=k>0?flatXY(s,1):[0,P,0],y0=-13,y1=Math.max(P+32,k>0?E[1]+12:0),xr=Math.max(44,Math.abs(E[0])+10),a=FS?fsFade+6:8,b=FS?fsBot-(fsPill?58:8):H-8,sc=Math.max(.5,Math.min((b-a)/(y1-y0),W/2/xr));return{sc,cy:(y0+y1)/2+((a+b)/2-H/2)/sc}}
+function zoomCam(W,H,hz,f,CH,camY,e,fit){const t0=Math.max(camY+60,Math.min(fit.cy,camY+130)),D0=t0-camY,L=(a,b)=>a+(b-a)*e,g=1-(1-e)*(1-e),G=(a,b)=>a+(b-a)*g; // pulling back runs ahead of tipping over, so the tee stays clear of the buttons
+ return{e,D0,S:Math.exp(G(Math.log(f/D0),Math.log(fit.sc))),q:G(1/D0,0),th:Math.PI/2*e,ty:L(t0,fit.cy),tz:L(CH,0),py:L(hz,H/2)}}
 /* the map: the same land, trees and light seen from straight above, true to scale */
 const topPic=(v,small)=>pack(small?'blockT':'eggT')[v%3];
 function mapBits(c,M,sc,o={}){const P=cur.pin,[wa,wc]=cur.wind,tm=performance.now()/1000,ws=Math.hypot(wa,wc),sh=(x,y,a,b)=>{c.fillStyle='rgba(18,58,30,.42)';c.beginPath();c.ellipse(x,y,a,b,-.5,0,7);c.fill()};
@@ -755,16 +836,18 @@ function mapBits(c,M,sc,o={}){const P=cur.pin,[wa,wc]=cur.wind,tm=performance.no
   for(const x of[-4.5,4.5]){const p=M(x,3.2);sh(p[0]+3,p[1]-2,4,2);c.fillStyle='#fff';c.fillRect(p[0]-2.4,p[1]-2.4,4.8,4.8);c.fillStyle='#ff4250';c.fillRect(p[0]-2.4,p[1]-.7,4.8,1.5)}}
  rangeMarks(c,mapPt(M));if(!cur.noFlag){const p=M(0,P),h=o.flag||22,sd=wc<-.4?-1:1;sh(p[0]+h*.3,p[1]-h*.14,h*.34,h*.05);c.fillStyle='#12301d';c.beginPath();c.arc(p[0],p[1],Math.max(2,sc*.35),0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[0],p[1]-h);c.stroke();const A=h*.62,F=h*.36,w=t=>Math.sin(t*4-tm*(2+ws*.6))*F*.12*t;['#ff5a58','#d92f3f','#f5484e'].forEach((col,i)=>{const a=i/3,b=(i+1)/3+.02,y=p[1]-h;c.fillStyle=col;c.beginPath();c.moveTo(p[0]+sd*A*a,y+w(a));c.lineTo(p[0]+sd*A*b,y+w(b));c.lineTo(p[0]+sd*A*b,y+F+w(b));c.lineTo(p[0]+sd*A*a,y+F+w(a));c.fill()})}}
 const mapBall=(c,x,y,R,col)=>{c.fillStyle=col||'#fff';c.beginPath();c.arc(x,y,R,0,7);c.fill();c.fillStyle='rgba(60,90,90,.28)';c.beginPath();c.arc(x,y,R,-.5,1.9);c.arc(x-R*.35,y-R*.3,R*1.02,1.45,-.1,true);c.fill()};
+function mapWind(c,W,H,wa,wc,ws,tm){if(ws>=.5){const ux=wc/ws,uy=-wa/ws,n=Math.round(4+ws*.5);c.lineCap='round';for(let i=0;i<n;i++){const r1=((i*7919+13)%997)/997,r2=((i*104729+7)%991)/991,l=(tm*(.14+ws*.022)+r1)%1,L=16+ws*3,x=r1*W+ux*l*90-ux*45,y=r2*H+uy*l*90-uy*45,g=c.createLinearGradient(x,y,x-ux*L,y-uy*L+.01);g.addColorStop(0,`rgba(255,255,255,${(Math.sin(l*Math.PI)*.42).toFixed(3)})`);g.addColorStop(1,'rgba(255,255,255,0)');c.strokeStyle=g;c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.lineTo(x-ux*L,y-uy*L);c.stroke()}}}
+const aimPill=(c,W,y)=>{const ad=Math.round(aimDeg);c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.roundRect?c.roundRect(W/2-74,y-12,148,24,12):c.rect(W/2-74,y-12,148,24);c.fill();c.fillStyle='#fff';c.font='700 12px Archivo,sans-serif';c.textAlign='center';c.fillText(`Aim ${ad?Math.abs(ad)+'° '+(ad>0?'right':'left'):'straight'}`,W/2,y+4);for(const sd of[-1,1]){const x=W/2+sd*62;c.beginPath();c.moveTo(x+sd*5,y);c.lineTo(x-sd*2,y-5);c.lineTo(x-sd*2,y+5);c.closePath();c.fill()}};
 function renderMap(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=Math.min(3,devicePixelRatio||1);if(!W)return;const w=Math.round(W*dp),h=Math.round(H*dp);if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);
- const P=cur.pin,[wa,wc]=cur.wind,ws=Math.hypot(wa,wc),tm=performance.now()/1000,E=k>0?flatXY(s,1):[0,P,0];let y0=-13,y1=Math.max(P+32,k>0?E[1]+12:0),xr=Math.max(44,Math.abs(E[0])+10);const sc=Math.min((H-16)/(y1-y0),W/2/xr),cy=(y0+y1)/2,M=(x,y)=>[W/2+x*sc,H/2-(y-cy)*sc];topMap={W,H,sc,cx:0,oy:H/2,y0:cy};
+ const P=cur.pin,[wa,wc]=cur.wind,ws=Math.hypot(wa,wc),tm=performance.now()/1000;const FS=full&&cv.id==='fc',{sc,cy}=mapFit(s,k,W,H,FS),M=(x,y)=>[W/2+x*sc,H/2-(y-cy)*sc];topMap={W,H,sc,cx:0,oy:H/2,y0:cy};
  if(!paintLand3(c,W,H,{hz:0,f:1,CH:1,camY:0,pin:P,FW:fairwayShape(),top:[0,cy,sc,1]}))return renderTop(cv,s,k);
  c.setLineDash([4,6]);c.strokeStyle='rgba(255,255,255,.5)';c.lineWidth=1.2;{const a=M(0,0),b=M(0,P);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([]);mapBits(c,M,sc,{trees:1,posts:1});
  {const A=rad(k>0&&s.aim!=null?s.aim:aimDeg),a=M(0,0),b=M(Math.sin(A)*P,Math.cos(A)*P);c.setLineDash([6,5]);c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([]);const g=Math.atan2(b[1]-a[1],b[0]-a[0]);c.fillStyle='#fff';c.beginPath();c.moveTo(b[0]+Math.cos(g)*9,b[1]+Math.sin(g)*9);c.lineTo(b[0]+Math.cos(g+2.5)*8,b[1]+Math.sin(g+2.5)*8);c.lineTo(b[0]+Math.cos(g-2.5)*8,b[1]+Math.sin(g-2.5)*8);c.fill()}
- if(ws>=.5){const ux=wc/ws,uy=-wa/ws,n=Math.round(4+ws*.5);c.lineCap='round';for(let i=0;i<n;i++){const r1=((i*7919+13)%997)/997,r2=((i*104729+7)%991)/991,l=(tm*(.14+ws*.022)+r1)%1,L=16+ws*3,x=r1*W+ux*l*90-ux*45,y=r2*H+uy*l*90-uy*45,g=c.createLinearGradient(x,y,x-ux*L,y-uy*L+.01);g.addColorStop(0,`rgba(255,255,255,${(Math.sin(l*Math.PI)*.42).toFixed(3)})`);g.addColorStop(1,'rgba(255,255,255,0)');c.strokeStyle=g;c.lineWidth=2;c.beginPath();c.moveTo(x,y);c.lineTo(x-ux*L,y-uy*L);c.stroke()}}
+ mapWind(c,W,H,wa,wc,ws,tm);
  if(k>0){const N=50,A=[];for(let i=0;i<=N;i++){const b=ball3({...s,xm:1},k*i/N);A.push([...M(...flatXY(s,k*i/N)),b[2]])}c.lineCap=c.lineJoin='round';for(const[col,lw]of[['rgba(14,50,28,.45)',5],['#ffd23f',2.8]]){c.strokeStyle=col;c.lineWidth=lw;c.beginPath();A.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.stroke()}
   const e=A[N],z=e[2],R=4.4+z*.13;c.fillStyle='rgba(14,50,28,.4)';c.beginPath();c.ellipse(e[0]+2+z*.45,e[1]-1-z*.25,R*.95,R*.8,-.5,0,7);c.fill();if(!(k>=1&&s.water))mapBall(c,e[0],e[1],R);if(k>=1){c.strokeStyle='#fff';c.lineWidth=1.8;for(const m of s.water?[1,1.8]:[1]){c.globalAlpha=1/m;c.beginPath();c.arc(e[0],e[1],9*m,0,7);c.stroke()}c.globalAlpha=1}}
  else{const b=M(0,0);c.fillStyle='rgba(14,50,28,.4)';c.beginPath();c.ellipse(b[0]+3,b[1]-2,5,3.6,-.5,0,7);c.fill();mapBall(c,b[0],b[1],4.4)}
- windBadge(c,wa,wc,ws)}
+ if(!FS)windBadge(c,wa,wc,ws);else syncAim()}
 /* the result green: a close-up of the same land with where every ball finished */
 let greenJobs=[];
 function green3(shots,hl){const id='g3'+Math.random().toString(36).slice(2,8);greenJobs.push([id,shots,hl,cur]);setTimeout(paintGreens,0);return`<canvas id="${id}" class="green g3" role="img" aria-label="Where ${shots.length>1?'the shots':'your shot'} finished on the green"></canvas>`}
@@ -826,19 +909,21 @@ function windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm){if(ws<.5)return;const ux=wc/ws
   for(let j=0;j<=N;j++){const s=go-L*j/N,wob=Math.sin(s*.22+i*2)*1.1,v=pr(x0+ux*s-uy*wob,y0+uy*s+ux*wob,z+Math.sin(s*.16+i)*.5);if(!v)break;P.push(v)}
   if(P.length<4)continue;const A=[],B=[];P.forEach((p,j)=>{const q=P[Math.min(j+1,P.length-1)],o=P[Math.max(0,j-1)],dx=q[0]-o[0],dy=q[1]-o[1],l=Math.hypot(dx,dy)||1,t=j/(P.length-1),w=1.25*Math.sin(Math.PI*Math.pow(1-t,.6)*.96+.06);A.push([p[0]-dy/l*w,p[1]+dx/l*w]);B.unshift([p[0]+dy/l*w,p[1]-dx/l*w])});
   const g=c.createLinearGradient(P[0][0],P[0][1],P[P.length-1][0],P[P.length-1][1]+.01);g.addColorStop(0,`rgba(255,255,255,${al.toFixed(3)})`);g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.beginPath();[...A,...B].forEach((p,j)=>j?c.lineTo(...p):c.moveTo(...p));c.fill()}}
-function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,FS=full&&cv.id==='fc',dp=FS?Math.min(2,devicePixelRatio||1):devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
- const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=FS?fsHz:H*(SH?.25:D3?.36:.4),f=W*1.25,CH=SH?20:D3?14:12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:0;
+function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=full&&cv.id==='fc',dp=FS?Math.min(2,devicePixelRatio||1):devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
+ const mixE=(a,b)=>a+(b-a)*e,c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=FS?fsHzNow():H*(SH?.25:D3?.36:.4),f=FS?Math.min(W*1.25,H*.75):W*1.25,CH=SH?20:D3?14:12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:0;
  const camX=SH&&s.X!=null?s.X*Math.max(0,Math.min(1,(camY+70)/(Math.max(s.Y,1)+70))):0;
  const lift=SH?()=>0:y=>{const v=Math.min(y,pin+46)-(pin-34);return v<=0?0:v<14?v*v/28*(D3?.17:.11):(v-7)*(D3?.17:.11)};
- const pr=(x,y,z=0)=>{z+=lift(y);const d=y-camY;if(d<1.5)return null;return[W/2+f*(x-camX)/d,hz+f*(CH-z)/d,f/d]};
+ // e: how far the camera has climbed towards the map (full screen only)
+ const cam=e>0?zoomCam(W,H,hz,f,CH,camY,e,mapFit(s,k,W,H,FS)):null,zc=cam&&Math.cos(cam.th),zs=cam&&Math.sin(cam.th),hzE=cam?Math.max(-200,cam.py-cam.S*Math.tan(cam.th)/cam.q):hz,up2=cam?ease2((e-.3)/.45):0;
+ const pr=(x,y,z=0)=>{z+=lift(y);if(cam){const a=y-cam.ty,b=z-cam.tz,m=1+cam.q*(a*zc-b*zs);if(m<.03)return null;const K=cam.S/m;return[W/2+K*x,cam.py-K*(a*zs+b*zc),K]}const d=y-camY;if(d<1.5)return null;return[W/2+f*(x-camX)/d,hz+f*(CH-z)/d,f/d]};
  const quad=(pts,col)=>{const q=pts.map(p=>pr(...p));if(q.some(v=>!v))return;c.fillStyle=col;c.beginPath();q.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()};
  const disc=(cx,cy,r,col,z=0)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<=72;i++){const a=i/72*6.283,v=pr(cx+Math.cos(a)*r,cy+Math.sin(a)*r,z);if(!v)return;i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])}c.fill()};
  // sky, treeline and ground
- let gr=c.createLinearGradient(0,0,0,hz);if(FS){gr.addColorStop(0,'#10273f');gr.addColorStop(.62,'#274d6c');gr.addColorStop(1,'#6796ad')}else{gr.addColorStop(0,'#14324a');gr.addColorStop(1,'#6f9cb2')}c.fillStyle=gr;c.fillRect(0,0,W,hz);
+ let gr=c.createLinearGradient(0,hzE-hz,0,hzE);if(FS){gr.addColorStop(0,'#10273f');gr.addColorStop(.62,'#274d6c');gr.addColorStop(1,'#6796ad')}else{gr.addColorStop(0,'#14324a');gr.addColorStop(1,'#6f9cb2')}c.fillStyle=gr;c.fillRect(0,0,W,Math.max(0,hzE));
  if(SH){// two rows of rounded tree crowns, the back row hazier
   for(const[row,col,sz,dy]of[[0,'#2a5a45',.8,-3],[1,'#173f2a',1,1]])for(let i=0;i<16;i++){const x=(i+.5*row)*W/14+((i*53+row*17)%19)-9,rr=(W/26)*(.8+((i*37+row*11)%9)/12)*sz,y=hz+dy;c.fillStyle=col;c.beginPath();c.arc(x,y-rr*.35,rr,Math.PI,0);c.arc(x+rr*.6,y-rr*.1,rr*.7,Math.PI,0);c.fill()}
- }else if(!D3||L3===null)bushLine(c,W,Math.min(hz,pr(0,pin+46)[1]));
- gr=c.createLinearGradient(0,hz,0,H);gr.addColorStop(0,'#1a5030');gr.addColorStop(1,'#236b3d');c.fillStyle=gr;{const t=SH?hz:Math.min(hz,pr(0,pin+46)[1]);c.fillRect(0,t,W,H-t)}
+ }else if(!cam&&(!D3||L3===null))bushLine(c,W,Math.min(hz,pr(0,pin+46)[1]));
+ gr=c.createLinearGradient(0,hz,0,H);gr.addColorStop(0,'#1a5030');gr.addColorStop(1,'#236b3d');c.fillStyle=gr;{const t=cam?Math.max(0,hzE):SH?hz:Math.min(hz,pr(0,pin+46)[1]);c.fillRect(0,t,W,H-t)}
  const wa=cur.wind[0],wc=cur.wind[1],ws=Math.hypot(wa,wc),tm=performance.now()/1000;
  if(SH&&ws>=.5){// soft wavy gusts that fade in and out, drifting with the wind
   const n=Math.round(3+ws*1.5),vx=wc*14,vy=-wa*3,l=Math.hypot(vx,vy)||1,ux=vx/l,uy=vy/l,L=26+ws*6;c.lineCap='round';
@@ -860,14 +945,15 @@ function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,FS=full&
   for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,3.5),[a2,b2]=fpt((j+1)/N,3.5);quad([a1,b1,b2,a2],'#2a7d46')}
   for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,0),[a2,b2]=fpt((j+1)/N,0);quad([a1,b1,b2,a2],Math.floor(j/3)%2?'#34965a':'#2f8a4c')}
   if(cur.pond){const w=cur.pond;let z=0,bd=1e9;for(let u=0;u<=1;u+=.05){const f=fairAt(cur,u),dd=Math.hypot(f.x-w.x,f.y-w.y);if(dd<bd){bd=dd;z=f.z}}pond(w.x,w.y,w.rx,w.ry,z,1)}
- }else{
+ }else if(!cam){
  const strip=(ex,ca,cb)=>{const s0=Math.max(y0,FW.y0+.01),s1=pin+4,band=(a,b,col)=>{const l=[],r=[],n=Math.max(2,Math.ceil((b-a)/1.2));for(let i=0;i<=n;i++){const y=a+(b-a)*i/n,[m,w]=FW.at(y),e=w+ex*Math.min(1,w/4),p=pr(m-e,y),q=pr(m+e,y);if(p&&q){l.push(p);r.unshift(q)}}c.fillStyle=col;c.beginPath();[...l,...r].forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.fill()};
   band(s0,s1,ca);if(ca!=cb)for(let k=Math.floor(s0/18);k*18<s1;k++)if(!(k%2))band(Math.max(s0,k*18),Math.min(s1,k*18+18),cb)};
  strip(2.6,'#27753f','#27753f');strip(0,'#34965a','#2f8a4c')}
- if(!SH&&cur.water){const w=cur.water;betterPond(c,pr,w.x,pin+w.y,w.rx,w.ry,tm)}
+ if(!SH&&!cam&&cur.water){const w=cur.water;betterPond(c,pr,w.x,pin+w.y,w.rx,w.ry,tm)}
  disc(PX,PY,16.5,'#3aa860',EL);disc(PX,PY,14,'#4cc36e',EL);
- const solid=!SH&&D3&&paintLand3(c,W,H,{hz,f,CH,camY,pin,FW,fs:FS});
- if(solid)farDetail(c,W,hz);
+ const solid=!SH&&D3&&paintLand3(c,W,H,{hz,f,CH,camY,pin,FW,fs:FS,cam});
+ if(cam)c.globalAlpha=1-up2; // the standing trees, posts and flag give way to the ones drawn from above
+ if(solid&&hzE>-10)farDetail(c,W,hzE);
  if(SH){// trees: trunk plus a layered crown, far ones first
   const tree=(tr)=>{const b=pr(tr.x,tr.y),t=pr(tr.x,tr.y,tr.h);if(!b||!t)return;const hgt=b[1]-t[1],rw=Math.max(2,tr.r*b[2]);
    c.fillStyle='#4a3424';c.fillRect(b[0]-rw*.12,b[1]-hgt*.35,rw*.24,hgt*.35);
@@ -878,19 +964,22 @@ function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,FS=full&
  if(!SH)for(let n=1,st=D3&&YD?45.72:50,y=st;y<pin-(D3?17:0);n++,y=n*st)for(const sd of[-1,1]){const x=FW.at(y)[0]+sd*(Math.max(8,FW.at(y)[1])+4),v=pr(x,y),t=pr(x,y,1.2);if(v&&t&&solid){if(y-camY<8)continue;const hh=Math.max(5.5,v[2]*1.5),ww=Math.max(2.4,v[2]*.36),Y=n%2,sd2=ww*.42;c.fillStyle='rgba(18,58,30,.5)';c.beginPath();c.ellipse(v[0]+hh*.42,v[1],hh*.46,Math.max(.8,hh*.09),0,0,7);c.fill();c.fillStyle=Y?'#f4f6f2':'#ffd84a';c.fillRect(v[0]-ww/2,v[1]-hh,ww-sd2,hh);c.fillStyle=Y?'#aebab4':'#c99a1c';c.fillRect(v[0]+ww/2-sd2,v[1]-hh,sd2,hh);c.fillStyle=Y?'#fff':'#ffec96';c.fillRect(v[0]-ww/2,v[1]-hh,ww,Math.max(1,hh*.14))}else if(v&&t){c.strokeStyle=y%100?'#fff':'#ffd23f';c.lineWidth=Math.max(1.2,v[2]*.12);c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(t[0],t[1]);c.stroke()}}
  if(!solid)quad([[-1.5,-1],[1.5,-1],[1.5,1],[-1.5,1]],'#5ed17e');
  if(solid)teeKit(c,pr,camY,k);
+ if(cam)c.globalAlpha=1;
  // target line
  if(!SH){c.setLineDash([3,4]);c.strokeStyle='#ffffff40';c.lineWidth=1;const a=pr(0,y0),b=pr(0,pin);if(a&&b){c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([])}
  {// your aim: a bright dashed arrow you can drag sideways
   const A=rad(k>0&&s.aim!=null?s.aim:aimDeg),L=Math.max(pin,40),ex=Math.sin(A)*L,ey=Math.cos(A)*L,a=pr(Math.sin(A)*1.5,Math.cos(A)*1.5),b=pr(ex,ey,EL*.9);
   if(k<=0){const tb=pr(0,0,.25),ts=pr(0,0);if(tb&&ts){c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(ts[0],ts[1],Math.max(3,ts[2]*.35),Math.max(1.2,ts[2]*.12),0,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(tb[0],tb[1],Math.max(3,tb[2]*.25),0,7);c.fill()}}
   if(a&&b){c.setLineDash([6,5]);c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([]);const g=Math.atan2(b[1]-a[1],b[0]-a[0]);c.fillStyle='#fff';c.beginPath();c.moveTo(b[0]+Math.cos(g)*9,b[1]+Math.sin(g)*9);c.lineTo(b[0]+Math.cos(g+2.5)*8,b[1]+Math.sin(g+2.5)*8);c.lineTo(b[0]+Math.cos(g-2.5)*8,b[1]+Math.sin(g-2.5)*8);c.fill()}
-  if(k<=0){const ad=Math.round(aimDeg);c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.roundRect?c.roundRect(W/2-74,H-34,148,24,12):c.rect(W/2-74,H-34,148,24);c.fill();c.fillStyle='#fff';c.font='700 12px Archivo,sans-serif';c.textAlign='center';c.fillText(`Aim ${ad?Math.abs(ad)+'° '+(ad>0?'right':'left'):'straight'}`,W/2,H-18);for(const sd of[-1,1]){const x=W/2+sd*62,y=H-22;c.beginPath();c.moveTo(x+sd*5,y);c.lineTo(x-sd*2,y-5);c.lineTo(x-sd*2,y+5);c.closePath();c.fill()}}
+  if(FS)syncAim();else if(k<=0)aimPill(c,W,H-22)
  }
+ if(cam)c.globalAlpha=1-up2;
  // flag: a little bigger, and it flies harder in more wind
  rangeMarks(c,pr);if(!cur.noFlag){const b=pr(PX,PY,EL);if(b){const h=Math.max(b[2]*2.6,24),sd=wc<-.4?-1:1,A=h*.55,F=h*.32,am=F*(.06+Math.min(1,ws/8)*.14),sag=Math.max(0,1-ws/4)*F,y=b[1]-h;c.fillStyle='#111';c.beginPath();c.ellipse(b[0],b[1],Math.max(1.5,b[2]*.12),Math.max(.8,b[2]*.04),0,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=Math.max(1.3,h*.035);c.beginPath();c.moveTo(b[0],b[1]);c.lineTo(b[0],y);c.stroke();
   const p=(t,v)=>[b[0]+sd*A*t,y+F*v*(1-t*.25)+F*.12*t+sag*t*t+Math.sin(t*4-tm*(2+ws*.6))*am*t];if(D3){const q=[0,.3,.62,1],C=['#ff5a58','#d92f3f','#f5484e'];for(let i=0;i<3;i++){c.fillStyle=C[i];c.beginPath();c.moveTo(...p(q[i],0));c.lineTo(...p(q[i+1]+(i<2?.02:0),0));c.lineTo(...p(q[i+1]+(i<2?.02:0),1));c.lineTo(...p(q[i],1));c.fill()}}else{c.fillStyle='#ff4250';c.beginPath();for(let i=0;i<=10;i++)c.lineTo(...p(i/10,0));for(let i=10;i>=0;i--)c.lineTo(...p(i/10,1));c.fill()}}}
  if(!SH)windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm);
- if(k<=0){windBadge(c,wa,wc,ws);return}
+ if(cam){c.globalAlpha=up2;if(up2>0){mapBits(c,(x,y)=>pr(x,y,moundAt(x,y)*(1-e))||[-999,-999],cam.S,{trees:1,posts:1});mapWind(c,W,H,wa,wc,ws,tm)}c.globalAlpha=1}
+ if(k<=0){if(!FS)windBadge(c,wa,wc,ws);return}
  // shadow on the ground, then the ball's path through the air
  const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=rad(s.dir!=null?s.dir:s.aim||0),E1=ball3(sb,1),
   W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}const[X,Y]=rot(x,y,A);return[X,Y,SH?z+EL*t:z+(D3?moundAt(...rot(E1[0],E1[1],A))*t*t:0)]};
@@ -900,21 +989,21 @@ function render3D(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,FS=full&
  if(FS){const to=fsV!='r'?1:0;fsT=Math.abs(to-fsT)<.04?to:fsT+(to-fsT)*.16;c.globalAlpha=1-fsT}
  const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const v=pr(x,y,air?h:SH?0:moundAt(x,y));if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
  c.lineCap='round';if(!SH)path(false,'rgba(0,0,0,.3)',1.5);
- if(Math.abs(s.drift)>=1){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);path(true,ink('rgba(255,255,255,.55)','rgba(255,255,255,0)'),FS?2:1.4);c.setLineDash([]);pts.length=0;pts.push(...keep)}
- path(true,ink('#ffd23f','rgba(255,210,63,0)'),FS?4:2.4);
+ if(Math.abs(s.drift)>=1){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);const ga=c.globalAlpha;c.globalAlpha=ga*(1-e);path(true,ink('rgba(255,255,255,.55)','rgba(255,255,255,0)'),FS?2:1.4);c.globalAlpha=ga;c.setLineDash([]);pts.length=0;pts.push(...keep)}
+ path(true,ink('#ffd23f','rgba(255,210,63,0)'),FS?4-1.2*e:2.4);
  const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by,SH?(s.hitT!=null&&k>s.hitT?0:EL*k):moundAt(bx,by)),bv=pr(bx,by,bz);
  if(sh){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35),Math.max(.8,sh[2]*.12),0,0,7);c.fill()}
- if(bv){c.fillStyle='#fff';c.beginPath();c.arc(bv[0],bv[1],Math.max(2.2,bv[2]*.3),0,7);c.fill()}
+ if(bv){c.fillStyle='#fff';c.beginPath();c.arc(bv[0],bv[1],mixE(Math.max(2.2,bv[2]*.3),4.4),0,7);c.fill()}
  if(!FS)windBadge(c,wa,wc,ws);
- if(k>=1&&sh){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2)*m,Math.max(2.5,sh[2]*.4)*m,0,0,7);c.stroke()}}else{c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}
+ if(k>=1&&sh){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],mixE(Math.max(6,sh[2]*1.2),9)*m,mixE(Math.max(2.5,sh[2]*.4),9)*m,0,0,7);c.stroke()}}else{c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],mixE(Math.max(6,sh[2]*1.2),9),mixE(Math.max(2.5,sh[2]*.4),9),0,0,7);c.stroke()}}
  if(FS){c.globalAlpha=1;fsMarks(c,pr,W)}}
 // everyone gets the 3D hole. Shaped holes, and phones without WebGL2, get the classic one
 const look3D=()=>!!cur&&!cur.shape&&start3D();
-function renderFlight(cv,s,k,camY){D3=look3D();const map=topView&&cv.id==='fc'&&!full;
+function renderFlight(cv,s,k,camY){D3=look3D();const Z=full&&cv.id==='fc'&&D3?zoomE():0,map=Z>=1||topView&&cv.id==='fc'&&!full;
  if(!D3)return map?renderTop(cv,s,k):renderClassic(cv,s,k,camY);
  if(map)return renderMap(cv,s,k);
  // the camera stays behind the ball, and starts far enough back to see the tee
- if(k>0)camY=Math.min(camY,Math.max(-30,ball3({...s,xm:1},k)[1]-60));const q=Math.max(0,Math.min(1,(camY+30)/70));camY-=10*(1-q*q*(3-2*q));return render3D(cv,s,k,camY)}
+ if(k>0)camY=Math.min(camY,Math.max(-30,ball3({...s,xm:1},k)[1]-60));const q=Math.max(0,Math.min(1,(camY+30)/70));camY-=10*(1-q*q*(3-2*q));return render3D(cv,s,k,camY,Z)}
 function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
  const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=H*(SH?.25:.4),f=W*1.25,CH=SH?20:12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:0;
  const camX=SH&&s.X!=null?s.X*Math.max(0,Math.min(1,(camY+70)/(Math.max(s.Y,1)+70))):0;
@@ -1036,7 +1125,7 @@ function windBadge(c,wa,wc,ws){c.save();c.translate(30,30);c.fillStyle='rgba(0,0
 // the camera starts behind the tee, waits for the ball to climb, then tracks it down the fairway
 const camAt=(s,k)=>{const lx=Math.abs(s.X!=null?s.X:ball3(s,1)[0]),end=cur.shape?Math.max(-30,Math.min(s.Y!=null?s.Y:s.carry,pinXY(cur)[1])*.4-25):Math.max(-30,Math.min(s.carry,cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75),c0=camStart();return c0+(Math.max(end,c0)-c0)*(e*e*(3-2*e))};
 const camStart=()=>cur&&cur.shape?-70:-30;
-let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(full&&((odd^=1)||(fsV=='x'&&fsT==1))))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
+let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(full&&!zooming()&&zTo==zWant()&&((odd^=1)||(fsV=='x'&&fsT==1))))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
 function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3000,t0=performance.now();
  return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);flying--;res()}};requestAnimationFrame(step)})}
@@ -1047,8 +1136,9 @@ const onHomeIdle=()=>view=='home'&&phase=='idle'&&!token&&!document.getElementBy
 let refreshing=false;
 async function refreshHome(){if(refreshing||!online||!onHomeIdle())return;refreshing=true;const b=$('rfb');if(b)b.style.opacity=.4;
  try{if(user){const before=JSON.stringify(mine);await loadMine();const {data:pf}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(pf)profile=pf;
+   if(JSON.stringify(mine)===before&&$('fscount')){const n=await countTxt();if($('fscount'))$('fscount').textContent=n;return}
    if(JSON.stringify(mine)!==before||!$('board')){const y=scrollY;await home();scrollTo(0,y);return}}
-  if($('board'))$('board').innerHTML=await boardBody();else{const y=scrollY;await home();scrollTo(0,y)}}
+  if($('board'))$('board').innerHTML=await boardBody();else if($('fscount')){const n=await countTxt();if($('fscount'))$('fscount').textContent=n}else{const y=scrollY;await home();scrollTo(0,y)}}
  catch(e){}finally{refreshing=false;const x=$('rfb');if(x)x.style.opacity=''}}
 document.addEventListener('click',e=>{if(e.target.closest('#rfb'))refreshHome()});
 let hiddenAt=0;
