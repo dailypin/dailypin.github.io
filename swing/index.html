@@ -59,7 +59,7 @@ html{overscroll-behavior:contain}body{padding:8px 16px 24px}.seg button{padding:
  <p class="note">Tap the graph to jump the replay to that moment.</p>
 </section>
 </main>
-<script src="swing.js?v=5"></script>
+<script src="swing.js?v=7"></script>
 <script src="view.js?v=1"></script>
 <script>
 'use strict';
@@ -141,13 +141,13 @@ function loop(now) { if (playing && A) stepPlay(now); requestAnimationFrame(loop
 requestAnimationFrame(loop);
 addEventListener('resize', () => { if (A) { draw3(); drawTime(); } });
 
-// the game saves the swing it wants shown in dp_swing_view: {rec, club, limit, hand}
+// the game saves the swing it wants shown in dp_swing_view: {rec, club, tune, hand}
 try {
   const v = JSON.parse(localStorage.getItem('dp_swing_view'));
   hand = v.hand || 1; rec = v.rec; A = L.analyze(rec, { hand });
   if (A.error) throw A.error;
   const c = CLUBS.find(c => c[0] === v.club) || CLUBS[4];
-  S = L.shot(A, c[1], { limit: v.limit != null ? v.limit : L.MODEL.faceLimit });
+  S = L.shot(A, c[1], v.tune || {});
   $('note').textContent = `${v.club}, ${hand > 0 ? 'right' : 'left'}-handed. Angles are measured from the line you aimed down.`;
   $('res').hidden = false; renderNums();
   const sc = $('scrub'); sc.min = A.i0; sc.max = Math.min(A.t.length - 1, A.iEnd + 6); sc.value = cur = A.impact.k;
