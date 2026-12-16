@@ -17,10 +17,9 @@
     startFace: 0.8,   // start line = startFace x face + startPath x path
     startPath: 0.2,
     curveK: 1.3,      // sideways curve at landing = curveK x sin(face-to-path) x carry
-    faceLimit: 4,     // game limit: the face error levels off towards this many degrees, so a crazy face can't send the ball miles
-    // The newer "factor" mechanic, tuned in the swing lab. factor null = the game's limit mechanic above.
-    factor: null,     // share of the face error that counts: 0.3 means a face 10 degrees from perfect plays as 3 degrees
-    zone: 0,          // forgiveness zone (degrees): face errors smaller than this count much less, bigger ones count zone/2 less
+    // Forgiveness, as it's a phone, not a club (the game's settings; tuned in the swing lab):
+    factor: 0.4,      // share of the face error that counts: 0.4 means a face 10 degrees from perfect plays as about 3.4 degrees
+    zone: 3,          // forgiveness zone (degrees): face errors smaller than this count much less, bigger ones count zone/2 less
     angleLimit: 0,    // optional soft cap (degrees, 0 = off) on the face error that counts; the path is left alone
     planeW: 0,        // path used = (1 - planeW) x path at impact + planeW x the swing plane's direction (steadier: averaged over the downswing)
   };
@@ -283,28 +282,26 @@
     for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (off(m) > 0) hi = m; else lo = m; }
     return (lo + hi) / 2;
   }
-  // The one game rule on top of the physics: the face error (your face minus the face that would have hit the
-  // target with your path) is softly limited. Small errors pass through almost unchanged, a crazy face levels off,
-  // so the worst miss is capped. The real path still sets the shape, and a bigger limit never gives a smaller miss.
+  // The game rule on top of the physics: the face error (your face minus the face that would have hit the target
+  // with your path) is eased by the forgiveness zone, then only a share of it counts. The real path still sets the shape.
+  // soft: the optional angle limit, a soft cap that levels the counted error off.
   const soft = (x, max) => max > 0 ? max * Math.tanh(x / max) : x;
   // Forgiveness zone: inside zone degrees the counted error grows gently (quadratic), beyond it straight again,
   // joined smoothly. Tiny errors almost vanish; every bigger error is forgiven by zone/2, so worse is still worse.
   const forgive = (e, k, Z) => { const a = Math.abs(e); if (!(Z > 0)) return k * e; return Math.sign(e) * k * (a < Z ? a * a / (2 * Z) : a - Z / 2); };
   const opt = (o, k) => o[k] != null ? o[k] : MODEL[k];
   function shot(A, clubM, o = {}) {
-    const factor = opt(o, 'factor'), planeW = opt(o, 'planeW'), angleLimit = factor != null ? opt(o, 'angleLimit') : 0, zone = opt(o, 'zone');
-    const lim = o.limit != null ? o.limit : MODEL.faceLimit;
+    const factor = opt(o, 'factor'), planeW = opt(o, 'planeW'), angleLimit = opt(o, 'angleLimit'), zone = opt(o, 'zone');
     const eff = Math.min(A.old.power / 0.85, 1.12), carry = clubM * Math.pow(eff, 0.9);
     // path: the clubhead's direction at impact, blended with the swing plane's direction if planeW is set,
     const pathRaw = A.planePath != null ? (1 - planeW) * A.path + planeW * A.planePath : A.path;
     const path = pathRaw, face = A.face;
     const ideal = idealFace(path), error = face - ideal;
-    // factor mechanic: that share of the error counts (then the optional angle limit). Otherwise: the soft face limit.
-    const errorScaled = factor != null ? forgive(error, factor, zone) : error;
-    const errorUsed = factor != null ? soft(errorScaled, angleLimit) : soft(error, lim);
+    // the forgiveness zone eases the error, factor of it counts, then the optional angle limit
+    const errorScaled = forgive(error, factor, zone), errorUsed = soft(errorScaled, angleLimit);
     const oldCurve = Math.sin(A.old.face * D) * carry;
     return Object.assign(flight(ideal + errorUsed, path, carry), {
-      factor, zone, angleLimit, limit: factor != null ? 0 : lim, planeW, pathRaw, pathUsed: path, faceShifted: face,
+      factor, zone, angleLimit, planeW, pathRaw, pathUsed: path, faceShifted: face,
       ideal, error, errorScaled, errorUsed, power: A.old.power, eff, carry,
       raw: flight(A.face, A.path, carry),
       old: { face: A.old.face, curve: oldCurve, side: oldCurve },

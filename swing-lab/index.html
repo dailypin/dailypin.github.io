@@ -388,7 +388,7 @@ function startRange() {
 $('rplay').onclick = startRange;
 $('ghost').onchange = $('ghostRaw').onchange = () => drawRange(performance.now());
 // tuning sliders, kept between visits. They start at the game's settings (the MODEL defaults in swing/swing.js)
-const GAME = { factor: 0.4, zone: 3, planeW: 0, angleLimit: 0 };   // the game's settings (index.html SWING_TUNE)
+const GAME = { factor: L.MODEL.factor, zone: L.MODEL.zone, planeW: L.MODEL.planeW, angleLimit: L.MODEL.angleLimit };   // the game's settings (swing/swing.js MODEL)
 const TUNE_IDS = { factor: 't_factor', zone: 't_zone', planeW: 't_planeW', angleLimit: 't_alim' };
 const toSlider = { factor: v => v * 100, zone: v => v, planeW: v => v * 100, angleLimit: v => v };
 const LIM = () => ({ factor: +$('t_factor').value / 100, zone: +$('t_zone').value, planeW: +$('t_planeW').value / 100, angleLimit: +$('t_alim').value });
