@@ -29,7 +29,7 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="config.js?v=3"></script>
 <script src="swing-guide.js?v=1" defer></script>
-<script src="swing-lab/swing.js?v=4"></script>
+<script src="swing-lab/swing.js?v=3"></script>
 <script src="swing-lab/view.js?v=1"></script>
 </head><body>
 <style>
@@ -197,7 +197,8 @@ async function practiceGo(){if(pracLeft()>0)return begin(true);
  const r=await rewardedAd('Watch a short ad for another practice shot?');
  // no ad available (or an ad blocker): practice isn't scored, so let them have it
  if(r=='granted'||r=='none'){pracBump('extra');begin(true)}else home()}
-/* the swing: every shot is read from the whole swing with swing-lab/swing.js. The ball curves by your face-to-path, softly limited to FACE_LIMIT degrees, starting out on the other side of your aim by half the curve: a phone turns too fast through impact for
+/* the swing: every shot is read from the whole swing with swing-lab/swing.js. The ball starts on your aim and
+   curves by your face-to-path, softly limited to FACE_LIMIT degrees: a phone turns too fast through impact for
    face and path against the target to be steady, but face-to-path is */
 const FACE_LIMIT=4;
 const myHand=()=>LS('dp_hand')=='L'?-1:1;
@@ -220,8 +221,8 @@ function rangeMarks(c,pt){if(!cur||!cur.range)return;c.save();let lastY=1e9;
   const ly=b[1]-h-4;if(Math.abs(ly-lastY)>12){lastY=ly;c.fillStyle='#fff';c.font='700 11px Archivo,sans-serif';c.textAlign='center';c.textBaseline='alphabetic';c.fillText(Math.round(YD?y/.9144:y),b[0],ly)}}
  c.restore()}
 const mapPt=M=>(x,y,z)=>{const v=M(x,y);return[v[0],v[1]-z*5]};
-// the shape in golfer's terms: fade or draw (flipped for left-handers). The start line just mirrors the curve, so it isn't named
-const labShape=(S,h)=>{const f=h*S.faceToPath,a='Straight',b=f>6?'slice':f>1?'fade':f<-6?'hook':f<-1?'draw':'';return b?(a=='Straight'?b[0].toUpperCase()+b.slice(1):`${a} ${b}`):a};
+// the shape in golfer's terms: start line (push or pull) and curve (fade or draw), flipped for left-handers
+const labShape=(S,h)=>{const st=h*S.start,f=h*S.faceToPath,a=st>1.5?'Push':st<-1.5?'Pull':'Straight',b=f>6?'slice':f>1?'fade':f<-6?'hook':f<-1?'draw':'';return b?(a=='Straight'?b[0].toUpperCase()+b.slice(1):`${a} ${b}`):a};
 // every motion reading, so the whole swing can be worked out afterwards
 let mbuf=[],tsSame=null,swArmT=0;
 const recPush=(e,lin)=>{const g=e.accelerationIncludingGravity,a=e.acceleration,r=e.rotationRate,now=performance.now();if(tsSame==null)tsSame=Math.abs(e.timeStamp-now)<1000;
