@@ -58,6 +58,25 @@ body.embed{padding:8px 16px 24px}body.embed .lab,.embed-only{display:none!import
  </details>
 </section>
 
+<section id="tune" class="lab">
+ <h2>Tuning</h2>
+ <p class="note">These change the game's mechanic for this page only. They start at the game's current settings and are remembered on this phone.</p>
+ <label class="note" for="t_planeW" style="display:block;margin-top:10px">Path from the swing plane: <b id="v_planeW"></b></label>
+ <input type="range" id="t_planeW" min="0" max="100" step="5">
+ <p class="note">0%: the path is the club's direction at the moment of impact, which jumps around with timing. 100%: the direction the whole downswing points along (its plane), which is steadier.</p>
+ <label class="note" for="t_faceGain" style="display:block;margin-top:10px">Face sensitivity: <b id="v_faceGain"></b></label>
+ <input type="range" id="t_faceGain" min="10" max="100" step="5">
+ <p class="note">How much a small face error counts. 40% means a 2° error counts as 0.8°. Lower is more forgiving of everyday wobble.</p>
+ <label class="note" for="t_faceFull" style="display:block;margin-top:10px">Full effect from: <b id="v_faceFull"></b></label>
+ <input type="range" id="t_faceFull" min="2" max="30" step="1">
+ <p class="note">Face errors this big or bigger count in full, so a deliberately shut or open face still hooks or slices. Lower makes big shapes easier to hit on purpose.</p>
+ <label class="note" for="lim" style="display:block;margin-top:10px">Face limit: <b id="limv"></b></label>
+ <input type="range" id="lim" min="0" max="30" step="1">
+ <p class="note">The cap on top: however crazy the face, the error levels off towards this. 0 means no cap.</p>
+ <div class="row"><button id="t_reset">Back to the game's settings</button></div>
+ <p class="note" id="t_sum" style="background:var(--chip);border-radius:12px;padding:10px 14px;color:var(--ink)"></p>
+</section>
+
 <section id="res" hidden>
  <p class="note embed-only" id="embNote"></p>
  <p id="demoNote"></p>
@@ -69,13 +88,10 @@ body.embed{padding:8px 16px 24px}body.embed .lab,.embed-only{display:none!import
  <h2>On the range</h2>
  <label class="note" for="club">Club</label>
  <select id="club"></select>
- <label class="note" for="lim" style="display:block;margin-top:12px">Face limit: <b id="limv"></b></label>
- <input type="range" id="lim" min="1" max="20" step="1">
- <p class="note">The one game rule on top of the physics. For your swing path there's a face that would have hit the target; this limits how far your face can be from it. Small errors pass through almost unchanged, a crazy face levels off, so the worst miss is capped. Shape still comes from your real path: in-to-out still draws or hooks, out-to-in still fades or slices. Lower is kinder.</p>
  <canvas id="cr" role="img" aria-label="The shot flying down a driving range, seen from behind the tee" style="margin-top:10px"></canvas>
  <div class="row" style="align-items:center"><button id="rplay">Hit it again</button></div>
- <div class="row"><label class="btn" for="ghostRaw" style="gap:8px;font-size:14px"><input type="checkbox" id="ghostRaw" checked style="width:20px;height:20px;accent-color:var(--blue)"> Without limit</label><label class="btn" for="ghost" style="gap:8px;font-size:14px"><input type="checkbox" id="ghost" style="width:20px;height:20px;accent-color:var(--gold)"> Current game</label></div>
- <p class="note">Same swing, same model as the numbers: no wind and no randomness. The flag is at the club's full distance. The blue ball is the same swing with no limit (pure physics); the grey one is where the current game would send it.</p>
+ <div class="row"><label class="btn" for="ghostRaw" style="gap:8px;font-size:14px"><input type="checkbox" id="ghostRaw" checked style="width:20px;height:20px;accent-color:var(--blue)"> Pure physics</label><label class="btn" for="ghost" style="gap:8px;font-size:14px"><input type="checkbox" id="ghost" style="width:20px;height:20px;accent-color:var(--gold)"> Old mechanic</label></div>
+ <p class="note">Same swing, same model as the numbers: no wind and no randomness. The flag is at the club's full distance. The blue ball is the same swing with none of the tuning (pure physics); the grey one is where the old twist-only mechanic would send it.</p>
  </div>
 
  <h2>Replay</h2>
@@ -92,8 +108,8 @@ body.embed{padding:8px 16px 24px}body.embed .lab,.embed-only{display:none!import
 
  <h2>How the shot was worked out</h2>
  <div class="lab"><p class="note">Using the club picked on the range above.</p>
- <canvas id="cf" role="img" aria-label="Ball flight from above: new model and current game" style="margin-top:10px"></canvas>
- <div class="key-list"><span><i style="background:var(--gold)"></i>New model (face and path)</span><span><i style="background:var(--dim)"></i>Current game (twist only)</span><span>Sideways distances drawn ×3</span></div></div>
+ <canvas id="cf" role="img" aria-label="Ball flight from above: tuned mechanic and old mechanic" style="margin-top:10px"></canvas>
+ <div class="key-list"><span><i style="background:var(--gold)"></i>Face and path, with the tuning</span><span><i style="background:var(--dim)"></i>Old mechanic (twist only)</span><span>Sideways distances drawn ×3</span></div></div>
  <ol id="steps"></ol>
 
  <div class="lab">
@@ -240,15 +256,17 @@ function renderNums() {
   const h = hand, S = L.shot(A, CLUBS[+$('club').value || 4][1], LIM());
   const cards = [
     ['Swing path', dirWord(h * A.path, 'in-to-out', 'out-to-in'), 'Which way the club was travelling at impact', true],
+    ['Swing plane direction', dirWord(h * A.planePath, 'in-to-out', 'out-to-in'), 'Which way the whole downswing pointed. Steadier than the path at impact'],
+    ['Path used', dirWord(h * S.pathUsed, 'in-to-out', 'out-to-in'), `${Math.round(S.planeW * 100)}% from the swing plane`, true],
     ['Face to target', dirWord(h * A.face, 'open', 'closed'), 'Where the face pointed at impact. Mostly sets the start line', true],
     ['Face to path', dirWord(h * A.faceToPath, 'open', 'closed'), 'Open to the path curves it away (fade), closed curves it in (draw)', true],
-    ['Face error', dirWord(h * S.errorUsed, 'open', 'closed'), `How far the face was from the ${dirWord(h * S.ideal, 'open', 'closed')} that would hit the target. Measured ${dirWord(h * S.error, 'open', 'closed')}, limited towards ${S.limit}°`, true],
-    ['Shot shape', shapeName(S), `With the face limit. Without: ${shapeName(S.raw).toLowerCase()}`],
+    ['Face error', dirWord(h * S.errorUsed, 'open', 'closed'), `How far the face was from the ${dirWord(h * S.ideal, 'open', 'closed')} that would hit the target. Measured ${dirWord(h * S.error, 'open', 'closed')}${S.faceGain < 1 ? `, ${dirWord(h * S.errorSensed, 'open', 'closed')} after sensitivity` : ''}${S.limit > 0 ? `, limited towards ${S.limit}°` : ''}`, true],
+    ['Shot shape', shapeName(S), `With the tuning. Pure physics: ${shapeName(S.raw).toLowerCase()}`],
     ['Club speed', `${(A.clubSpeed * (YD ? 2.237 : 3.6)).toFixed(0)} ${YD ? 'mph' : 'km/h'}`, 'At the end of a 1 m virtual club'],
     ['Swing plane', `${A.planeAngle.toFixed(0)}°`, 'Tilt of the swing from the ground'],
     ['Attack angle', dirWord(A.attack, 'up', 'down'), 'Clubhead moving up or down at impact'],
     ['Twist on the way down', `${fmt(Math.abs(A.twist), 0)}°`, 'Roll about the shaft from the top to impact'],
-    ['Power (game formula)', `${(A.old.power * 100).toFixed(0)}%`, 'Unchanged from the current game'],
+    ['Power (game formula)', `${(A.old.power * 100).toFixed(0)}%`, 'Same formula as the game'],
   ];
   $('nums').innerHTML = cards.map(([k, v, s, key]) => `<div class="card${key ? ' key' : ''}"><span>${k}</span><b>${v}</b><span>${s}</span></div>`).join('');
 }
@@ -316,13 +334,14 @@ function renderShot() {
   const deg = v => `${fmt(v)}°`;
   const sideOf = m => Math.abs(toU(m)) < 0.5 ? 'on the target line' : `${side(m)} of the target line`;
   $('steps').innerHTML = [
-    `<b>Power:</b> peak acceleration ${A.old.peakAccel.toFixed(1)} m/s² and peak spin ${A.old.peakSpin.toFixed(0)}°/s give power ${(S.power * 100).toFixed(0)}% (the current game's formula). Carry = ${cn} ${d(cd)} × (power ÷ 85%)<sup>0.9</sup>, capped at 112% = <b>${d(S.carry)}</b>.`,
-    `<b>Face limit:</b> with a ${deg(A.path)} path, a face of ${deg(S.ideal)} would have finished on the target line. Your face (${deg(A.face)}) was ${deg(S.error)} from that, which levels off towards ${S.limit}° = <b>${deg(S.errorUsed)}</b>. So the face the game uses is ${deg(S.face)}.`,
-    `<b>Start line:</b> ${M.startFace} × face (${deg(S.face)}) + ${M.startPath} × path (${deg(A.path)}) = ${deg(S.start)}, so by landing the ball would be ${sideOf(S.startSide)} if it didn't curve.`,
+    `<b>Power:</b> peak acceleration ${A.old.peakAccel.toFixed(1)} m/s² and peak spin ${A.old.peakSpin.toFixed(0)}°/s give power ${(S.power * 100).toFixed(0)}% (the game's formula). Carry = ${cn} ${d(cd)} × (power ÷ 85%)<sup>0.9</sup>, capped at 110% in the game = <b>${d(S.carry)}</b>.`,
+    `<b>Path:</b> ${S.planeW ? `${100 - Math.round(S.planeW * 100)}% of the path at impact (${deg(A.path)}) + ${Math.round(S.planeW * 100)}% of the swing plane's direction (${deg(A.planePath)}) = <b>${deg(S.pathUsed)}</b>.` : `the club's direction at impact, <b>${deg(A.path)}</b> (the swing plane points ${deg(A.planePath)}, not used).`}`,
+    `<b>Face:</b> with that path, a face of ${deg(S.ideal)} would have finished on the target line. Your face (${deg(A.face)}) was ${deg(S.error)} from that.${S.faceGain < 1 ? ` At ${Math.round(S.faceGain * 100)}% sensitivity, easing to full at ${S.faceFull}°, that counts as ${deg(S.errorSensed)}.` : ''}${S.limit > 0 ? ` The ${S.limit}° limit levels it off to <b>${deg(S.errorUsed)}</b>.` : ` No limit: <b>${deg(S.errorUsed)}</b>.`} So the face used is ${deg(S.face)}.`,
+    `<b>Start line:</b> ${M.startFace} × face (${deg(S.face)}) + ${M.startPath} × path (${deg(S.pathUsed)}) = ${deg(S.start)}, so by landing the ball would be ${sideOf(S.startSide)} if it didn't curve.`,
     `<b>Curve:</b> ${M.curveK} × sin(face-to-path ${deg(S.faceToPath)}) × carry = ${side(S.curve)}.`,
-    `<b>Finish (new model):</b> ${sideOf(S.side)}, carrying ${d(S.carry)}. Shape: ${shapeName(S).toLowerCase()}. With no face limit it would finish ${sideOf(S.raw.side)}.`,
-    `<b>Current game, same swing:</b> twist ${A.old.twist.toFixed(0)}° × 0.045 = face ${deg(A.old.face)} (limited to ±5°), curving it ${side(S.old.curve)}. It has no start line, so every shot starts at the target. Note the game’s twist reading (gamma) is really spin about the screen axis, which is mostly the swing itself, not twist about the shaft.`,
-    `Angles here are + for right of target. In the game, wind, ±3% carry and a random face wobble of ±1° (more when over-swinging) go on top. They're left out here so you only see the swing.`,
+    `<b>Finish:</b> ${sideOf(S.side)}, carrying ${d(S.carry)}. Shape: ${shapeName(S).toLowerCase()}. With none of the tuning (pure physics) it would finish ${sideOf(S.raw.side)}.`,
+    `<b>Old mechanic, same swing:</b> twist ${A.old.twist.toFixed(0)}° × 0.045 = face ${deg(A.old.face)} (limited to ±5°), curving it ${side(S.old.curve)}. It has no start line, so every shot starts at the target. Note the game’s twist reading (gamma) is really spin about the screen axis, which is mostly the swing itself, not twist about the shaft.`,
+    `Angles here are + for right of target. In the game, wind and ±3% carry go on top. They're left out here so you only see the swing.`,
   ].map(s => `<li>${s}</li>`).join('');
   drawFlight(S, cd);
 }
@@ -368,12 +387,26 @@ function startRange() {
 }
 $('rplay').onclick = startRange;
 $('ghost').onchange = $('ghostRaw').onchange = () => drawRange(performance.now());
-// face limit, kept between visits
-const LIM = () => ({ limit: +$('lim').value });
-try { $('lim').value = localStorage.getItem('lab_lim') ?? L.MODEL.faceLimit; } catch (e) { $('lim').value = L.MODEL.faceLimit; }
-const limLabel = () => { const S = A && L.shot(A, CLUBS[+$('club').value || 4][1], LIM()); $('limv').textContent = $('lim').value + '°' + (S ? ` (misses level off around ${toU(S.worst).toFixed(0)} ${UNIT} with this club and swing)` : ''); };
+// tuning sliders, kept between visits. They start at the game's settings (the MODEL defaults in swing/swing.js)
+const GAME = { planeW: L.MODEL.planeW, faceGain: L.MODEL.faceGain, faceFull: L.MODEL.faceFull, limit: L.MODEL.faceLimit };
+const TUNE_IDS = { planeW: 't_planeW', faceGain: 't_faceGain', faceFull: 't_faceFull', limit: 'lim' };
+const toSlider = { planeW: v => v * 100, faceGain: v => v * 100, faceFull: v => v, limit: v => v };
+const LIM = () => ({ planeW: +$('t_planeW').value / 100, faceGain: +$('t_faceGain').value / 100, faceFull: +$('t_faceFull').value, limit: +$('lim').value });
+function setTune(t) { for (const k in TUNE_IDS) $(TUNE_IDS[k]).value = toSlider[k](t[k] != null ? t[k] : GAME[k]); }
+try { setTune(JSON.parse(localStorage.getItem('lab_tune') || 'null') || { limit: +(localStorage.getItem('lab_lim') ?? GAME.limit) }); } catch (e) { setTune(GAME); }
+const limLabel = () => {
+  const t = LIM(), S = A && L.shot(A, CLUBS[+$('club').value || 4][1], t);
+  $('v_planeW').textContent = Math.round(t.planeW * 100) + '%';
+  $('v_faceGain').textContent = Math.round(t.faceGain * 100) + '%' + (t.faceGain >= 1 ? ' (no change)' : '');
+  $('v_faceFull').textContent = t.faceFull + '°' + (t.faceGain >= 1 ? ' (only matters below 100% sensitivity)' : '');
+  $('limv').textContent = t.limit ? t.limit + '°' + (S ? ` (misses level off around ${toU(S.worst).toFixed(0)} ${UNIT} with this club and swing)` : '') : 'off';
+  const same = Object.keys(GAME).every(k => Math.abs(t[k] - GAME[k]) < 1e-6);
+  $('t_sum').innerHTML = `<b>Your settings:</b> path from swing plane ${Math.round(t.planeW * 100)}%, face sensitivity ${Math.round(t.faceGain * 100)}%, full effect from ${t.faceFull}°, face limit ${t.limit ? t.limit + '°' : 'off'}.${same ? ' These are the game\'s settings.' : ' Tell Claude these numbers to put them in the game.'}`;
+};
 limLabel();
-$('lim').oninput = () => { limLabel(); try { localStorage.setItem('lab_lim', $('lim').value); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
+const onTune = () => { limLabel(); try { localStorage.setItem('lab_tune', JSON.stringify(LIM())); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
+for (const id of Object.values(TUNE_IDS)) $(id).oninput = onTune;
+$('t_reset').onclick = () => { setTune(GAME); onTune(); };
 // where the ball is a share u of the way through its flight (metres: x right, y down the range, z up)
 function ballAt(u, which) {
   const S = rng.S, F = which === 'old' ? null : which === 'raw' ? S.raw : S;
@@ -432,7 +465,7 @@ function drawRange(now) {
     x.fillText(`Carry ${toU(S.carry).toFixed(0)} ${UNIT}, ${side(S.side)}`, 12, 42);
     let ly = 61;
     if ($('ghostRaw').checked) { x.fillStyle = '#7fb7ff'; x.fillText(`No limit: ${side(S.raw.side)}`, 12, ly); ly += 18; }
-    if ($('ghost').checked) { x.fillStyle = '#a6c9b1'; x.fillText(`Current game: ${side(S.old.side)}`, 12, ly); }
+    if ($('ghost').checked) { x.fillStyle = '#a6c9b1'; x.fillText(`Old mechanic: ${side(S.old.side)}`, 12, ly); }
   }
   if (u >= 1) rng.on = false;
 }
@@ -444,7 +477,7 @@ if (EMBED) {
     hand = v.hand || 1;
     if (!$('club').options.length) CLUBS.forEach(([n, d], i) => $('club').add(new Option(`${n} (${toU(d).toFixed(0)} ${UNIT})`, i)));
     const ci = CLUBS.findIndex(c => c[0] === v.club); $('club').value = ci < 0 ? 4 : ci;
-    $('lim').value = v.limit != null ? v.limit : L.MODEL.faceLimit;
+    setTune({ ...GAME, limit: v.limit != null ? v.limit : GAME.limit });
     $('embNote').textContent = `${v.club}, ${hand > 0 ? 'right' : 'left'}-handed. Angles are measured from the line you aimed down. The shot steps use the game's ${$('lim').value}° face limit and leave out the wind.`;
     show(v.rec);
   } catch (e) { document.querySelector('main').innerHTML = '<p>No swing to show yet. Hit a shot on the driving range first.</p>'; }

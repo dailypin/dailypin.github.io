@@ -18,6 +18,10 @@
     startPath: 0.2,
     curveK: 1.3,      // sideways curve at landing = curveK x sin(face-to-path) x carry
     faceLimit: 4,     // game limit: the face error levels off towards this many degrees, so a crazy face can't send the ball miles
+    // The settings below start at "off", so the game plays exactly as before until they're tuned in the swing lab.
+    planeW: 0,        // path used = (1 - planeW) x path at impact + planeW x the swing plane's direction (steadier: averaged over the downswing)
+    faceGain: 1,      // face sensitivity for small face errors: 0.4 means a 2 degree error counts as 0.8
+    faceFull: 10,     // face errors this big (degrees) and bigger count in full, so an exaggerated face still hooks or slices
   };
 
   /* ---------- vectors ---------- */
@@ -238,6 +242,9 @@
     const faceToPath = wrap(face - path);
     const attack = Math.atan2(vI[2], Math.hypot(vI[0], vI[1])) / D;
     const planeAngle = Math.acos(Math.min(1, Math.abs(nrm[2]))) / D;
+    // the swing plane's direction along the ground: where the plane meets the ground, pointed towards the target
+    let planePath = hAng(cross(nrm, [0, 0, 1]));
+    if (planePath > 90) planePath -= 180; else if (planePath < -90) planePath += 180;
     let twist = 0;
     for (let i = iTop + 1; i < k; i++) twist += roll[i] * (t[i] - t[i - 1]) / 1000;
     twist += roll[k] * (tI - t[k - 1]) / 1000;
@@ -254,7 +261,7 @@
 
     return {
       t, s: sW, f: fW, speed, roll, lin, n: nrm, i0, iStart, iTop, iPk, iEnd, impact: { k, frac, t: tI, s: sI, f: fI, v: vI, found: impactFound },
-      path, face, faceToPath, attack, planeAngle, twist,
+      path, planePath, face, faceToPath, attack, planeAngle, twist,
       clubSpeed: len(vI), spinAtImpact: len(sub(wI, mul(sI, dot(wI, sI)))) / D,
       returnErr: angBetween(sI, s0), maxSpin, check, targetFromScreen, s0, f0,
     };
@@ -279,16 +286,23 @@
   // target with your path) is softly limited. Small errors pass through almost unchanged, a crazy face levels off,
   // so the worst miss is capped. The real path still sets the shape, and a bigger limit never gives a smaller miss.
   const soft = (x, max) => max > 0 ? max * Math.tanh(x / max) : x;
+  // Face sensitivity: small face errors are scaled down by gain, and the scaling eases off so that at full
+  // degrees and beyond an error counts in full. So everyday wobble matters less, a deliberate big face still bends it.
+  const sense = (x, gain, full) => { const a = Math.abs(x); if (gain >= 1 || !(full > 0) || a >= full) return x; return Math.sign(x) * a * (gain + (1 - gain) * a / full); };
+  const opt = (o, k) => o[k] != null ? o[k] : MODEL[k];
   function shot(A, clubM, o = {}) {
-    const limit = o.limit != null ? o.limit : MODEL.faceLimit;
+    const limit = opt(o, 'faceLimit') , planeW = opt(o, 'planeW'), faceGain = opt(o, 'faceGain'), faceFull = opt(o, 'faceFull');
+    const lim = o.limit != null ? o.limit : limit;
     const eff = Math.min(A.old.power / 0.85, 1.12), carry = clubM * Math.pow(eff, 0.9);
-    const ideal = idealFace(A.path), error = A.face - ideal, errorUsed = soft(error, limit);
+    // path: mostly the clubhead's direction at impact, with a share of the swing plane's direction if planeW is set
+    const path = A.planePath != null ? (1 - planeW) * A.path + planeW * A.planePath : A.path;
+    const ideal = idealFace(path), error = A.face - ideal, errorSensed = sense(error, faceGain, faceFull), errorUsed = soft(errorSensed, lim);
     const oldCurve = Math.sin(A.old.face * D) * carry;
-    return Object.assign(flight(ideal + errorUsed, A.path, carry), {
-      limit, ideal, error, errorUsed, power: A.old.power, eff, carry,
+    return Object.assign(flight(ideal + errorUsed, path, carry), {
+      limit: lim, planeW, faceGain, faceFull, pathUsed: path, ideal, error, errorSensed, errorUsed, power: A.old.power, eff, carry,
       raw: flight(A.face, A.path, carry),
       // the biggest miss this limit allows with this club, for the label
-      worst: Math.abs(flight(limit, 0, carry).side),
+      worst: Math.abs(flight(lim > 0 ? lim : 60, 0, carry).side),
       old: { face: A.old.face, curve: oldCurve, side: oldCurve },
     });
   }
