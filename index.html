@@ -29,7 +29,7 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="config.js?v=3"></script>
 <script src="swing-guide.js?v=1" defer></script>
-<script src="swing/swing.js?v=5"></script>
+<script src="swing/swing.js?v=6"></script>
 <script src="swing/view.js?v=1"></script>
 </head><body>
 <style>
@@ -206,8 +206,10 @@ const adsReady=()=>!!(cfg.ads_on&&C.adUnit);
 // warming up happens on the driving range now (practice holes are gone)
 const rangeBtn=()=>`<button id="rng">Driving range <small style="font-weight:400;color:var(--dim)">(${rangeLeft()} balls left today)</small></button>`;
 /* the swing: every shot is read from the whole swing with swing/swing.js (path and face at impact).
-   The face is limited to FACE_LIMIT degrees from the face that would have hit the target, as it's a phone, not a club */
-const FACE_LIMIT=4;
+   As it's a phone, not a club, only part of the face error counts: the error is how far the face was from the face that
+   would have hit the target with your path. 40% of it counts, and errors under the 4 degree forgiveness zone count much less.
+   Tuned in the swing lab. */
+const SWING_TUNE={factor:.4,zone:4,planeW:0,angleLimit:0};
 const myHand=()=>LS('dp_hand')=='L'?-1:1;
 const handBtn=()=>`<button id="hd" style="min-height:40px;font-size:14px">${myHand()>0?'Right-handed':'Left-handed'} <small style="font-weight:400;color:var(--dim)">· tap to switch</small></button>`;
 // driving range: 20 balls a day, flat, no wind, targets every 50
@@ -659,10 +661,10 @@ async function shoot(){phase='result';
  const[cn,cd]=bag()[club],w=cur.wind,p=swingPower(sw),eff=Math.min(p/.85,1.1),over=Math.max(0,p-1);
  const carry=cd*Math.pow(eff,.9)*(1+w[0]*.012)*(1+(Math.random()*2-1)*.03);
  // new swing: start line and curve from your path and face at impact. If the swing couldn't be followed, the old twist reading
- const S=NEW?SwingLab.shot(SA,cd,{limit:FACE_LIMIT}):null,start=NEW?S.start:0,dir=aimDeg+start,
+ const S=NEW?SwingLab.shot(SA,cd,SWING_TUNE):null,start=NEW?S.start:0,dir=aimDeg+start,
   face=NEW?S.faceToPath:Math.max(-5,Math.min(5,sw.atPk[2]*.045+(Math.random()*2-1)*(1+over*5))),
   curve=NEW?S.curve*carry/(S.carry||carry):Math.sin(face*Math.PI/180)*carry,drift=w[1]*carry/40;
- const view=NEW?{rec:SA.rec,club:cn,limit:FACE_LIMIT,hand:SA.rec.hand}:null;
+ const view=NEW?{rec:SA.rec,club:cn,tune:SWING_TUNE,hand:SA.rec.hand}:null;
  const side=curve+drift,long=carry-cur.pin;let d=Math.hypot(long,side);const s={distance:d,club:cn,carry,long,side,curve,drift,face,water:false};
  if(NEW)Object.assign(s,{shapeTxt:labShape(S,SA.rec.hand),start});
  // the shot flies along your aim plus its start line, measured to the pin straight ahead (the range too)

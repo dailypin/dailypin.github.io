@@ -59,7 +59,7 @@ html{overscroll-behavior:contain}body{padding:8px 16px 24px}.seg button{padding:
  <p class="note">Tap the graph to jump the replay to that moment.</p>
 </section>
 </main>
-<script src="swing.js?v=5"></script>
+<script src="swing.js?v=6"></script>
 <script src="view.js?v=1"></script>
 <script>
 'use strict';
@@ -147,7 +147,7 @@ try {
   hand = v.hand || 1; rec = v.rec; A = L.analyze(rec, { hand });
   if (A.error) throw A.error;
   const c = CLUBS.find(c => c[0] === v.club) || CLUBS[4];
-  S = L.shot(A, c[1], { limit: v.limit != null ? v.limit : L.MODEL.faceLimit });
+  S = L.shot(A, c[1], v.tune || { limit: v.limit != null ? v.limit : L.MODEL.faceLimit });
   $('note').textContent = `${v.club}, ${hand > 0 ? 'right' : 'left'}-handed. Angles are measured from the line you aimed down.`;
   $('res').hidden = false; renderNums();
   const sc = $('scrub'); sc.min = A.i0; sc.max = Math.min(A.t.length - 1, A.iEnd + 6); sc.value = cur = A.impact.k;

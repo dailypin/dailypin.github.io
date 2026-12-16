@@ -60,7 +60,7 @@ body.embed{padding:8px 16px 24px}body.embed .lab,.embed-only{display:none!import
 
 <section id="tune" class="lab">
  <h2>Tuning</h2>
- <p class="note">How it works: from your path the lab works out the face that would have finished on the target line. How far your face was from that is the error, and only a share of it counts. These only change this page, and are remembered on this phone. The game still uses its old 4° face limit until you send me your numbers.</p>
+ <p class="note">How it works: from your path the lab works out the face that would have finished on the target line. How far your face was from that is the error, and only a share of it counts. These only change this page, and are remembered on this phone. They start at the game's settings.</p>
  <label class="note" for="t_factor" style="display:block;margin-top:10px">Face error counts: <b id="v_factor"></b></label>
  <input type="range" id="t_factor" min="0" max="100" step="5">
  <p class="note">30% means a face 10° from perfect plays as 3°. Lower is more forgiving. Bigger mistakes always cost more, and the curve you swing (face to path) still decides draw or fade.</p>
@@ -73,7 +73,7 @@ body.embed{padding:8px 16px 24px}body.embed .lab,.embed-only{display:none!import
  <label class="note" for="t_alim" style="display:block;margin-top:10px">Angle limit: <b id="v_alim"></b></label>
  <input type="range" id="t_alim" min="0" max="30" step="1">
  <p class="note">Optional cap: past this, a bigger face mistake barely adds more miss. Keep it off, or at 10° or more: low values let huge swings off lightly. 0 means off.</p>
- <div class="row"><button id="t_reset">Back to the starting settings</button></div>
+ <div class="row"><button id="t_reset">Back to the game's settings</button></div>
  <p class="note" id="t_sum" style="background:var(--chip);border-radius:12px;padding:10px 14px;color:var(--ink)"></p>
 </section>
 
@@ -388,22 +388,22 @@ function startRange() {
 $('rplay').onclick = startRange;
 $('ghost').onchange = $('ghostRaw').onchange = () => drawRange(performance.now());
 // tuning sliders, kept between visits. They start at the game's settings (the MODEL defaults in swing/swing.js)
-const GAME = { factor: 0.3, zone: 6, planeW: 0, angleLimit: 0 };
+const GAME = { factor: 0.4, zone: 4, planeW: 0, angleLimit: 0 };   // the game's settings (index.html SWING_TUNE)
 const TUNE_IDS = { factor: 't_factor', zone: 't_zone', planeW: 't_planeW', angleLimit: 't_alim' };
 const toSlider = { factor: v => v * 100, zone: v => v, planeW: v => v * 100, angleLimit: v => v };
 const LIM = () => ({ factor: +$('t_factor').value / 100, zone: +$('t_zone').value, planeW: +$('t_planeW').value / 100, angleLimit: +$('t_alim').value });
 function setTune(t) { for (const k in TUNE_IDS) $(TUNE_IDS[k]).value = toSlider[k](t[k] != null ? t[k] : GAME[k]); }
-try { setTune(JSON.parse(localStorage.getItem('lab_tune3') || 'null') || GAME); } catch (e) { setTune(GAME); }
+try { setTune(JSON.parse(localStorage.getItem('lab_tune4') || 'null') || GAME); } catch (e) { setTune(GAME); }
 const limLabel = () => {
   const t = LIM();
   $('v_factor').textContent = Math.round(t.factor * 100) + '%';
   $('v_zone').textContent = t.zone ? t.zone + '°' : 'off';
   $('v_planeW').textContent = Math.round(t.planeW * 100) + '%';
   $('v_alim').textContent = t.angleLimit ? t.angleLimit + '°' : 'off';
-  $('t_sum').innerHTML = `<b>Your settings:</b> face error counts ${Math.round(t.factor * 100)}%, forgiveness zone ${t.zone ? t.zone + '°' : 'off'}, path from swing plane ${Math.round(t.planeW * 100)}%, angle limit ${t.angleLimit ? t.angleLimit + '°' : 'off'}. Tell Claude these numbers to put them in the game.`;
+  $('t_sum').innerHTML = `<b>Your settings:</b> face error counts ${Math.round(t.factor * 100)}%, forgiveness zone ${t.zone ? t.zone + '°' : 'off'}, path from swing plane ${Math.round(t.planeW * 100)}%, angle limit ${t.angleLimit ? t.angleLimit + '°' : 'off'}. ${Object.keys(GAME).every(k => Math.abs(t[k] - GAME[k]) < 1e-6) ? ' These are the game\'s settings.' : ' Tell Claude these numbers to put them in the game.'}`;
 };
 limLabel();
-const onTune = () => { limLabel(); try { localStorage.setItem('lab_tune3', JSON.stringify(LIM())); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
+const onTune = () => { limLabel(); try { localStorage.setItem('lab_tune4', JSON.stringify(LIM())); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
 for (const id of Object.values(TUNE_IDS)) $(id).oninput = onTune;
 $('t_reset').onclick = () => { setTune(GAME); onTune(); };
 // where the ball is a share u of the way through its flight (metres: x right, y down the range, z up)
