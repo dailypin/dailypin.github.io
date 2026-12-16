@@ -19,6 +19,7 @@
     curveK: 1.3,      // sideways curve at landing = curveK x sin(face-to-path) x carry
     faceLimit: 4,     // game limit: the face error levels off towards this many degrees, so a crazy face can't send the ball miles
     // The settings below start at "off", so the game plays exactly as before until they're tuned in the swing lab.
+    pathLimit: 0,     // soft cap on the swing path (degrees, 0 = off): a wild path levels off so the face limit can't rescue it
     planeW: 0,        // path used = (1 - planeW) x path at impact + planeW x the swing plane's direction (steadier: averaged over the downswing)
     faceGain: 1,      // face sensitivity for small face errors: 0.4 means a 2 degree error counts as 0.8
     faceFull: 10,     // face errors this big (degrees) and bigger count in full, so an exaggerated face still hooks or slices
@@ -291,15 +292,19 @@
   const sense = (x, gain, full) => { const a = Math.abs(x); if (gain >= 1 || !(full > 0) || a >= full) return x; return Math.sign(x) * a * (gain + (1 - gain) * a / full); };
   const opt = (o, k) => o[k] != null ? o[k] : MODEL[k];
   function shot(A, clubM, o = {}) {
-    const limit = opt(o, 'faceLimit') , planeW = opt(o, 'planeW'), faceGain = opt(o, 'faceGain'), faceFull = opt(o, 'faceFull');
+    const limit = opt(o, 'faceLimit') , planeW = opt(o, 'planeW'), faceGain = opt(o, 'faceGain'), faceFull = opt(o, 'faceFull'), pathLimit = opt(o, 'pathLimit');
     const lim = o.limit != null ? o.limit : limit;
     const eff = Math.min(A.old.power / 0.85, 1.12), carry = clubM * Math.pow(eff, 0.9);
     // path: mostly the clubhead's direction at impact, with a share of the swing plane's direction if planeW is set
-    const path = A.planePath != null ? (1 - planeW) * A.path + planeW * A.planePath : A.path;
-    const ideal = idealFace(path), error = A.face - ideal, errorSensed = sense(error, faceGain, faceFull), errorUsed = soft(errorSensed, lim);
+    // path limit: soft-cap both path readings; the face moves with the path so the face-to-path you made is kept
+    const pImp = soft(A.path, pathLimit), pPlane = A.planePath != null ? soft(A.planePath, pathLimit) : null;
+    const pathRaw = pPlane != null ? (1 - planeW) * A.path + planeW * A.planePath : A.path;
+    const path = pPlane != null ? (1 - planeW) * pImp + planeW * pPlane : pImp;
+    const face = A.face + (pImp - A.path);
+    const ideal = idealFace(path), error = face - ideal, errorSensed = sense(error, faceGain, faceFull), errorUsed = soft(errorSensed, lim);
     const oldCurve = Math.sin(A.old.face * D) * carry;
     return Object.assign(flight(ideal + errorUsed, path, carry), {
-      limit: lim, planeW, faceGain, faceFull, pathUsed: path, ideal, error, errorSensed, errorUsed, power: A.old.power, eff, carry,
+      limit: lim, pathLimit, pathRaw, faceShifted: face, planeW, faceGain, faceFull, pathUsed: path, ideal, error, errorSensed, errorUsed, power: A.old.power, eff, carry,
       raw: flight(A.face, A.path, carry),
       // the biggest miss this limit allows with this club, for the label
       worst: Math.abs(flight(lim > 0 ? lim : 60, 0, carry).side),
