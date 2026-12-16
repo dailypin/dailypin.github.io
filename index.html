@@ -62,7 +62,9 @@ h2{font:22px/1.1 'Archivo Black',sans-serif;margin:18px 0 4px}
 table{width:100%;border-collapse:collapse}td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}td:first-child{width:2.2em;color:var(--dim);text-align:left}td.n{text-align:left;overflow:hidden;text-overflow:ellipsis;max-width:0;width:100%}
 tr.me td{color:var(--gold);font-weight:800}
 tr.tap{cursor:pointer}tr.tap td.n::after{content:' ▶';color:var(--dim);font-size:11px}
-#pv{position:fixed;inset:0;z-index:9;background:rgba(6,20,12,.92);display:flex;align-items:center;justify-content:center;padding:16px}
+#pv{position:fixed;inset:0;z-index:9;background:rgba(6,20,12,.92);display:flex;align-items:center;justify-content:center;padding:max(16px,calc(env(safe-area-inset-top) + 8px)) 16px max(16px,calc(env(safe-area-inset-bottom) + 8px))}
+/* the swing analysis: the title and close button stay put and the page inside scrolls, whatever the phone's height */
+#pv .bx.sw{width:min(720px,100%);height:min(900px,100%);padding:0;gap:0;text-align:left;overflow:hidden}.sw .hd{flex:none;display:flex;justify-content:space-between;align-items:center;padding:6px 6px 6px 16px;border-bottom:1px solid var(--line)}.sw iframe{flex:1 1 0;min-height:0;width:100%;border:0;display:block}
 #pv .bx{background:var(--bg);border-radius:20px;padding:16px;width:min(380px,100%);box-shadow:0 0 0 2px var(--line);display:flex;flex-direction:column;gap:8px;text-align:center}
 #pv h2{margin:0}#pv p{margin:0;color:var(--dim)}
 .howto{position:fixed;inset:0;z-index:9;background:rgba(6,20,12,.88);display:flex;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));overflow:auto}
@@ -240,7 +242,7 @@ const swingRead=()=>{if(!window.SwingLab)return{error:'The swing maths didn\'t l
 const daySwing=()=>{try{const v=JSON.parse(LS('dp_swing_day')||'null');return v&&v.day==DAY?v:null}catch(e){return null}};
 // the full swing analysis (the swing lab page, without its test controls) over the game. view: the swing to show
 function swingView(view){if(view)LSset('dp_swing_view',JSON.stringify(view));away();document.getElementById('pv')?.remove();const d=document.createElement('div');d.id='pv';
- d.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-label="Swing analysis" style="width:min(720px,100%);max-height:100%;padding:0;gap:0;text-align:left"><div style="display:flex;justify-content:space-between;align-items:center;padding:6px 6px 6px 16px"><h2>Swing analysis</h2><button id="sax" aria-label="Close" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></div><iframe src="swing/" title="Swing analysis" style="width:100%;height:min(80vh,900px);border:0;display:block"></iframe></div>`;
+ d.innerHTML=`<div class="bx sw" role="dialog" aria-modal="true" aria-label="Swing analysis"><div class="hd"><h2>Swing analysis</h2><button id="sax" aria-label="Close" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></div><iframe src="swing/" title="Swing analysis"></iframe></div>`;
  d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);$('sax').onclick=()=>d.remove();$('sax').focus({preventScroll:true})}
 // the swing, built into the page: the key numbers and the club through the swing
 const dw=(v,pos,neg)=>Math.abs(v)<.5?'Square':`${Math.abs(v).toFixed(1)}° ${v>0?pos:neg}`;
