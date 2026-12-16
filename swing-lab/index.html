@@ -388,12 +388,12 @@ function startRange() {
 $('rplay').onclick = startRange;
 $('ghost').onchange = $('ghostRaw').onchange = () => drawRange(performance.now());
 // tuning sliders, kept between visits. They start at the game's settings (the MODEL defaults in swing/swing.js)
-const GAME = { factor: 0.4, zone: 4, planeW: 0, angleLimit: 0 };   // the game's settings (index.html SWING_TUNE)
+const GAME = { factor: 0.4, zone: 3, planeW: 0, angleLimit: 0 };   // the game's settings (index.html SWING_TUNE)
 const TUNE_IDS = { factor: 't_factor', zone: 't_zone', planeW: 't_planeW', angleLimit: 't_alim' };
 const toSlider = { factor: v => v * 100, zone: v => v, planeW: v => v * 100, angleLimit: v => v };
 const LIM = () => ({ factor: +$('t_factor').value / 100, zone: +$('t_zone').value, planeW: +$('t_planeW').value / 100, angleLimit: +$('t_alim').value });
 function setTune(t) { for (const k in TUNE_IDS) $(TUNE_IDS[k]).value = toSlider[k](t[k] != null ? t[k] : GAME[k]); }
-try { setTune(JSON.parse(localStorage.getItem('lab_tune4') || 'null') || GAME); } catch (e) { setTune(GAME); }
+try { setTune(JSON.parse(localStorage.getItem('lab_tune5') || 'null') || GAME); } catch (e) { setTune(GAME); }
 const limLabel = () => {
   const t = LIM();
   $('v_factor').textContent = Math.round(t.factor * 100) + '%';
@@ -403,7 +403,7 @@ const limLabel = () => {
   $('t_sum').innerHTML = `<b>Your settings:</b> face error counts ${Math.round(t.factor * 100)}%, forgiveness zone ${t.zone ? t.zone + '°' : 'off'}, path from swing plane ${Math.round(t.planeW * 100)}%, angle limit ${t.angleLimit ? t.angleLimit + '°' : 'off'}. ${Object.keys(GAME).every(k => Math.abs(t[k] - GAME[k]) < 1e-6) ? ' These are the game\'s settings.' : ' Tell Claude these numbers to put them in the game.'}`;
 };
 limLabel();
-const onTune = () => { limLabel(); try { localStorage.setItem('lab_tune4', JSON.stringify(LIM())); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
+const onTune = () => { limLabel(); try { localStorage.setItem('lab_tune5', JSON.stringify(LIM())); } catch (e) {} if (A) { renderNums(); renderShot(); startRange(); } };
 for (const id of Object.values(TUNE_IDS)) $(id).oninput = onTune;
 $('t_reset').onclick = () => { setTune(GAME); onTune(); };
 // where the ball is a share u of the way through its flight (metres: x right, y down the range, z up)

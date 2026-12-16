@@ -207,9 +207,9 @@ const adsReady=()=>!!(cfg.ads_on&&C.adUnit);
 const rangeBtn=()=>`<button id="rng">Driving range <small style="font-weight:400;color:var(--dim)">(${rangeLeft()} balls left today)</small></button>`;
 /* the swing: every shot is read from the whole swing with swing/swing.js (path and face at impact).
    As it's a phone, not a club, only part of the face error counts: the error is how far the face was from the face that
-   would have hit the target with your path. 40% of it counts, and errors under the 4 degree forgiveness zone count much less.
+   would have hit the target with your path. 40% of it counts, and errors under the 3 degree forgiveness zone count much less.
    Tuned in the swing lab. */
-const SWING_TUNE={factor:.4,zone:4,planeW:0,angleLimit:0};
+const SWING_TUNE={factor:.4,zone:3,planeW:0,angleLimit:0};
 const myHand=()=>LS('dp_hand')=='L'?-1:1;
 const handBtn=()=>`<button id="hd" style="min-height:40px;font-size:14px">${myHand()>0?'Right-handed':'Left-handed'} <small style="font-weight:400;color:var(--dim)">· tap to switch</small></button>`;
 // driving range: 20 balls a day, flat, no wind, targets every 50
