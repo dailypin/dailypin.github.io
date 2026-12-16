@@ -492,7 +492,7 @@ function fullPage({s,label,info='',acts='',aim=false,back,more='',sheet,zoom=tru
  $('sub').innerHTML=$('sub').innerHTML.replace(' · Water','<br>Water');fsPlace()}
 const bar=L=>`<div class="fsbar">${L.map(([n,a,d])=>`<button ${a}>${fsIco(d)}<span class="lb">${n}</span></button>`).join('')}</div>`;
 const B_SWING=['Swing','id="sa" aria-haspopup="dialog"','<path d="M6 20L17 4"/><path d="M14 5.5l4.5 3"/><circle cx="6" cy="20" r="1.6" fill="currentColor"/>'];
-const B_WATCH=['Watch','id="rp"','<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'],B_BREAK=['Breakdown','id="bd" aria-haspopup="dialog"','<path d="M5 20v-7M12 20V4M19 20v-11"/>'];
+const B_WATCH=['Watch','id="rp"','<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'],B_BREAK=['Shot','id="bd" aria-haspopup="dialog"','<path d="M5 20v-7M12 20V4M19 20v-11"/>'];
 const rangeAlt=()=>rangeBtn().replace('<button','<button class="alt"');
 // before you've played the board stays hidden: just how many have
 async function countTxt(){const {count}=await sb.from('scores').select('id',{count:'exact',head:true}).eq('day',DAY).not('distance','is',null);return count?`${count} player${count>1?'s have':' has'} played today.`:'No shots yet today. Be first.'}
