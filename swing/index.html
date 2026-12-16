@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Swing analysis · Daily pin</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Swing analysis for the game: the main numbers, the club replay and the readings. The full test bench lives in the swing lab (its own branch). */
+:root{color-scheme:dark;--bg:#0d2a1a;--ink:#f3fff6;--dim:#a6c9b1;--chip:#17402a;--line:#2b6141;--gold:#ffd23f;--red:#ff4250;--blue:#7fb7ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+main{max-width:720px;margin:0 auto}
+h1{font:32px/1.1 'Archivo Black',sans-serif;margin:4px 0}
+h2{font:800 20px/1.2 Archivo,sans-serif;margin:28px 0 10px}
+p{margin:6px 0}.note{color:var(--dim);font-size:14px}
+button,.btn{font:800 16px Archivo,sans-serif;min-height:48px;border-radius:12px;border:0;cursor:pointer;color:var(--ink);background:var(--chip);padding:0 16px;display:inline-flex;align-items:center;justify-content:center}
+button.main{background:var(--gold);color:#0d2a1a;width:100%;min-height:56px;font-size:18px}
+button:disabled{opacity:.5}
+button:focus-visible,.btn:focus-within{outline:3px solid #fff;outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.row>*{flex:1}
+.seg{display:flex;background:var(--chip);border-radius:12px;padding:4px;gap:4px;margin:8px 0}
+.seg button{flex:1;min-height:40px;background:none;font-size:15px}.seg button.on{background:#fff;color:#0d2a1a}
+#status{font:800 22px/1.25 Archivo,sans-serif;text-align:center;min-height:56px;margin:14px 0 6px;display:flex;align-items:center;justify-content:center}
+#bar{height:8px;background:var(--chip);border-radius:4px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--gold)}
+details{background:var(--chip);border-radius:12px;padding:10px 14px;margin:10px 0}summary{font-weight:800;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:560px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.card{background:var(--chip);border-radius:12px;padding:10px 12px}
+.card b{display:block;font:20px/1.15 'Archivo Black',sans-serif;margin:2px 0}.card span{color:var(--dim);font-size:13px;display:block}
+.card.key{outline:2px solid var(--gold)}
+#warn{margin:10px 0;padding-left:20px;color:#ffd9a0}#warn:empty{display:none}
+canvas{display:block;width:100%;background:#0a2215;border-radius:12px;touch-action:none}
+#c3{height:min(78vw,420px)}#cr{height:min(72vw,400px)}#ct{height:220px}#cf{height:340px}
+input[type=range]{width:100%;accent-color:var(--gold)}
+select,input[type=text]{font:600 16px Archivo,sans-serif;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
+.key-list{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--dim);margin:6px 0}.key-list i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+ol{padding-left:22px}ol li{margin:8px 0}ol b{color:var(--gold)}
+#demoNote{background:#2a2410;border-radius:12px;padding:10px 14px;color:#ffe9a0}#demoNote:empty{display:none}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right;color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+body{padding:8px 16px 24px}h2:first-of-type{margin-top:8px}
+</style></head>
+<body><main>
+<p class="note" id="note"></p>
+<section id="res" hidden>
+ <h2>Your swing</h2>
+ <div id="nums" class="grid"></div>
+
+ <h2>Replay</h2>
+ <div class="seg" role="group" aria-label="Camera"><button data-v="dtl">Down the line</button><button data-v="face">Face on</button><button data-v="top">From above</button></div>
+ <canvas id="c3" role="img" aria-label="3D replay of the club through the swing"></canvas>
+ <div class="row" style="align-items:center"><button id="play" style="flex:0 0 auto">Play</button><input type="range" id="scrub" aria-label="Moment in the swing"></div>
+ <div class="key-list"><span><i style="background:var(--blue)"></i>Backswing</span><span><i style="background:var(--gold)"></i>Downswing</span><span><i style="background:var(--dim)"></i>Follow-through</span><span><i style="background:var(--red)"></i>Face direction</span></div>
+ <p class="note">The club's angle through your swing, played at quarter speed. Drag to turn the view.</p>
+
+ <h2>Readings over time</h2>
+ <canvas id="ct" role="img" aria-label="Graph of swing speed, twist and acceleration over time"></canvas>
+ <div class="key-list"><span><i style="background:var(--gold)"></i>Club swing speed (°/s)</span><span><i style="background:var(--red)"></i>Twist about the shaft (°/s)</span><span><i style="background:var(--blue)"></i>Acceleration (m/s², right scale)</span></div>
+ <p class="note">Tap the graph to jump the replay to that moment.</p>
+</section>
+</main>
+<script src="swing.js?v=5"></script>
+<script src="view.js?v=1"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const L = SwingLab;
+const YD = (() => { try { return localStorage.getItem('dp_units') !== 'm'; } catch (e) { return true; } })();
+const CLUBS = [['Driver', 250], ['3 wood', 225], ['Hybrid', 205], ['5 iron', 185], ['7 iron', 165], ['9 iron', 140], ['PW', 115], ['SW', 90], ['LW', 65]].map(([n, y]) => [n, y * .9144]);
+let hand = 1, rec = null, A = null, S = null, cur = 0, playing = false, playT0 = 0, playI0 = 0;
+let cam = { yaw: 0, pitch: 12 };
+const VIEWS = { dtl: () => ({ yaw: 0, pitch: 12 }), face: () => ({ yaw: -90 * hand, pitch: 6 }), top: () => ({ yaw: 0, pitch: 88 }) };
+
+let ac = null;
+const beep = (f, d, v = .12) => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.setValueAtTime(v, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + d); } catch (e) {} };
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+const fmt = (x, d = 1) => (Math.abs(x) < 0.05 && d === 1 ? 0 : x).toFixed(d);
+function sizeCanvas(c) { const r = c.getBoundingClientRect(), k = devicePixelRatio || 1; c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0); return [x, r.width, r.height]; }
+
+
+const dirWord = (v, pos, neg) => Math.abs(v) < 0.5 ? 'Square' : `${fmt(Math.abs(v))}° ${v > 0 ? pos : neg}`;
+function shapeName(S) {
+  const st = hand * S.start, f2p = hand * S.faceToPath;
+  const a = st > 1.5 ? 'Push' : st < -1.5 ? 'Pull' : 'Straight';
+  const b = f2p > 6 ? 'slice' : f2p > 1 ? 'fade' : f2p < -6 ? 'hook' : f2p < -1 ? 'draw' : '';
+  return b ? (a === 'Straight' ? b[0].toUpperCase() + b.slice(1) : `${a} ${b}`) : a;
+}
+function renderNums() {
+  const h = hand, cards = [
+    ['Swing path', dirWord(h * A.path, 'in-to-out', 'out-to-in'), 'Which way the club was travelling'],
+    ['Face to target', dirWord(h * A.face, 'open', 'closed'), 'Where the face pointed'],
+    ['Face to path', dirWord(h * A.faceToPath, 'open', 'closed'), 'Open fades it, closed draws it'],
+    ['Shot shape', shapeName(S), 'Before the wind'],
+    ['Club speed', `${(A.clubSpeed * (YD ? 2.237 : 3.6)).toFixed(0)} ${YD ? 'mph' : 'km/h'}`, 'At the clubhead'],
+    ['Power', `${Math.round(Math.min(A.old.power / .85, 1.1) * 100)}%`, '100% hits the club its full distance'],
+  ];
+  $('nums').innerHTML = cards.map(([k, v, s]) => `<div class="card"><span>${k}</span><b>${v}</b><span>${s}</span></div>`).join('');
+}
+function draw3() { if (A) SwingView.draw($('c3'), A, cur, cam); }
+document.querySelectorAll('[data-v]').forEach(bt => bt.onclick = () => { cam = VIEWS[bt.dataset.v](); draw3(); });
+{ // drag to turn the view
+  let drag = null; const c = $('c3');
+  c.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY, cam.yaw, cam.pitch]; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { if (!drag) return; cam.yaw = drag[2] + (e.clientX - drag[0]) * .5; cam.pitch = Math.max(-10, Math.min(89, drag[3] + (e.clientY - drag[1]) * .4)); draw3(); });
+  c.addEventListener('pointerup', () => drag = null); c.addEventListener('pointercancel', () => drag = null);
+}
+$('scrub').oninput = e => { cur = +e.target.value; playing = false; $('play').textContent = 'Play'; draw3(); drawTime(); };
+$('play').onclick = () => { if (!A) return; playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; if (playing) { if (cur >= +$('scrub').max) cur = A.i0; playT0 = performance.now(); playI0 = A.t[cur]; } };
+function stepPlay(now) {
+  const target = playI0 + (now - playT0) * 0.25;  // quarter speed
+  while (cur < +$('scrub').max && A.t[cur + 1] <= target) cur++;
+  if (cur >= +$('scrub').max) { playing = false; $('play').textContent = 'Play'; }
+  $('scrub').value = cur; draw3(); drawTime();
+}
+
+/* ---------- timeline ---------- */
+function drawTime() {
+  if (!A) return;
+  const [x, w, h] = sizeCanvas($('ct')), pad = { l: 44, r: 40, t: 18, b: 22 };
+  const i1 = A.i0, i2 = Math.min(A.t.length - 1, A.iEnd + 6), t0 = A.t[i1], t1 = A.t[i2];
+  let vmax = 200; for (let i = i1; i <= i2; i++) vmax = Math.max(vmax, A.speed[i], Math.abs(A.roll[i]));
+  let amax = 10; for (let i = i1; i <= i2; i++) amax = Math.max(amax, A.lin[i]);
+  const X = t => pad.l + (t - t0) / (t1 - t0) * (w - pad.l - pad.r);
+  const Y = v => pad.t + (1 - (v + vmax) / (2 * vmax)) * (h - pad.t - pad.b);
+  const YA = v => pad.t + (1 - v / amax) * (h - pad.t - pad.b);
+  x.strokeStyle = '#1d4a30'; x.lineWidth = 1; x.beginPath(); x.moveTo(pad.l, Y(0)); x.lineTo(w - pad.r, Y(0)); x.stroke();
+  x.fillStyle = '#a6c9b1'; x.font = '11px Archivo,sans-serif';
+  x.fillText(`${vmax.toFixed(0)}°/s`, 2, Y(vmax) + 10); x.fillText('0', 30, Y(0) + 4); x.fillText(`-${vmax.toFixed(0)}`, 2, Y(-vmax));
+  x.textAlign = 'right'; x.fillText(`${amax.toFixed(0)} m/s²`, w - 2, YA(amax) + 10); x.textAlign = 'left';
+  const series = (vals, Yf, col) => { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); for (let i = i1; i <= i2; i++) { const p = [X(A.t[i]), Yf(vals[i])]; i === i1 ? x.moveTo(...p) : x.lineTo(...p); } x.stroke(); };
+  series(A.lin, YA, 'rgba(127,183,255,.8)'); series(A.roll, Y, '#ff4250'); series(A.speed, Y, '#ffd23f');
+  const mark = (t, label) => { const px = X(t); x.strokeStyle = 'rgba(243,255,246,.35)'; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(px, pad.t); x.lineTo(px, h - pad.b); x.stroke(); x.setLineDash([]); x.fillStyle = '#f3fff6'; x.fillText(label, px + 3, h - 8); };
+  mark(A.t[A.iTop], 'top'); mark(A.impact.t, 'impact');
+  const pc = X(A.t[cur]); x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(pc, pad.t); x.lineTo(pc, h - pad.b); x.stroke();
+  $('ct').onclick = e => { const r = $('ct').getBoundingClientRect(), tt = t0 + (e.clientX - r.left - pad.l) / (w - pad.l - pad.r) * (t1 - t0); let best = i1; for (let i = i1; i <= i2; i++) if (Math.abs(A.t[i] - tt) < Math.abs(A.t[best] - tt)) best = i; cur = best; $('scrub').value = cur; playing = false; $('play').textContent = 'Play'; draw3(); drawTime(); };
+}
+
+
+let lastNow = 0;
+function loop(now) { if (playing && A) stepPlay(now); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+addEventListener('resize', () => { if (A) { draw3(); drawTime(); } });
+
+// the game saves the swing it wants shown in dp_swing_view: {rec, club, limit, hand}
+try {
+  const v = JSON.parse(localStorage.getItem('dp_swing_view'));
+  hand = v.hand || 1; rec = v.rec; A = L.analyze(rec, { hand });
+  if (A.error) throw A.error;
+  const c = CLUBS.find(c => c[0] === v.club) || CLUBS[4];
+  S = L.shot(A, c[1], { limit: v.limit != null ? v.limit : L.MODEL.faceLimit });
+  $('note').textContent = `${v.club}, ${hand > 0 ? 'right' : 'left'}-handed. Angles are measured from the line you aimed down.`;
+  $('res').hidden = false; renderNums();
+  const sc = $('scrub'); sc.min = A.i0; sc.max = Math.min(A.t.length - 1, A.iEnd + 6); sc.value = cur = A.impact.k;
+  draw3(); drawTime();
+} catch (e) { document.querySelector('main').innerHTML = '<p>No swing to show yet. Take a shot first.</p>'; }
+</script>
+</body></html>
