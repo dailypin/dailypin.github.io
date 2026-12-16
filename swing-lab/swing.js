@@ -275,24 +275,22 @@
     for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (off(m) > 0) hi = m; else lo = m; }
     return (lo + hi) / 2;
   }
-  // The game rule on top of the physics. A phone turns very fast through impact (about 20 degrees between readings),
-  // so face and path compared with the target jump about with timing; face-to-path is far steadier. So:
-  //   the ball starts on your aim (your path and face don't push or pull it off line), and
-  //   it curves by your face-to-path, softly limited: small differences pass through, a crazy face levels off.
+  // The one game rule on top of the physics: the face error (your face minus the face that would have hit the
+  // target with your path) is softly limited. Small errors pass through almost unchanged, a crazy face levels off,
+  // so the worst miss is capped. The real path still sets the shape, and a bigger limit never gives a smaller miss.
   const soft = (x, max) => max > 0 ? max * Math.tanh(x / max) : x;
   function shot(A, clubM, o = {}) {
     const limit = o.limit != null ? o.limit : MODEL.faceLimit;
     const eff = Math.min(A.old.power / 0.85, 1.12), carry = clubM * Math.pow(eff, 0.9);
-    const error = A.faceToPath, errorUsed = soft(error, limit), curve = MODEL.curveK * Math.sin(errorUsed * D) * carry;
+    const ideal = idealFace(A.path), error = A.face - ideal, errorUsed = soft(error, limit);
     const oldCurve = Math.sin(A.old.face * D) * carry;
-    return {
-      face: errorUsed, faceToPath: errorUsed, start: 0, startSide: 0, curve, side: curve,
-      limit, error, errorUsed, power: A.old.power, eff, carry,
+    return Object.assign(flight(ideal + errorUsed, A.path, carry), {
+      limit, ideal, error, errorUsed, power: A.old.power, eff, carry,
       raw: flight(A.face, A.path, carry),
-      // the biggest curve this limit allows with this club, for the label
-      worst: MODEL.curveK * Math.sin(limit * D) * carry,
+      // the biggest miss this limit allows with this club, for the label
+      worst: Math.abs(flight(limit, 0, carry).side),
       old: { face: A.old.face, curve: oldCurve, side: oldCurve },
-    };
+    });
   }
 
   /* ---------- made-up swing with known path and face, for the demo and for tests ---------- */
