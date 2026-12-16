@@ -29,8 +29,8 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="config.js?v=3"></script>
 <script src="swing-guide.js?v=1" defer></script>
-<script src="swing-lab/swing.js?v=5"></script>
-<script src="swing-lab/view.js?v=1"></script>
+<script src="swing/swing.js?v=5"></script>
+<script src="swing/view.js?v=1"></script>
 </head><body>
 <style>
 #top{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:14px;font-weight:600;gap:8px}
@@ -203,7 +203,7 @@ const isTester=()=>!!(profile&&profile.tester);
 const adsReady=()=>!!(cfg.ads_on&&C.adUnit);
 // warming up happens on the driving range now (practice holes are gone)
 const rangeBtn=()=>`<button id="rng">Driving range <small style="font-weight:400;color:var(--dim)">(${rangeLeft()} balls left today)</small></button>`;
-/* the swing: every shot is read from the whole swing with swing-lab/swing.js (path and face at impact).
+/* the swing: every shot is read from the whole swing with swing/swing.js (path and face at impact).
    The face is limited to FACE_LIMIT degrees from the face that would have hit the target, as it's a phone, not a club */
 const FACE_LIMIT=4;
 const myHand=()=>LS('dp_hand')=='L'?-1:1;
@@ -240,7 +240,7 @@ const swingRead=()=>{if(!window.SwingLab)return{error:'The swing maths didn\'t l
 const daySwing=()=>{try{const v=JSON.parse(LS('dp_swing_day')||'null');return v&&v.day==DAY?v:null}catch(e){return null}};
 // the full swing analysis (the swing lab page, without its test controls) over the game. view: the swing to show
 function swingView(view){if(view)LSset('dp_swing_view',JSON.stringify(view));away();document.getElementById('pv')?.remove();const d=document.createElement('div');d.id='pv';
- d.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-label="Swing analysis" style="width:min(720px,100%);max-height:100%;padding:0;gap:0;text-align:left"><div style="display:flex;justify-content:space-between;align-items:center;padding:6px 6px 6px 16px"><h2>Swing analysis</h2><button id="sax" aria-label="Close" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></div><iframe src="swing-lab/?embed=1" title="Swing analysis" style="width:100%;height:min(80vh,900px);border:0;display:block"></iframe></div>`;
+ d.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-label="Swing analysis" style="width:min(720px,100%);max-height:100%;padding:0;gap:0;text-align:left"><div style="display:flex;justify-content:space-between;align-items:center;padding:6px 6px 6px 16px"><h2>Swing analysis</h2><button id="sax" aria-label="Close" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></div><iframe src="swing/" title="Swing analysis" style="width:100%;height:min(80vh,900px);border:0;display:block"></iframe></div>`;
  d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);$('sax').onclick=()=>d.remove();$('sax').focus({preventScroll:true})}
 // the swing, built into the page: the key numbers and the club through the swing
 const dw=(v,pos,neg)=>Math.abs(v)<.5?'Square':`${Math.abs(v).toFixed(1)}° ${v>0?pos:neg}`;
