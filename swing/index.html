@@ -29,8 +29,8 @@ details{background:var(--chip);border-radius:12px;padding:10px 14px;margin:10px 
 .card b{display:block;font:20px/1.15 'Archivo Black',sans-serif;margin:2px 0}.card span{color:var(--dim);font-size:13px;display:block}
 .card.key{outline:2px solid var(--gold)}
 #warn{margin:10px 0;padding-left:20px;color:#ffd9a0}#warn:empty{display:none}
-canvas{display:block;width:100%;background:#0a2215;border-radius:12px;touch-action:none}
-#c3{height:min(78vw,420px)}#cr{height:min(72vw,400px)}#ct{height:220px}#cf{height:340px}
+canvas{display:block;width:100%;background:#0a2215;border-radius:12px;touch-action:pan-y}
+#c3{height:min(78vw,420px)}#cr{height:min(72vw,400px)}#ct{height:260px}#cf{height:340px}
 input[type=range]{width:100%;accent-color:var(--gold)}
 select,input[type=text]{font:600 16px Archivo,sans-serif;min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;width:100%}
 .key-list{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--dim);margin:6px 0}.key-list i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
@@ -46,6 +46,12 @@ body{padding:8px 16px 24px}h2:first-of-type{margin-top:8px}
  <h2>Your swing</h2>
  <div id="nums" class="grid"></div>
 
+ <h2>Readings over time</h2>
+ <canvas id="ct" role="img" aria-label="Graph of swing speed, twist and acceleration over time"></canvas>
+ <div class="key-list"><span><i style="background:var(--gold)"></i>Club swing speed (°/s)</span><span><i style="background:var(--red)"></i>Twist about the shaft (°/s)</span><span><i style="background:var(--blue)"></i>Acceleration (m/s², right scale)</span></div>
+ <p class="note" id="tval" style="font-weight:700;color:var(--ink)"></p>
+ <p class="note">Drag along the graph to move through your swing. The replay below follows.</p>
+
  <h2>Replay</h2>
  <div class="seg" role="group" aria-label="Camera"><button data-v="dtl">Down the line</button><button data-v="face">Face on</button><button data-v="top">From above</button></div>
  <canvas id="c3" role="img" aria-label="3D replay of the club through the swing"></canvas>
@@ -53,10 +59,6 @@ body{padding:8px 16px 24px}h2:first-of-type{margin-top:8px}
  <div class="key-list"><span><i style="background:var(--blue)"></i>Backswing</span><span><i style="background:var(--gold)"></i>Downswing</span><span><i style="background:var(--dim)"></i>Follow-through</span><span><i style="background:var(--red)"></i>Face direction</span></div>
  <p class="note">The club's angle through your swing, played at quarter speed. Drag to turn the view.</p>
 
- <h2>Readings over time</h2>
- <canvas id="ct" role="img" aria-label="Graph of swing speed, twist and acceleration over time"></canvas>
- <div class="key-list"><span><i style="background:var(--gold)"></i>Club swing speed (°/s)</span><span><i style="background:var(--red)"></i>Twist about the shaft (°/s)</span><span><i style="background:var(--blue)"></i>Acceleration (m/s², right scale)</span></div>
- <p class="note">Tap the graph to jump the replay to that moment.</p>
 </section>
 </main>
 <script src="swing.js?v=5"></script>
@@ -98,6 +100,13 @@ function renderNums() {
 }
 function draw3() { if (A) SwingView.draw($('c3'), A, cur, cam); }
 document.querySelectorAll('[data-v]').forEach(bt => bt.onclick = () => { cam = VIEWS[bt.dataset.v](); draw3(); });
+{ // drag along the graph to move through the swing
+  const c = $('ct'); let on = false;
+  const at = e => { if (!A || !timeGeom) return; const g = timeGeom, r = c.getBoundingClientRect(), tt = g.t0 + (e.clientX - r.left - g.l) / g.w * (g.t1 - g.t0); let best = g.i1; for (let i = g.i1; i <= g.i2; i++) if (Math.abs(A.t[i] - tt) < Math.abs(A.t[best] - tt)) best = i; cur = best; $('scrub').value = cur; playing = false; $('play').textContent = 'Play'; draw3(); drawTime(); };
+  c.addEventListener('pointerdown', e => { on = true; at(e); });
+  c.addEventListener('pointermove', e => { if (on) at(e); });
+  c.addEventListener('pointerup', () => on = false); c.addEventListener('pointercancel', () => on = false);
+}
 { // drag to turn the view
   let drag = null; const c = $('c3');
   c.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY, cam.yaw, cam.pitch]; c.setPointerCapture(e.pointerId); });
@@ -114,6 +123,7 @@ function stepPlay(now) {
 }
 
 /* ---------- timeline ---------- */
+let timeGeom = null;
 function drawTime() {
   if (!A) return;
   const [x, w, h] = sizeCanvas($('ct')), pad = { l: 44, r: 40, t: 18, b: 22 };
@@ -124,7 +134,7 @@ function drawTime() {
   const Y = v => pad.t + (1 - (v + vmax) / (2 * vmax)) * (h - pad.t - pad.b);
   const YA = v => pad.t + (1 - v / amax) * (h - pad.t - pad.b);
   x.strokeStyle = '#1d4a30'; x.lineWidth = 1; x.beginPath(); x.moveTo(pad.l, Y(0)); x.lineTo(w - pad.r, Y(0)); x.stroke();
-  x.fillStyle = '#a6c9b1'; x.font = '11px Archivo,sans-serif';
+  x.fillStyle = '#a6c9b1'; x.font = '12px Archivo,sans-serif';
   x.fillText(`${vmax.toFixed(0)}°/s`, 2, Y(vmax) + 10); x.fillText('0', 30, Y(0) + 4); x.fillText(`-${vmax.toFixed(0)}`, 2, Y(-vmax));
   x.textAlign = 'right'; x.fillText(`${amax.toFixed(0)} m/s²`, w - 2, YA(amax) + 10); x.textAlign = 'left';
   const series = (vals, Yf, col) => { x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); for (let i = i1; i <= i2; i++) { const p = [X(A.t[i]), Yf(vals[i])]; i === i1 ? x.moveTo(...p) : x.lineTo(...p); } x.stroke(); };
@@ -132,7 +142,9 @@ function drawTime() {
   const mark = (t, label) => { const px = X(t); x.strokeStyle = 'rgba(243,255,246,.35)'; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(px, pad.t); x.lineTo(px, h - pad.b); x.stroke(); x.setLineDash([]); x.fillStyle = '#f3fff6'; x.fillText(label, px + 3, h - 8); };
   mark(A.t[A.iTop], 'top'); mark(A.impact.t, 'impact');
   const pc = X(A.t[cur]); x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(pc, pad.t); x.lineTo(pc, h - pad.b); x.stroke();
-  $('ct').onclick = e => { const r = $('ct').getBoundingClientRect(), tt = t0 + (e.clientX - r.left - pad.l) / (w - pad.l - pad.r) * (t1 - t0); let best = i1; for (let i = i1; i <= i2; i++) if (Math.abs(A.t[i] - tt) < Math.abs(A.t[best] - tt)) best = i; cur = best; $('scrub').value = cur; playing = false; $('play').textContent = 'Play'; draw3(); drawTime(); };
+  const ph = A.t[cur] < A.t[A.iTop] ? 'Backswing' : A.t[cur] < A.impact.t ? 'Downswing' : 'Follow-through';
+  $('tval').textContent = `${ph}: swing speed ${A.speed[cur].toFixed(0)}°/s · twist ${A.roll[cur].toFixed(0)}°/s · acceleration ${A.lin[cur].toFixed(1)} m/s²`;
+  timeGeom = { i1, i2, t0, t1, l: pad.l, w: w - pad.l - pad.r };
 }
 
 

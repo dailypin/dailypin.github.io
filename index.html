@@ -528,7 +528,9 @@ function breakdown(s,view){document.getElementById('pv')?.remove();if(view)LSset
   const tb=document.createElement('div');tb.className='tabs';tb.setAttribute('role','tablist');tb.style.cssText='grid-template-columns:1fr 1fr;margin:0';tb.innerHTML='<button role="tab" aria-selected="true" class="on" data-bt="shot">Shot</button><button role="tab" aria-selected="false" data-bt="swing">Swing</button>';
   bx.append(tb,shot,sw);bx.style.maxHeight='calc(100% - 8px)';bx.style.overflow='auto';
   tb.onclick=e=>{const b=e.target.closest('[data-bt]');if(!b)return;const w=b.dataset.bt=='swing';tb.querySelectorAll('button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});shot.style.display=w?'none':'flex';sw.hidden=!w;
-   if(w&&!sw.firstChild)sw.innerHTML='<iframe src="swing/" title="Swing analysis" style="width:calc(100% + 48px);margin:0 -24px;height:min(72vh,900px);border:0;display:block"></iframe>'}}
+   if(w&&!sw.firstChild){sw.innerHTML='<iframe src="swing/" title="Swing analysis" scrolling="no" style="width:calc(100% + 48px);margin:0 -24px;height:70vh;border:0;display:block"></iframe>';
+    /* the analysis page grows to its full height, so only the breakdown scrolls (no scroll inside a scroll) */
+    const fr=sw.firstChild;fr.onload=()=>{try{const doc=fr.contentDocument,fit=()=>{fr.style.height=doc.documentElement.scrollHeight+'px'};doc.documentElement.style.overflow='hidden';fit();new ResizeObserver(fit).observe(doc.body)}catch(e){}}}}}
  d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);$('bdx').onclick=()=>{d.remove();const b=$('bd');if(b)b.focus({preventScroll:true})};$('bdx').focus({preventScroll:true})}
 // swipes: a short flick is enough. On the leaderboard a swipe down scrolls the list first, and only goes back from the very top
 {let y0=null,x0=0,inList=false,wt=0;
