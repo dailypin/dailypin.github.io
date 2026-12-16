@@ -12,6 +12,9 @@
           {id:13,user_id:'u4',day,distance:8.4,club:'7 iron',carry:158,long:6,side:-5.6,water:false}],
   comments:[{id:1,score_id:11,user_id:'u3',body:'Stiff! Nice one',created_at:new Date(now-50*60e3).toISOString()},{id:2,score_id:11,user_id:'u4',body:'How did that stay out of the water?',created_at:new Date(now-20*60e3).toISOString()},{id:3,score_id:10,user_id:'u2',body:'Unlucky, that was nearly in',created_at:new Date(now-8*60e3).toISOString()}],
   app_config:[{ads_on:false,free_practice:3}], uploads:[]};
+ // a made-up photo for craig, so the demo shows faces as well as initials
+ const face=(bg,skin)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/><circle cx="32" cy="27" r="13" fill="${skin}"/><path d="M8 64c2-14 12-20 24-20s22 6 24 20z" fill="#fff"/><circle cx="27" cy="26" r="1.8"/><circle cx="37" cy="26" r="1.8"/><path d="M26 32q6 5 12 0" stroke="#000" stroke-width="2" fill="none"/></svg>`);
+ window.DEMO_AV={u2:face('#3b82c4','#f1c27d'),u4:face('#c4573b','#8d5524')};
  let nextId=100;
  const embed=(t,row,cols)=>{const r={...row};
   if(/profiles\(/.test(cols))r.profiles=DB.profiles.find(p=>p.id==row.user_id)||null;

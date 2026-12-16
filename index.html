@@ -263,9 +263,9 @@ function rangeResult(s,A,view){rangeShots.push(s);const grp=rangeShots.filter(x=
  const group=`<h2 style="margin:18px 0 4px">Your ${esc(s.club)} grouping</h2><p class="note">Your last ${grp.length==1?'ball':grp.length+' balls'} with this club, round the flag.</p>${green(grp,s)}`;
  if(look3D()){viewTag='range';
   fullPage({s,label:`${shapeName(s)} ball flight, ${lrls(s)}`,info:`<div id="msg">${shapeName(s)}</div><p>${lrls(s)}</p>`,back:home,
-   acts:`${bar([B_WATCH,B_BREAK,...(A?[B_SWING]:[])])}${again}<button class="alt" id="cc">Change club</button>`,
+   acts:`${bar([B_WATCH,B_BREAK])}${again}<button class="alt" id="cc">Change club</button>`,
    sheet:{back:'Back to the range',title:A?'Your swing':'Your grouping',up:A?'Your swing and grouping':'Your grouping',sub:A?`${dw(A.rec.hand*A.faceToPath,'open','closed')} to the path`:'',body:`${A?swingPanel(A).replace('<h2>Your swing</h2>',''):''}${group}`}});
-  if($('bd'))$('bd').onclick=()=>breakdown(s);$('rp').onclick=()=>fsWatch(s);if(A&&$('sa')){const go=()=>swingView(view);document.querySelectorAll('#sa').forEach(b=>b.onclick=go)}}
+  if($('bd'))$('bd').onclick=()=>breakdown(s,view);$('rp').onclick=()=>fsWatch(s);if(A&&$('sa')){const go=()=>swingView(view);document.querySelectorAll('#sa').forEach(b=>b.onclick=go)}}
  else{P(`<div id="msg">${shapeName(s)}</div><p style="text-align:center">${lrls(s)}</p>
   ${again}<button id="cc">Change club</button>
   ${A?swingPanel(A):''}${replayBlock(s)}${group}<button id="bk">Leave the range</button>`);
@@ -492,7 +492,6 @@ function fullPage({s,label,info='',acts='',aim=false,back,more='',sheet,zoom=tru
  if(sheet){$('fsup').onclick=e=>fsGo('b',!e.detail);$('fsbk').onclick=e=>fsGo('r',!e.detail);$('fsgr').onclick=e=>fsGo(!$('board')?'r':fsV=='x'?'b':'x',!e.detail)}
  $('sub').innerHTML=$('sub').innerHTML.replace(' · Water','<br>Water');fsPlace()}
 const bar=L=>`<div class="fsbar">${L.map(([n,a,d])=>`<button ${a}>${fsIco(d)}<span class="lb">${n}</span></button>`).join('')}</div>`;
-const B_SWING=['Swing','id="sa" aria-haspopup="dialog"','<path d="M6 20L17 4"/><path d="M14 5.5l4.5 3"/><circle cx="6" cy="20" r="1.6" fill="currentColor"/>'];
 const B_COMMENTS=['Comments','id="cmt" aria-haspopup="dialog"','<path d="M4 5h16v11H9l-5 4z"/>'];
 const B_WATCH=['Watch','id="rp"','<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'],B_BREAK=['Breakdown','id="bd" aria-haspopup="dialog"','<path d="M5 20v-7M12 20V4M19 20v-11"/>'];
 const rangeAlt=()=>rangeBtn().replace('<button','<button class="alt"');
@@ -503,19 +502,19 @@ const preSheet=async()=>({back:"Today's pin",sub:await countTxt(),body:`<p style
 async function fullHome(){const s=fromRow(mine),canRt=!!retakeHTML(),board=await boardBody();
  viewTag='home';
  fullPage({s,label:`${shapeName(s)} ball flight, ${mine.water?'into the water':lrls(mine)}`,info:`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p>${esc(mine.club)} · ${lrls(mine)}</p>`,
-  acts:bar([['Retake',canRt?'id="rtk" aria-haspopup="dialog"':'disabled aria-label="Retake, already used today"','<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.5v5h5"/>'],B_WATCH,B_BREAK,...(daySwing()?[B_SWING]:[]),...(mine.id?[B_COMMENTS]:[]),['Share','id="sh"','<path d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11.5H5v9h14v-9h-1"/>']]),
+  acts:bar([['Retake',canRt?'id="rtk" aria-haspopup="dialog"':'disabled aria-label="Retake, already used today"','<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.5v5h5"/>'],B_WATCH,B_BREAK,...(mine.id?[B_COMMENTS]:[]),['Share','id="sh"','<path d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11.5H5v9h14v-9h-1"/>']]),
   sheet:{back:'My shot',tabs:true,sub:fsRank(),body:`<div id="board">${board}</div>${nextPin()}${rangeBtn()}${testerHTML()}`}});
- $('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);$('sh').onclick=shareShot;if($('sa'))$('sa').onclick=()=>swingView(daySwing());if($('cmt'))$('cmt').onclick=()=>watch({...mine,profiles:profile},true)}
+ $('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s,daySwing());$('sh').onclick=shareShot;if($('sa'))$('sa').onclick=()=>swingView(daySwing());if($('cmt'))$('cmt').onclick=()=>watch({...mine,profiles:profile},true)}
 // Watch: everything but the hole fades away while the ball flies, then comes back
 // the shot itself: the same clean view, with one line at the bottom
 function fullFlight(s,note){fullPage({s,label:`${shapeName(s)} ball flight`,zoom:false,more:`<div id="fsn"><p><b>${shapeName(s)}</b>${note}</p></div>`});fsWatching=true;document.body.classList.add('vw');return flyBall(s)}
 async function fsWatch(s){if(fsWatching||flying)return;fsWatching=true;const b=document.body.classList,cv=$('fc');b.add('vw');await flyBall(s);await new Promise(r=>setTimeout(r,900));if($('fc')!==cv)return;fsWatching=false;b.remove('vw')}
 // Breakdown: how the curve and the wind added up to where it finished
-function breakdown(s){document.getElementById('pv')?.remove();const n=shapeName(s),ao=s.aim!=null?s.side-s.curve-s.drift:0,am=s.aim?s.carry*Math.sin(rad(s.aim)):0,lo=Math.min(0,am,ao,ao+s.curve,s.side),hi=Math.max(0,am,ao,ao+s.curve,s.side),k=Math.min(5.5,290/Math.max(1,hi-lo)),x=v=>172+(v-(lo+hi)/2)*k,lr=v=>Math.abs(v)<1?'None':`${U(Math.abs(v))} ${v>0?'right':'left'}`;
+function breakdown(s,view){document.getElementById('pv')?.remove();if(view)LSset('dp_swing_view',JSON.stringify(view));const n=shapeName(s),ao=s.aim!=null?s.side-s.curve-s.drift:0,am=s.aim?s.carry*Math.sin(rad(s.aim)):0,lo=Math.min(0,am,ao,ao+s.curve,s.side),hi=Math.max(0,am,ao,ao+s.curve,s.side),k=Math.min(5.5,290/Math.max(1,hi-lo)),x=v=>172+(v-(lo+hi)/2)*k,lr=v=>Math.abs(v)<1?'None':`${U(Math.abs(v))} ${v>0?'right':'left'}`;
  const arrow=(a,b,c)=>{const d=b>a?1:-1,h=Math.min(12,Math.abs(b-a));return h<3?'':`<path d="M${a} 9H${b-d*h}" stroke="${c}" stroke-width="6"/><path d="M${b} 9l${-d*h}-8v16z" fill="${c}"/>`};
  const lane=(t,v,g)=>`<div class="lane"><div><span>${t}</span><b>${v}</b></div><svg viewBox="0 0 345 18" aria-hidden="true"><path d="M0 9H345" stroke="#2b6141" stroke-width="2"/><path d="M${x(0)} 0V18" stroke="#dcebe6" stroke-width="2" stroke-dasharray="3 3"/>${g}</svg></div>`;
  const d=document.createElement('div');d.id='pv';d.className='bot';
- d.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-label="Shot breakdown"><div class="fstop"><h2>Shot breakdown</h2><button id="bdx" aria-label="Close" style="background:none;width:44px;min-height:44px;margin-right:-12px;padding:0"><svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></div>
+ d.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-label="Shot breakdown"><div class="fstop"><h2>Breakdown</h2><button id="bdx" aria-label="Close" style="background:none;width:44px;min-height:44px;margin-right:-12px;padding:0"><svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></div>
   <div class="bd3"><div>Club<b>${esc(s.club||mine.club)}</b></div><div>Carried<b>${U(s.carry)}</b></div><div>${s.long<0?'Short of the pin':'Past the pin'}<b>${U(Math.abs(s.long))}</b></div></div>
   ${Math.abs(am)>=1?lane(`You aimed ${Math.abs(Math.round(s.aim))}° ${s.aim>0?'right':'left'}`,lr(am),arrow(x(0),x(am),'#ffffff')):''}
   ${Math.abs(ao-am)>=1?lane(`It started ${ao-am>0?'right':'left'} of your aim`,lr(ao-am),arrow(x(am),x(ao),'#ff9d5c')):''}
@@ -523,6 +522,13 @@ function breakdown(s){document.getElementById('pv')?.remove();const n=shapeName(
   ${lane(Math.abs(s.drift)<1?'The wind barely moved it':s.drift*s.curve<0&&Math.abs(s.curve)>=1?'The wind pushed it back':'The wind pushed it',lr(s.drift),arrow(x(ao+s.curve),x(s.side),'#8cc8ea'))}
   ${lane(s.water?'Where it went in the water':'Where it finished',Math.abs(s.side)<1?'In line':lr(s.side),`<circle cx="${x(s.side)}" cy="9" r="7" fill="#fff"/>`)}
   <p class="note">Dashed line: the line to the pin. ${esc(windTxt(cur.wind))}.</p></div>`;
+ // with a swing to show: Shot and Swing tabs. The swing tab is the swing analysis page (swing/), loaded when first opened
+ if(view){const bx=d.querySelector('.bx'),top=bx.querySelector('.fstop'),shot=document.createElement('div'),sw=document.createElement('div');shot.style.cssText='display:flex;flex-direction:column;gap:16px';
+  while(top.nextSibling)shot.appendChild(top.nextSibling);sw.hidden=true;
+  const tb=document.createElement('div');tb.className='tabs';tb.setAttribute('role','tablist');tb.style.cssText='grid-template-columns:1fr 1fr;margin:0';tb.innerHTML='<button role="tab" aria-selected="true" class="on" data-bt="shot">Shot</button><button role="tab" aria-selected="false" data-bt="swing">Swing</button>';
+  bx.append(tb,shot,sw);bx.style.maxHeight='calc(100% - 8px)';bx.style.overflow='auto';
+  tb.onclick=e=>{const b=e.target.closest('[data-bt]');if(!b)return;const w=b.dataset.bt=='swing';tb.querySelectorAll('button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});shot.style.display=w?'none':'flex';sw.hidden=!w;
+   if(w&&!sw.firstChild)sw.innerHTML='<iframe src="swing/" title="Swing analysis" style="width:calc(100% + 48px);margin:0 -24px;height:min(72vh,900px);border:0;display:block"></iframe>'}}
  d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);$('bdx').onclick=()=>{d.remove();const b=$('bd');if(b)b.focus({preventScroll:true})};$('bdx').focus({preventScroll:true})}
 // swipes: a short flick is enough. On the leaderboard a swipe down scrolls the list first, and only goes back from the very top
 {let y0=null,x0=0,inList=false,wt=0;
@@ -530,11 +536,19 @@ function breakdown(s){document.getElementById('pv')?.remove();const n=shapeName(
  addEventListener('touchmove',e=>{if(y0==null)return;const d=e.touches[0].clientY-y0,dx=e.touches[0].clientX-x0;if(Math.abs(d)<(inList?56:28)||Math.abs(d)<Math.abs(dx))return;y0=null;
   const pv=document.getElementById('pv');if(pv){if(d>0)pv.remove();return}if(inList){const l=$('fsl');if(l.scrollTop>0||(d<0&&l.scrollHeight>l.clientHeight+1))return}fsStep(d<0)},{passive:true});
  addEventListener('wheel',e=>{if(!full||document.getElementById('pv')||Math.abs(e.deltaY)<8)return;const l=$('fsl');if(l&&l.contains(e.target)&&(e.deltaY>0||l.scrollTop>0))return;const n=Date.now(),busy=n-wt<250;wt=n;if(!busy)fsStep(e.deltaY>0)},{passive:true})}
-// the leading shots and yours, numbered by place, drawn on the hole
+// profile photos for drawing on the hole, loaded once each
+const avImgs={};function avImg(p){const u=avURL(p);if(!u)return null;let e=avImgs[u];if(!e){const im=new Image();im.crossOrigin='anonymous';e=avImgs[u]={im,ok:false};im.onload=()=>{e.ok=true};im.src=u}return e.ok?e.im:null}
+// the leading shots and yours drawn on the hole: each player's photo (or coloured initial) with their place
 function fsMarks(c,pr,W){if(fsT<=0||!user)return;const i=todayRows.findIndex(r=>r.user_id==user.id),M=[];
- todayRows.forEach((r,k)=>{if((k>4&&k!=i)||r.carry==null)return;const x=+r.side,y=cur.pin+ +r.long,v=pr(x,y,moundAt(x,y));if(v)M.push({n:k+1,me:k==i,x:Math.max(18,Math.min(W-18,v[0])),y:v[1]})});
- for(let t=0;t<30;t++)for(let a=0;a<M.length;a++)for(let b=0;b<a;b++){const p=M[a],q=M[b],dx=p.x-q.x||.1,dy=p.y-q.y,l=Math.hypot(dx,dy)||.1;if(l<24){const u=(24-l)/2/l;p.x+=dx*u;p.y+=dy*u;q.x-=dx*u;q.y-=dy*u}}
- c.save();c.globalAlpha=fsT;c.textAlign='center';c.textBaseline='middle';for(const m of M.reverse()){const R=m.n>99?14:11;c.fillStyle=m.me?'#ffd23f':'#fff';c.strokeStyle='#12382a';c.lineWidth=2;c.beginPath();c.arc(m.x,m.y,R,0,7);c.fill();c.stroke();c.fillStyle='#0d2a1a';c.font='800 12px Archivo,sans-serif';c.fillText(m.n,m.x,m.y+.5)}c.restore()}
+ todayRows.forEach((r,k)=>{if((k>4&&k!=i)||r.carry==null)return;const x=+r.side,y=cur.pin+ +r.long,v=pr(x,y,moundAt(x,y));if(v)M.push({n:k+1,me:k==i,p:r.profiles,x:Math.max(20,Math.min(W-20,v[0])),y:v[1]})});
+ for(let t=0;t<30;t++)for(let a=0;a<M.length;a++)for(let b=0;b<a;b++){const p=M[a],q=M[b],dx=p.x-q.x||.1,dy=p.y-q.y,l=Math.hypot(dx,dy)||.1;if(l<30){const u=(30-l)/2/l;p.x+=dx*u;p.y+=dy*u;q.x-=dx*u;q.y-=dy*u}}
+ c.save();c.globalAlpha=fsT;c.textAlign='center';c.textBaseline='middle';for(const m of M.reverse()){const R=14,im=avImg(m.p),nm=(m.p&&m.p.name)||'?';
+  // the face, clipped to a circle, with a ring: gold for you
+  c.save();c.beginPath();c.arc(m.x,m.y,R,0,7);c.closePath();
+  if(im){c.clip();c.drawImage(im,m.x-R,m.y-R,R*2,R*2)}else{let h=0;for(const ch of nm)h=(h*31+ch.charCodeAt(0))%360;c.fillStyle=`hsl(${h} 55% 62%)`;c.fill();c.fillStyle='#0d2a1a';c.font='800 13px Archivo,sans-serif';c.fillText(nm[0].toUpperCase(),m.x,m.y+.5)}
+  c.restore();c.lineWidth=m.me?3:2;c.strokeStyle=m.me?'#ffd23f':'#fff';c.beginPath();c.arc(m.x,m.y,R,0,7);c.stroke();
+  // the place, in a small badge
+  const bx=m.x+R*.75,by=m.y+R*.75,br=m.n>9?8:7;c.fillStyle=m.me?'#ffd23f':'#fff';c.strokeStyle='#12382a';c.lineWidth=1.5;c.beginPath();c.arc(bx,by,br,0,7);c.fill();c.stroke();c.fillStyle='#0d2a1a';c.font='800 10px Archivo,sans-serif';c.fillText(m.n,bx,by+.5)}c.restore()}
 async function startShot(){const b=$('go');if(b)b.disabled=true;await askMotion();await new Promise(r=>setTimeout(r,700));if(!motOK){P(`<div class="warn">This page isn't getting your phone's motion sensors, so your shot hasn't started. Open it in Safari or Chrome on your phone and allow motion access.</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
  const {data,error}=await sb.rpc('start_shot');if(error){await loadMine();if(/already/.test(error.message)){home();return}P(`<div class="warn">Couldn't start: ${esc(error.message)}</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
  token=data;LSset('dp_tok',JSON.stringify({day:DAY,token:data,t:Date.now()}));begin(false)}
@@ -715,8 +729,8 @@ async function shoot(){phase='result';
  if(mode=='range'){if(look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`);await new Promise(r=>setTimeout(r,700))}else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s)}reveal();return rangeResult(s,NEW?SA:null,view)}
  if((practice||!online)&&look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`);await new Promise(r=>setTimeout(r,700));reveal();
   fullPage({s,label:`${shapeName(s)} ball flight, ${s.water?'into the water':lrls(s)}`,info:`<div id="msg">${verdict}</div><p>${lrls(s)}</p>`,back:home,
-   acts:`${bar([B_WATCH,B_BREAK,...(view?[B_SWING]:[])])}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:'Play again'}</button>`});
-  $('ag').onclick=()=>mode?startMode(mode):begin(false);$('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
+   acts:`${bar([B_WATCH,B_BREAK])}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:'Play again'}</button>`});
+  $('ag').onclick=()=>mode?startMode(mode):begin(false);$('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s,view);if($('sa'))$('sa').onclick=()=>swingView(view);return}
  if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
   P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}${view?'<button id="sa">Swing analysis</button>':''}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>mode?startMode(mode):begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
  if(!practice&&!mode){LSset('dp_aim',JSON.stringify({day:DAY,aim:aimDeg,dir,shape:s.shapeTxt||null}));LSset('dp_swing_day',view?JSON.stringify({day:DAY,...view}):'null')}
