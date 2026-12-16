@@ -654,7 +654,7 @@ async function shoot(){phase='result';
  const SA=swingRead(),NEW=!SA.error;
  if(mode=='range'&&!NEW){P(`<div id="msg">Couldn't read that swing</div><p style="text-align:center">${esc(SA.error)}</p><p class="note" style="text-align:center">That one didn't use a range ball.</p><button class="main" id="ag">Try again</button><button id="bk">Leave the range</button>`);$('ag').onclick=()=>address(club);$('bk').onclick=home;return}
  if(mode=='range')rangeBump();
- const[cn,cd]=bag()[club],w=cur.wind,p=swingPower(sw),eff=Math.min(p/.85,1.12),over=Math.max(0,p-1);
+ const[cn,cd]=bag()[club],w=cur.wind,p=swingPower(sw),eff=Math.min(p/.85,1.1),over=Math.max(0,p-1);
  const carry=cd*Math.pow(eff,.9)*(1+w[0]*.012)*(1+(Math.random()*2-1)*.03);
  // new swing: start line and curve from your path and face at impact. If the swing couldn't be followed, the old twist reading
  const S=NEW?SwingLab.shot(SA,cd,{limit:FACE_LIMIT}):null,start=NEW?S.start:0,dir=aimDeg+start,
@@ -675,12 +675,12 @@ async function shoot(){phase='result';
   if(hit){X=hit.x;Y=hit.y}
   const[px,py]=pinXY(cur),t=rad(cur.shape.th),dx=X-px,dy=Y-py;
   Object.assign(s,{long:dx*Math.sin(t)+dy*Math.cos(t),side:dx*Math.cos(t)-dy*Math.sin(t),distance:Math.hypot(dx,dy),aim:aimDeg,dir,ce,X,Y,xm:1,hitT:hit?hit.u:null,hitZ:hit?hit.z:0,water:!hit&&inPond(cur.pond,X,Y)});d=s.distance}
- beep(220,.15,.25);buzz(40);$('big').style.fontSize='';$('big').innerHTML=`${cn}`;$('sub').textContent=`Swing ${Math.round(Math.min(p/.85,1.3)*100)}%`;
- const verdict=s.hitT?'Hit the trees':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':d<10?'On the green':d<25?'Missed the green':'Way off';
- const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`};
+ beep(220,.15,.25);buzz(40);$('big').style.fontSize='';$('big').innerHTML=`${cn}`;$('sub').textContent=`Swing ${Math.round(Math.min(p/.85,1.1)*100)}%`;
+ const verdict=s.hitT?'Hit the trees':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':d<13.5?'On the green':d<25?'Missed the green':'Way off';
+ const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`};
  if(view)LSset('dp_swing_view',JSON.stringify(view));
- if(mode=='range'){if(look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`);await new Promise(r=>setTimeout(r,700))}else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s)}reveal();return rangeResult(s,NEW?SA:null,view)}
- if((practice||!online)&&look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.3)*100)}%`);await new Promise(r=>setTimeout(r,700));reveal();
+ if(mode=='range'){if(look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`);await new Promise(r=>setTimeout(r,700))}else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s)}reveal();return rangeResult(s,NEW?SA:null,view)}
+ if((practice||!online)&&look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`);await new Promise(r=>setTimeout(r,700));reveal();
   fullPage({s,label:`${shapeName(s)} ball flight, ${s.water?'into the water':lrls(s)}`,info:`<div id="msg">${verdict}</div><p>${lrls(s)}</p>`,back:home,
    acts:`${bar([B_WATCH,B_BREAK,...(view?[B_SWING]:[])])}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:'Play again'}</button>`});
   $('ag').onclick=()=>mode?startMode(mode):begin(false);$('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
