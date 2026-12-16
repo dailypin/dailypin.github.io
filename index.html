@@ -98,7 +98,8 @@ body.full #msg,.fst{text-align:left;font:27px/1.1 'Archivo Black',sans-serif}#fs
 #rcol{position:absolute;right:0;bottom:calc(100% - 50px);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:2}#rcol .zbtn{align-self:center}
 #spin{width:46px;display:flex;flex-direction:column;align-items:center;border-radius:23px;background:rgba(10,32,20,.72);overflow:hidden;touch-action:none;color:#fff}
 #spin button{flex:none;width:46px;min-height:34px;height:34px;padding:0;background:none;border-radius:0;display:flex;align-items:center;justify-content:center;color:#fff}#spin button:active{background:rgba(255,255,255,.16)}#spin button:disabled{opacity:.3}
-#spin div{display:flex;flex-direction:column;align-items:center;gap:1px;padding:1px 0 3px}#spin b{font-size:10px;font-weight:700;line-height:1.05;text-align:center;width:44px}
+#spin div{display:flex;flex-direction:column;align-items:center;gap:1px;padding:1px 0 3px}@keyframes spinb{to{transform:rotate(360deg)}}.sball{transform-origin:12px 12px;transform-box:view-box}@media (prefers-reduced-motion:reduce){.sball{animation:none!important}}
+#spin b{font-size:10px;font-weight:700;line-height:1.05;text-align:center;width:44px}
 .fwrap #spin{position:absolute;right:8px;bottom:8px;transform:scale(.86);transform-origin:right bottom}
 #loft{position:absolute;left:0;bottom:calc(100% - 50px);width:46px;display:flex;flex-direction:column;align-items:center;border-radius:23px;background:rgba(10,32,20,.72);overflow:hidden;touch-action:none;color:#fff;z-index:2}
 #loft button{flex:none;width:46px;min-height:34px;height:34px;padding:0;background:none;border-radius:0;display:flex;align-items:center;justify-content:center;color:#fff}
@@ -485,12 +486,14 @@ const loftIcon=()=>{const h=[2,5,8,11,13.5][loftLv+2];return`<svg viewBox="0 0 2
 const flightCtl=()=>{const b=(id,n,p)=>`<button id="${id}" aria-label="Hit it ${n}"><svg viewBox="0 0 16 12" width="16" height="12" fill="currentColor" aria-hidden="true"><path d="${p}"/></svg></button>`;
  return`<div id="loft" role="group" aria-label="Ball flight">${b('lofu','higher','M8 1l7 10H1z')}<div role="slider" id="lofd" tabindex="0" aria-label="Ball flight" aria-valuemin="-2" aria-valuemax="2" aria-valuenow="${loftLv}" aria-valuetext="${LOFTS[loftLv+2]}"><span>${loftIcon()}</span><b>${LOFTS[loftLv+2]}</b></div>${b('lofn','lower','M1 1h14L8 11z')}</div>`};
 const SPINS=['Run out','Normal','Check','Spin back'];
-const spinIcon=()=>{const k=spinLv;return`<svg viewBox="0 0 24 16" width="24" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.2" fill="currentColor" stroke="none"/>${k?`<path d="${k<0?'M5 5.5A7.5 7.5 0 0 1 19 5.5':'M19 5.5A7.5 7.5 0 0 0 5 5.5'}"/><path d="${k<0?'M16.2 4.2l2.8 1.3.3-3':'M7.8 4.2l-2.8 1.3-.3-3'}"/>${k>1?'<path d="M2 13.5h6M2 13.5l2-2M2 13.5l2 2"/>':''}`:'<path d="M3 13.5h18" opacity=".6"/>'}</svg>`};
+// a little golf ball that spins the way you've set it: backwards for backspin (faster for Spin back), forwards to run out
+const spinIcon=()=>{const k=spinLv,dur=['.9s','','1s','.45s'][k+1],dir=k<0?'normal':'reverse';
+ return`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g class="sball"${k?` style="animation:spinb ${dur} linear infinite ${dir}"`:''}><circle cx="12" cy="12" r="8.5" fill="#f4f1e8"/><path d="M3.8 12.4h16.4" stroke="#c8102e" stroke-width="1.6"/>${[[8,8],[12,7],[16,8],[8,16.5],[12,17],[16,16.5]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r=".9" fill="#b9b3a3"/>`).join('')}</g></svg>`};
 const spinCtl=()=>{const b=(id,n,p)=>`<button id="${id}" aria-label="${n}"><svg viewBox="0 0 16 12" width="16" height="12" fill="currentColor" aria-hidden="true"><path d="${p}"/></svg></button>`;
- return`<div id="spin" role="group" aria-label="Spin">${b('spnu','More backspin','M8 1l7 10H1z')}<div role="slider" id="spnd" tabindex="0" aria-label="Spin" aria-valuemin="-1" aria-valuemax="2" aria-valuenow="${spinLv}" aria-valuetext="${SPINS[spinLv+1]}"><span>${spinIcon()}</span><b>${SPINS[spinLv+1]}</b></div>${b('spnn','Less spin','M1 1h14L8 11z')}</div>`};
-function setSpin(v){spinLv=Math.max(-1,Math.min(2,v));const d=$('spnd');if(!d)return;d.querySelector('span').innerHTML=spinIcon();d.querySelector('b').textContent=SPINS[spinLv+1];d.setAttribute('aria-valuenow',spinLv);d.setAttribute('aria-valuetext',SPINS[spinLv+1]);$('spnu').disabled=spinLv>=2;$('spnn').disabled=spinLv<=-1}
-function bindSpin(){if(!$('spin'))return;$('spnu').onclick=()=>setSpin(spinLv+1);$('spnn').onclick=()=>setSpin(spinLv-1);
- $('spnd').onkeydown=e=>{const k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(k){e.preventDefault();setSpin(spinLv+k)}};setSpin(spinLv)}
+ return`<div id="spin" role="group" aria-label="Spin">${b('spnu','Less backspin','M8 1l7 10H1z')}<div role="slider" id="spnd" tabindex="0" aria-label="Spin" aria-valuemin="-1" aria-valuemax="2" aria-valuenow="${spinLv}" aria-valuetext="${SPINS[spinLv+1]}"><span>${spinIcon()}</span><b>${SPINS[spinLv+1]}</b></div>${b('spnn','More backspin','M1 1h14L8 11z')}</div>`};
+function setSpin(v){spinLv=Math.max(-1,Math.min(2,v));const d=$('spnd');if(!d)return;d.querySelector('span').innerHTML=spinIcon();d.querySelector('b').textContent=SPINS[spinLv+1];d.setAttribute('aria-valuenow',spinLv);d.setAttribute('aria-valuetext',SPINS[spinLv+1]);$('spnu').disabled=spinLv<=-1;$('spnn').disabled=spinLv>=2}
+function bindSpin(){if(!$('spin'))return;$('spnu').onclick=()=>setSpin(spinLv-1);$('spnn').onclick=()=>setSpin(spinLv+1);
+ $('spnd').onkeydown=e=>{const k={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[e.key];if(k){e.preventDefault();setSpin(spinLv+k)}};setSpin(spinLv)}
 function setLoft(v){loftLv=Math.max(-2,Math.min(2,v));const d=$('lofd');if(!d)return;d.querySelector('span').innerHTML=loftIcon();d.querySelector('b').textContent=LOFTS[loftLv+2];d.setAttribute('aria-valuenow',loftLv);d.setAttribute('aria-valuetext',LOFTS[loftLv+2]);$('lofu').disabled=loftLv>=2;$('lofn').disabled=loftLv<=-2}
 function bindFlight(){bindSpin();if(!$('loft'))return;$('lofu').onclick=()=>setLoft(loftLv+1);$('lofn').onclick=()=>setLoft(loftLv-1);
  $('lofd').onkeydown=e=>{const k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(k){e.preventDefault();setLoft(loftLv+k)}};setLoft(loftLv)}
@@ -692,7 +695,7 @@ async function shoot(){phase='result';
   face=NEW?S.faceToPath:Math.max(-5,Math.min(5,sw.atPk[2]*.045+(Math.random()*2-1)*(1+over*5))),
   curve=NEW?S.curve*carry/(S.carry||carry):Math.sin(face*Math.PI/180)*carry,drift=w[1]*carry/40*wm;
  const view=NEW?{rec:SA.rec,club:cn,tune:SWING_TUNE,hand:SA.rec.hand}:null;
- const side=curve+drift,long=carry-cur.pin;let d=Math.hypot(long,side);const s={distance:d,club:cn,carry,long,side,curve,drift,face,water:false,spin:spinLv,sf:Math.max(.1,Math.min(1,1.2-cd/200))};if(L)Object.assign(s,{loft:L,lh:hm});
+ const side=curve+drift,long=carry-cur.pin;let d=Math.hypot(long,side);const s={distance:d,club:cn,carry,long,side,curve,drift,face,water:false,spin:spinLv};if(L)Object.assign(s,{loft:L,lh:hm});
  if(NEW)Object.assign(s,{shapeTxt:labShape(S,SA.rec.hand),start});
  // the shot flies along your aim plus its start line, measured to the pin straight ahead (the range too)
  if(!cur.shape){const a=rad(dir),X=carry*Math.sin(a)+side*Math.cos(a),Y=carry*Math.cos(a)-side*Math.sin(a);
@@ -783,19 +786,22 @@ function flightOut(sb,a){const T=3.2+sb.carry/90,du=1/120,P=[];for(let i=0;i<=12
  const p1=P[120],p0=P[119];return{P,v:[(p1[0]-p0[0])/(du*T),(p1[1]-p0[1])/(du*T),(p1[2]-p0[2])/(du*T)],pos:[p1[0],p1[1],0]}}
 /* the bounce and roll itself. P is the path so far (it's added to), v the ball's velocity, pos where it is, loft the flight height setting (-1 to 1).
    o.surf(x,y) names the surface under the ball. Optional: o.wall(pos,q,v) bounces it off something solid and returns true; o.stop(pos,q,P) ends it there. */
-function bounceRoll(P,v,pos,loft,o){const dt=1/30,L=pos.slice(),sp=o.spin||0,cf=o.sf??.5,dl=Math.hypot(v[0],v[1])||1,D=[v[0]/dl,v[1]/dl];let first=true,fr=1,bounces=0,walls=0,water=false,n=0,stop=null;
+function bounceRoll(P,v,pos,loft,o){const dt=1/30,L=pos.slice(),sp=o.spin||0,dl=Math.hypot(v[0],v[1])||1,D=[v[0]/dl,v[1]/dl],
+  // how much spin bites: steeper landings (high shots, short clubs) and slower ones grip more. Arcade-strong, so even a driver checks a little
+  ang=Math.atan2(-v[2],dl)*180/Math.PI,spd=Math.hypot(dl,v[2]),cf=Math.max(.2,Math.min(1.35,(.35+(ang-30)*.034)*Math.max(.5,Math.min(1.2,1.4-spd/45))*1.3));
+ let first=true,fr=1,bounces=0,walls=0,water=false,n=0,stop=null;
  for(let t=0;t<15;t+=dt){v[2]-=9.8*dt;const q=[pos[0]+v[0]*dt,pos[1]+v[1]*dt,pos[2]+v[2]*dt];
   if(o.wall&&o.wall(pos,q,v)){walls++;continue}
   if(o.stop&&(stop=o.stop(pos,q,P))){pos=stop.rest;break}
   pos=q;if(pos[2]<=0){pos[2]=0;const sf=o.surf(pos[0],pos[1]);if(sf=='water'){water=true;P.push(pos.slice());break}const S=ROLL[sf];
-   if(first||v[2]<-(S.min||1.5)){const F=S.first,vz=first?Math.min(-v[2],F.cap):-v[2],keep=first?Math.max(-.45,Math.min(.95,F.keep*(loft<0?1-.25*loft:1-.3*loft)*(sp<0?1+.3*cf:1)-[0,0,.15,.7][sp+1]*cf*S.grip)):S.keep;if(first)fr=sp==1?1+.5*cf*S.grip:sp<0?1-.2*cf*S.grip:1;v[2]=vz*S.e;v[0]*=keep;v[1]*=keep;first=false;bounces++}
+   if(first||v[2]<-(S.min||1.5)){const F=S.first,vz=first?Math.min(-v[2],F.cap):-v[2],keep=first?Math.max(-.6,Math.min(.95,F.keep*(loft<0?1-.25*loft:1-.3*loft)*(sp<0?1+.3*cf:1)-[0,0,.2,.62][sp+1]*cf*S.grip)):S.keep;if(first)fr=sp==1?1+.6*cf*S.grip:sp<0?1-.2*cf*S.grip:1;v[2]=vz*S.e;v[0]*=keep;v[1]*=keep;first=false;bounces++}
    else{v[2]=0;const sp2=Math.hypot(v[0],v[1]),dec=S.fr*fr*dt;if(sp2<=dec){P.push(pos.slice());break}v[0]*=(sp2-dec)/sp2;v[1]*=(sp2-dec)/sp2}}
   if(++n%2==0)P.push(pos.slice())}
  // roll: how far it ended past where it landed, along the way it was going (negative: it spun back)
  P.push(pos.slice());return{bounces,walls,water,stop,roll:(pos[0]-L[0])*D[0]+(pos[1]-L[1])*D[1]}}
 // a whole shot on an open hole: the flight, then the bounce and roll on whatever it lands on
 function rollPath(sb,a,surf){const F=flightOut(sb,a),landed=surf(F.pos[0],F.pos[1]);if(landed=='water')return{path:F.P,nFlight:121,water:true,landed,roll:0,bounces:0};
- const R=bounceRoll(F.P,F.v,F.pos,sb.loft||0,{surf,spin:sb.spin||0,sf:sb.sf});return{path:F.P,nFlight:121,landed,...R}}
+ const R=bounceRoll(F.P,F.v,F.pos,sb.loft||0,{surf,spin:sb.spin||0});return{path:F.P,nFlight:121,landed,...R}}
 const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s.carry*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14)*(s.lh||1);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
 
 /* ---- small upgrades to the current hole ---- */
