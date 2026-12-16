@@ -5,7 +5,11 @@ if(/^(dailypin\.github\.io|www\.dailypin\.uk)$/.test(location.hostname))location
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Daily pin</title>
 <meta name="claude:search" content="A daily motion-controlled nearest-the-pin golf challenge. Everyone gets the same distance and wind each day, picks a club and swings their phone once; signed-in players are ranked on a shared daily leaderboard. Includes a driving range to warm up on. Also known as a daily golf challenge or Wordle-style golf.">
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<!-- start connecting early, and never hold the page up for the fonts: they swap in when they arrive -->
+<link rel="preconnect" href="https://idmenfeehvygqzdbmwxc.supabase.co" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE: calm caddie, big numbers, one shot a day
    IDEA: a yardage book page with today's date stamped on it
@@ -29,8 +33,8 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="config.js?v=3"></script>
 <script src="swing-guide.js?v=1" defer></script>
-<script src="swing/swing.js?v=7"></script>
-<script src="swing/view.js?v=1"></script>
+<script src="swing/swing.js?v=7" defer></script>
+<script src="swing/view.js?v=1" defer></script>
 </head><body>
 <style>
 #top{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:14px;font-weight:600;gap:8px}
@@ -432,7 +436,7 @@ const windHTML=w=>{const[h,c]=w,sp=Math.hypot(h,c);if(sp<.5)return`<span class="
  return`<span class="wind" aria-label="${esc(windTxt(w))}"><svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="19" fill="rgba(0,0,0,.3)"/><g transform="rotate(${deg.toFixed(0)})" fill="#fff" stroke="#fff" stroke-width="3" stroke-linecap="round"><line x1="-10" y1="0" x2="5" y2="0"/><path d="M12 0L3-7V7z" stroke-width="1"/></g></svg><span><b>${YD?(sp*2.237).toFixed(0)+' mph':sp.toFixed(0)+' m/s'}</b>${d.join(',<br>')}</span></span>`};
 // shrink the distance and wind together only if they don't fit side by side (long pins on small phones)
 const fitHeader=()=>{const big=$('big'),hd=big.querySelector('.hd');big.style.fontSize='';if(!hd)return;let fs=parseFloat(getComputedStyle(big).fontSize);while(hd.scrollWidth>hd.clientWidth+1&&fs>44){fs-=2;big.style.fontSize=fs+'px'}};
-addEventListener('resize',()=>fitHeader());try{document.fonts.ready.then(()=>fitHeader())}catch(e){}
+addEventListener('resize',()=>fitHeader());try{document.fonts.ready.then(()=>fitHeader());document.fonts.addEventListener('loadingdone',()=>{fitHeader();fsPlace()})}catch(e){}
 const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d=[];if(Math.abs(h)>.4)d.push(h>0?'helping':'into you');if(Math.abs(c)>.4)d.push(c>0?'left to right':'right to left');return`Wind ${YD?(s*2.237).toFixed(0)+' mph':s.toFixed(0)+' m/s'} ${d.join(', ')}`};
 const suggest=c=>{const L=c.bag||CLUBS,need=playsLike(c);let b=0,bd=1e9;L.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-need);if(x<bd){bd=x;b=i}});return L[b][0]};
 let viewTag='',view='';
@@ -446,17 +450,17 @@ const untilNext=()=>{const n=new Date();const m=Date.UTC(n.getUTCFullYear(),n.ge
 async function home(){practice=false;aimDeg=0;loftLv=0;spinLv=0;mode=null;rangeShots=[];if(history.state&&history.state.away){popSkip=true;history.back()}cur=TODAY;phase='idle';viewTag='home';header();
  if(!online){P(`<div class="warn">${TESTCOPY?'Test copy: the leaderboard is switched off here, so nothing is saved. Play as much as you like.':'Leaderboard isn\'t connected yet, so scores aren\'t saved. You can still play.'}</div><button class="main" id="go">Take today's shot</button>${rangeBtn()}`);$('go').onclick=()=>begin(false);return}
  const f3=look3D();
- if(!user&&f3){const sheet=await preSheet();viewTag='home';fullPage({info:`<div id="msg">One shot a day</div><p>Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p>`,acts:`<button class="main" id="si">Sign in to play</button>${rangeAlt()}`,sheet});$('si').onclick=signInView;return}
+ if(!user&&f3){const sheet=preSheet();viewTag='home';fullPage({info:`<div id="msg">One shot a day</div><p>Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p>`,acts:`<button class="main" id="si">Sign in to play</button>${rangeAlt()}`,sheet});$('si').onclick=signInView;return}
  if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p><button class="main" id="si">Sign in to play</button>${rangeBtn()}${await boardHTML(false)}`);$('si').onclick=signInView;return}
  if(!profile){nameView();return}
  const open=mine&&(mine.distance==null||!!mine.retake_started),rt=mine&&mine.distance!=null;
  if(open&&!token&&savedTok()&&savedTok().pending){const st=savedTok();token=st.token;pending=st.pending;P(`<div id="msg">Your ${rt?'retake':'shot'} didn't post</div><p style="text-align:center">You swung but the score didn't reach the leaderboard. Sending it now…</p>`);post();return}
  if(open&&!token&&savedTok()){const st=savedTok(),left=Math.max(1,Math.round((9.5*6e4-(Date.now()-st.t))/6e4));if(f3)fullPage({info:`<div id="msg">Your ${rt?'retake':'shot'} is waiting</div><p>You started ${rt?'your retake':"today's shot"} but haven't swung yet. You've got about ${left} min left.</p>`,acts:'<button class="main" id="rs">Carry on with my shot</button>'});else P(`<div id="msg">Your ${rt?'retake':'shot'} is waiting</div><p style="text-align:center">You started ${rt?'your retake':"today's shot"} but haven't swung yet. You've got about ${left} min left.</p>${holePreview()}<button class="main" id="rs">Carry on with my shot</button>`);$('rs').onclick=async()=>{await askMotion();token=st.token;begin(false)};return}
- if(mine&&mine.distance==null&&!token&&f3){const board=await boardBody();viewTag='home';fullPage({info:`<div id="msg">No score today</div><p>You started today's shot but it was never posted, so it's used up.</p>`,acts:retakeHTML().replace('<button','<button class="main"')+rangeAlt(),sheet:{back:"Today's pin",tabs:true,sub:'',body:`<div id="board">${board}</div>${nextPin()}${testerHTML()}`}});return}
+ if(mine&&mine.distance==null&&!token&&f3){viewTag='home';fullPage({info:`<div id="msg">No score today</div><p>You started today's shot but it was never posted, so it's used up.</p>`,acts:retakeHTML().replace('<button','<button class="main"')+rangeAlt(),sheet:{back:"Today's pin",tabs:true,sub:'',body:`<div id="board">${LOADING}</div>${nextPin()}${testerHTML()}`}});fillBoard();return}
  if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p>${retakeHTML()}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${rangeBtn()}${testerHTML()}`);return}
  if(mine&&mine.distance!=null&&mine.carry!=null&&look3D())return fullHome();
  if(mine&&mine.distance!=null){P(`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Watch my shot</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${await boardHTML(true)}${rangeBtn()}${testerHTML()}`);if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));$('sh').onclick=shareShot;return}
- if(f3){const sheet=await preSheet();viewTag='home';fullPage({info:`<div id="msg">You get one shot</div><p>Once you start, you have 10 minutes to swing, even if you leave and come back.</p>`,acts:`<button class="main" id="go">Start today's shot</button>${rangeAlt()}`,sheet});$('go').onclick=startShot;return}
+ if(f3){const sheet=preSheet();viewTag='home';fullPage({info:`<div id="msg">You get one shot</div><p>Once you start, you have 10 minutes to swing, even if you leave and come back.</p>`,acts:`<button class="main" id="go">Start today's shot</button>${rangeAlt()}`,sheet});$('go').onclick=startShot;return}
  P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or warm up on the driving range first.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p>${rangeBtn()}${testerHTML()}${await boardHTML(false)}`);
  $('go').onclick=startShot}
 /* full-screen result: after today's shot the real hole fills the screen. Swipe up for the leaderboard, down to come back.
@@ -533,12 +537,14 @@ const rangeAlt=()=>rangeBtn().replace('<button','<button class="alt"');
 // before you've played the board stays hidden: just how many have
 async function countTxt(){const {count}=await sb.from('scores').select('id',{count:'exact',head:true}).eq('day',DAY).not('distance','is',null);return count?`${count} player${count>1?'s have':' has'} played today.`:'No shots yet today. Be first.'}
 const nextPin=()=>`<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>`;
-const preSheet=async()=>({back:"Today's pin",sub:await countTxt(),body:`<p style="padding:6px 4px 0">Take your shot to see the board and where you rank.</p>${testerHTML()}`});
-async function fullHome(){const s=fromRow(mine),canRt=!!retakeHTML(),board=await boardBody();
+const preSheet=()=>{countTxt().then(t=>{const e=$('fscount');if(e)e.textContent=t}).catch(()=>{});return{back:"Today's pin",sub:'',body:`<p style="padding:6px 4px 0">Take your shot to see the board and where you rank.</p>${testerHTML()}`}};
+// the leaderboard loads behind the page, unless you've switched to another tab by then
+const LOADING='<p class="note">Loading…</p>',fillBoard=()=>{const t=tab;boardBody().then(h=>{const b=$('board');if(b&&tab==t)b.innerHTML=h}).catch(()=>{const b=$('board');if(b&&tab==t)b.innerHTML=`<p class="note">Couldn't load the leaderboard.</p>`})};
+async function fullHome(){const s=fromRow(mine),canRt=!!retakeHTML();
  viewTag='home';
  fullPage({s,label:`${shapeName(s)} ball flight, ${mine.water?'into the water':lrls(mine)}`,info:`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p>${esc(mine.club)} · ${lrls(mine)}</p>`,
   acts:bar([['Retake',canRt?'id="rtk" aria-haspopup="dialog"':'disabled aria-label="Retake, already used today"','<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.5v5h5"/>'],B_WATCH,B_BREAK,...(daySwing()?[B_SWING]:[]),['Share','id="sh"','<path d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11.5H5v9h14v-9h-1"/>']]),
-  sheet:{back:'My shot',tabs:true,sub:fsRank(),body:`<div id="board">${board}</div>${nextPin()}${rangeBtn()}${testerHTML()}`}});
+  sheet:{back:'My shot',tabs:true,sub:fsRank(),body:`<div id="board">${LOADING}</div>${nextPin()}${rangeBtn()}${testerHTML()}`}});fillBoard();
  $('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);$('sh').onclick=shareShot;if($('sa'))$('sa').onclick=()=>swingView(daySwing())}
 // Watch: everything but the hole fades away while the ball flies, then comes back
 // the shot itself: the same clean view, with one line at the bottom
@@ -1263,7 +1269,7 @@ function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion
  return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);flying--;res()}};requestAnimationFrame(step)})}
 async function loadMine(){if(!user){mine=null;return}const {data}=await sb.from('scores').select('*').eq('user_id',user.id).eq('day',DAY).maybeSingle();mine=data}
-async function loadUser(session){user=session?.user||null;profile=null;mine=null;if(user){const {data}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();profile=data;await loadMine()}}
+async function loadUser(session){user=session?.user||null;profile=null;mine=null;if(user){const [{data}]=await Promise.all([sb.from('profiles').select('*').eq('id',user.id).maybeSingle(),loadMine()]);profile=data}}
 /* keeping the board fresh: the Home Screen app has no pull-to-refresh */
 const onHomeIdle=()=>view=='home'&&phase=='idle'&&!token&&!document.getElementById('pv')&&!(document.activeElement&&document.activeElement.tagName=='INPUT');
 let refreshing=false;
@@ -1289,11 +1295,13 @@ function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
  else if(phase=='swing'){if(sw.t&&((now-sw.t>350&&now-(sw.act||sw.t)>250)||now-sw.t>2500))shoot();else if(now-armT>6000){phase='address';steady=0;$('msg').textContent='Too slow. Hold still again';const a=$('arc');if(a)a.style.stroke='#fff'}}
  requestAnimationFrame(loop)}
 (async()=>{header();requestAnimationFrame(loop);
- if(online){let session=null;try{const {data}=await sb.auth.getSession();session=data.session;
-   if(session){const {error}=await sb.auth.getUser();if(error){await sb.auth.signOut({scope:'local'});session=null}}}catch(e){try{await sb.auth.signOut({scope:'local'})}catch(_){}session=null}
-  try{const {data}=await sb.from('app_config').select('ads_on').maybeSingle();if(data)cfg=data}catch(e){}
+ if(online){let session=null;try{const {data}=await sb.auth.getSession();session=data.session}catch(e){try{await sb.auth.signOut({scope:'local'})}catch(_){}}
+  const conf=sb.from('app_config').select('ads_on').maybeSingle().then(({data})=>{if(data)cfg=data},()=>{});
+  // signed in: check the login, and fetch your name, today's score and the settings all at once.
+  // getUser is given the token, because without it it keeps every other request waiting
+  if(session){$('panel').innerHTML=LOADING;const ok=sb.auth.getUser(session.access_token).then(({error})=>!error,()=>false);
+   const [good]=await Promise.all([ok,loadUser(session).catch(()=>{}),conf]);if(!good){try{await sb.auth.signOut({scope:'local'})}catch(e){}await loadUser(null)}}
   if('serviceWorker' in navigator)swReady();
-  await loadUser(session);
   // never call Supabase inside this callback directly: it can deadlock the auth lock
   sb.auth.onAuthStateChange((ev,sess)=>{if(ev=='SIGNED_OUT')setTimeout(async()=>{await loadUser(null);if(phase=='idle')home()},0)})}
  home()})();
