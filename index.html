@@ -29,7 +29,7 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="config.js?v=3"></script>
 <script src="swing-guide.js?v=1" defer></script>
-<script src="swing-lab/swing.js?v=2"></script>
+<script src="swing-lab/swing.js?v=3"></script>
 <script src="swing-lab/view.js?v=1"></script>
 </head><body>
 <style>
@@ -197,8 +197,9 @@ async function practiceGo(){if(pracLeft()>0)return begin(true);
  const r=await rewardedAd('Watch a short ad for another practice shot?');
  // no ad available (or an ad blocker): practice isn't scored, so let them have it
  if(r=='granted'||r=='none'){pracBump('extra');begin(true)}else home()}
-/* the swing: every shot is read from the whole swing with swing-lab/swing.js (path and face at impact).
-   The face is limited to FACE_LIMIT degrees from the face that would have hit the target, as it's a phone, not a club */
+/* the swing: every shot is read from the whole swing with swing-lab/swing.js. The ball starts on your aim and
+   curves by your face-to-path, softly limited to FACE_LIMIT degrees: a phone turns too fast through impact for
+   face and path against the target to be steady, but face-to-path is */
 const FACE_LIMIT=4;
 const myHand=()=>LS('dp_hand')=='L'?-1:1;
 const handBtn=()=>`<button id="hd" style="min-height:40px;font-size:14px">${myHand()>0?'Right-handed':'Left-handed'} <small style="font-weight:400;color:var(--dim)">· tap to switch</small></button>`;
