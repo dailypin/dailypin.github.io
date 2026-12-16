@@ -104,8 +104,7 @@ body.full #msg,.fst{text-align:left;font:27px/1.1 'Archivo Black',sans-serif}#fs
 #aimd i{position:absolute;left:0;right:0;bottom:7px;height:11px;background:linear-gradient(90deg,transparent 7px,rgba(255,255,255,.6) 7px 9px,transparent 9px) calc(50% + var(--a,0px)) 0/16px 100% repeat-x;-webkit-mask:linear-gradient(90deg,transparent,#000 25% 75%,transparent);mask:linear-gradient(90deg,transparent,#000 25% 75%,transparent)}#aimd::after{content:'';position:absolute;left:50%;bottom:5px;width:3px;height:15px;margin-left:-1.5px;border-radius:2px;background:var(--gold)}
 #fsa .clubs{background:#12382a;border-radius:20px;gap:1px;overflow:hidden;padding:4px}#fsa .clubs button{background:none;min-height:54px;font-size:16px}#fsa .clubs small{color:#bcd6c8}
 body.back #top{visibility:hidden}#fsx{position:fixed;z-index:2;left:16px;top:max(13px,calc(env(safe-area-inset-top) - 3px))}body.vb #fsx,body.vw #fsx{opacity:0;visibility:hidden}
-#fsr{position:fixed;z-index:1;left:0;right:0;top:57%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}#fsr .in#rdy{pointer-events:auto;cursor:pointer}#fsr .in#rdy.on{cursor:default}.rdy{position:relative;align-self:center;cursor:pointer;display:flex;align-items:center;justify-content:center}.rdy b{position:absolute;font-size:15px;text-align:center;width:60%}.rdy.on{cursor:default}
-#fsr .in{width:212px;height:212px;border-radius:50%;background:rgba(10,32,20,.78);display:flex;align-items:center;justify-content:center;position:relative}#fsr .ring{position:absolute;inset:6px;width:200px;height:200px}body.full #fsr #msg{font-size:23px;text-align:center;width:146px}
+#fsr{position:fixed;z-index:1;left:0;right:0;top:57%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}#fsr .in{width:212px;height:212px;border-radius:50%;background:rgba(10,32,20,.78);display:flex;align-items:center;justify-content:center;position:relative}#fsr .ring{position:absolute;inset:6px;width:200px;height:200px}body.full #fsr #msg{font-size:23px;text-align:center;width:146px}
 #fsn{position:fixed;z-index:1;left:16px;right:16px;bottom:max(26px,calc(env(safe-area-inset-bottom) + 12px));text-align:center}#fsn b{display:block;color:var(--ink);font-size:17px}body.full #fsn p{font-size:14px}
 .fsbar{display:flex;background:#12382a;border-radius:20px}.fsbar button{flex:1 1 0;min-height:68px;padding:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600;line-height:16px}.fsbar button:disabled{opacity:.4;cursor:default}
 .fsbar svg,.fsup svg,.fsback svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -562,7 +561,7 @@ addEventListener('popstate',()=>{if(popSkip){popSkip=false;return}if(history.sta
  const pv=document.getElementById('pv');if(pv){pv.remove();away();return}
  if(flying||pending!=null||phase=='swing'||phase=='result'&&mode!='range'&&!practice&&online){away();return}
  if(calib){calib=null;phase='idle';home();return}
- if(phase=='address'||phase=='ready'||phase=='howto'){clubs();return}
+ if(phase=='address'||phase=='howto'){clubs();return}
  if(view=='clubs'){leaveShot();return}
  if(mode=='range'&&phase=='result'){clubs();return}
  if(view!='home')home()});
@@ -647,22 +646,18 @@ function aimDrag(){{const fc=$('fc');if(fc){fc.style.touchAction='none';fc.style
 function motionCheck(pr){
  setTimeout(()=>{if(!motOK)P(`<div class="warn">This page isn't getting your phone's motion sensors. Open it in Safari or Chrome on your phone and allow motion access.${pr?'':' Today\'s shot is already used, sorry.'}</div><button class="main" id="bk">Back</button>`)||($('bk').onclick=()=>{token=null;home()})},900)}
 const RING='<svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>';
-let tapped=false;
-function address(i){club=i;const RG=mode=='range';if(RG){cur.pin=Math.round(bag()[i][1]);cur.noFlag=0;header()}phase='ready';tapped=false;steady=0;
- if(look3D()&&!calib)fullPage({zoom:false,aim:RG,info:`<div class="fst">${bag()[i][0]}</div><p>${RG?'Drag to aim if you want. ':''}Grip the phone like a club. Tap the circle, hold still, and when the ring fills, swing.</p>`,more:`<div id="fsr"><div class="in" id="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<div id="msg" role="status">Tap to start</div></div></div>`,acts:'<button class="alt" id="hs">How do I swing?</button><button class="alt" id="ab">Change club</button>'});
- else P(`<div id="msg">${bag()[i][0]}</div>${RG?holePreview():''}<p style="text-align:center">${RG?'Drag to aim if you want. ':''}Grip the phone like a club, tap the circle, then hold still.</p><div id="rdy" class="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<b>Tap to start</b></div>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}<button id="ab">${calib?'Cancel':'Change club'}</button>`);away();$('ab').onclick=()=>{if(calib){calib=null;phase='idle';home()}else clubs()};
- // tap the circle to start the hold-still timer
- const go=()=>{if(phase!='ready')return;tapped=true;phase='address';steady=0;const r=$('rdy'),m=$('msg');if(m&&m.closest('#fsr'))m.textContent='Hold still';const b=r&&r.querySelector('b');if(b)b.textContent='Hold still';if(r){r.removeAttribute('role');r.removeAttribute('tabindex');r.classList.add('on')}};
- $('rdy').onclick=go;$('rdy').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();go()}};
+function address(i){club=i;const RG=mode=='range';if(RG){cur.pin=Math.round(bag()[i][1]);cur.noFlag=0;header()}phase='address';steady=0;
+ if(look3D()&&!calib)fullPage({zoom:false,aim:RG,info:`<div class="fst">${bag()[i][0]}</div><p>${RG?'Drag to aim if you want. ':''}Grip the phone like a club. When the ring fills, swing.</p>`,more:`<div id="fsr"><div class="in">${RING}<div id="msg" role="status">Hold still</div></div></div>`,acts:'<button class="alt" id="hs">How do I swing?</button><button class="alt" id="ab">Change club</button>'});
+ else P(`<div id="msg">${bag()[i][0]}</div>${RG?holePreview():''}<p style="text-align:center">${RG?'Drag to aim if you want. ':''}Grip the phone like a club and hold still.</p>${RING}${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}<button id="ab">${calib?'Cancel':'Change club'}</button>`);away();$('ab').onclick=()=>{if(calib){calib=null;phase='idle';home()}else clubs()};
  if(mode=='range')aimDrag();
- if(!calib){$('hs').onclick=()=>{if(phase=='address'||phase=='ready')howTo()};if(LS('dp_howto')!='off')howTo()}}
+ if(!calib){$('hs').onclick=()=>{if(phase=='address')howTo()};if(LS('dp_howto')!='off')howTo()}}
 /* how-to-swing pop-up: the game waits (phase 'howto') until it's closed, so the ring can't fill while someone is reading */
 let howStop=null;
 function closeHow(){const o=$('how');if(howStop){howStop();howStop=null}if(o)o.remove()}
 function howTo(){closeHow();phase='howto';steady=0;const a=$('arc');if(a)a.style.strokeDashoffset=276.5;const o=document.createElement('div');o.id='how';o.className='howto';
  o.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-labelledby="howh"><svg viewBox="-6 -20 322 324" role="img" aria-label="A golfer holding a phone in both hands and making a full golf swing"></svg><div class="tx"><h2 id="howh">Swing your phone like a golf club</h2><p>Hold still until the ring fills. When it says Swing, make this move and keep a firm grip on your phone.</p><button class="main" id="howok">Okay, I'm ready</button><button id="howoff">Don't show me again</button></div></div>`;
  document.body.appendChild(o);if(window.SwingGuide)howStop=SwingGuide.play(o.querySelector('svg'));
- const done=()=>{closeHow();if(phase=='howto'){phase=tapped?'address':'ready';steady=0}};$('howok').onclick=done;$('howoff').onclick=()=>{LSset('dp_howto','off');done()};$('howok').focus({preventScroll:true})}
+ const done=()=>{closeHow();if(phase=='howto'){phase='address';steady=0}};$('howok').onclick=done;$('howoff').onclick=()=>{LSset('dp_howto','off');done()};$('howok').focus({preventScroll:true})}
 const getCal=()=>null;
 function swingPower(s){const c=getCal(),g=s.gpk||0;const p=c?.85*Math.max(s.peak/c.a,g/c.g):Math.max((s.peak-6)/19,(g-150)/950);return Math.max(0,p)}
 let calib=null;
