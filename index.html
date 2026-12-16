@@ -174,23 +174,76 @@ function shapeCourse(seed){const c=course(seed),r=rngFrom('shape'+seed),k=r();
  return c}
 /* 'urban' = Urban doglegs: a sharp dogleg down a street. Tall blocks fill the inside of the bend, so the straight
    line to the pin runs into a wall: aim down the street and curve it round, or go over a low one. */
-function urbanCourse(seed){const c=course(seed),r=rngFrom('urban'+seed),sd=r()<.5?-1:1;
- c.pin=Math.round(110+r()*100);const th=sd*(18+r()*14);c.shape={th,el:(r()*2-1)*4};c.urban=1;
+const CITIES=[
+ {n:'London',cols:['#9a5b45','#b07a5a','#c9b79c','#8d8f94'],lm:['bigben','shard']},
+ {n:'Paris',cols:['#e3d6bd','#d9c9a8','#cfc2a6','#e8dcc4'],lm:['eiffel']},
+ {n:'New York',cols:['#7b4b3a','#8c5a44','#a3a7ad','#6f7780'],lm:['empire']},
+ {n:'Sydney',cols:['#c9c2b6','#a9b4bd','#d8cfc0','#9aa7b1'],lm:['opera']},
+ {n:'Hong Kong',cols:['#9fb3c4','#7f95a8','#c6ccd2','#5e6f80'],tall:1.5,lm:['bochk']},
+ {n:'Newcastle upon Tyne',cols:['#b89c7a','#a68a6a','#8e7b68','#c2a886'],lm:['tyne','grey']}];
+// landmark sizes (metres): footprint half-widths and height, roughly to game scale
+const LM={bigben:{name:'Elizabeth Tower',hw:7,hd:7,h:96},shard:{name:'The Shard',hw:14,hd:14,h:150},eiffel:{name:'Eiffel Tower',hw:22,hd:22,h:160},
+ empire:{name:'Empire State Building',hw:16,hd:16,h:170},opera:{name:'Opera House',hw:26,hd:14,h:42},bochk:{name:'Bank of China Tower',hw:14,hd:14,h:180},
+ tyne:{name:'Tyne Bridge',hw:34,hd:4,h:52},grey:{name:"Grey's Monument",hw:3,hd:3,h:41}};
+function urbanCourse(seed,cityName){const c=course(seed),r=rngFrom('urban'+seed),sd=r()<.5?-1:1,ci=Math.floor(r()*CITIES.length),city=CITIES.find(x=>x.n==cityName)||CITIES[ci];
+ c.pin=Math.round(110+r()*100);const th=sd*(18+r()*14);c.shape={th,el:0};c.urban=1;c.city=city.n;
  const t=th*Math.PI/180,px=c.pin*Math.sin(t),py=c.pin*Math.cos(t),dir=[Math.sin(t),Math.cos(t)];
  c.fair={P0:[0,-6],P1:[0,py*.6],P2:[px+dir[0]*16,py+dir[1]*16],ph:r()*6};c.trees=[];c.blds=[];
- const cols=['#8a8f99','#a0846c','#7d8a96','#b39a7c','#6f7780','#9c9488'];
- const add=(u,side,hw,hd,h)=>{const f=fairAt(c,u),o=f.w+4+hw,b={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw,hd,h,col:cols[Math.floor(r()*cols.length)]};
-  if(Math.hypot(b.x-px,b.y-py)>hw+hd+16)c.blds.push(b)};
- // inside of the bend: tall blocks on the straight line to the pin. One lower block is a gap you can try to go over
- const low=Math.floor(r()*5);for(let i=0;i<5;i++)add(.22+i*.12,sd,8+r()*6,9+r()*3,i==low?14+r()*6:30+r()*28);
- // outside of the bend: a lower street front
- for(let u=.1;u<.86;u+=.13)add(u,-sd,6+r()*5,9+r()*3,12+r()*16);
+ const add=(u,side,hw,hd,h,lm)=>{const f=fairAt(c,u),o=f.w+4+hw,b={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw,hd,h,col:city.cols[Math.floor(r()*city.cols.length)]};
+  if(lm)Object.assign(b,{lm,name:LM[lm].name});if(Math.hypot(b.x-px,b.y-py)>hw+hd+16)c.blds.push(b)};
+ // the city's landmarks take the place of buildings: the first on the inside of the bend, further up the street,
+ // with low-rise blocks in front of it so it shows from the tee; a second on the outside
+ const lms=city.lm.slice(),slot=3+Math.floor(r()*2),k=city.tall||1;
+ for(let i=0;i<5;i++){if(i==slot&&lms.length){const m=lms.shift(),L=LM[m];add(.22+i*.12,sd,L.hw,L.hd,L.h,m);continue}
+  add(.22+i*.12,sd,8+r()*6,9+r()*3,i<slot?10+r()*8:(30+r()*28)*k)}
+ for(let u=.1,i=0;u<.86;u+=.13,i++){if(i==3&&lms.length){const m=lms.shift(),L=LM[m];add(u,-sd,L.hw,L.hd,L.h,m);continue}add(u,-sd,6+r()*5,9+r()*3,(12+r()*16)*k)}
  return c}
 // does a point (x, y, height z) sit inside a building?
 const inBld=(b,x,y,z)=>{const dx=x-b.x,dy=y-b.y;return z<b.h&&Math.abs(dx*b.tx+dy*b.ty)<b.hd&&Math.abs(dx*b.nx+dy*b.ny)<b.hw};
+/* urban bounce: after the flight the ball skips along the street, kicks off walls and checks up on the green.
+   Returns the whole path in world metres [x, y, height], the flight first. */
+function urbanPath(sb,a,c){const T=3.2+sb.carry/90,P=[],du=1/120,B=c.blds||[],[px,py]=pinXY(c);
+ const W=u=>{const[lx,ly,lz]=ball3(sb,u);return[ly*Math.sin(a)+lx*Math.cos(a),ly*Math.cos(a)-lx*Math.sin(a),lz]};
+ // which surface is at (x, y): the green, the street and its pavements, or grass
+ const surf=(x,y)=>{if(Math.hypot(x-px,y-py)<16.5)return'green';for(let u=0;u<=1;u+=.02){const f=fairAt(c,u);if(Math.hypot(x-f.x,y-f.y)<f.w+3.5)return'street'}return'grass'};
+ const SURF={street:{e:.42,keep:.6,fr:2.2},green:{e:.18,keep:.3,fr:9},grass:{e:.25,keep:.45,fr:7}};
+ // bounce off a wall: reflect the part of the velocity going into the face it came through
+ const wall=(b,from,v)=>{const dx=from[0]-b.x,dy=from[1]-b.y,al=dx*b.tx+dy*b.ty,ac=dx*b.nx+dy*b.ny,side=Math.abs(ac)/b.hw>=Math.abs(al)/b.hd,
+  n=side?[b.nx*Math.sign(ac),b.ny*Math.sign(ac)]:[b.tx*Math.sign(al),b.ty*Math.sign(al)],vn=v[0]*n[0]+v[1]*n[1];
+  if(vn<0){v[0]-=1.5*vn*n[0];v[1]-=1.5*vn*n[1];v[0]*=.8;v[1]*=.8}};
+ let pos=null,v=null,walls=0,bounces=0,first=true;
+ for(let i=0;i<=120;i++){const w=W(i*du),b=i&&B.find(b=>inBld(b,w[0],w[1],w[2]));
+  if(b){const p0=P[P.length-1];v=[(w[0]-p0[0])/(du*T),(w[1]-p0[1])/(du*T),(w[2]-p0[2])/(du*T)];pos=p0.slice();wall(b,pos,v);v[0]*=.6;v[1]*=.6;walls++;break}
+  P.push(w)}
+ const nFlight=P.length;
+ if(!v){const p1=P[P.length-1],p0=P[P.length-2];v=[(p1[0]-p0[0])/(du*T),(p1[1]-p0[1])/(du*T),(p1[2]-p0[2])/(du*T)];pos=[p1[0],p1[1],0]}
+ const dt=1/30;let n=0;
+ for(let t=0;t<15;t+=dt){v[2]-=9.8*dt;const q=[pos[0]+v[0]*dt,pos[1]+v[1]*dt,pos[2]+v[2]*dt],b=B.find(b=>inBld(b,q[0],q[1],Math.max(0,q[2])));
+  if(b){wall(b,pos,v);walls++;continue}
+  pos=q;if(pos[2]<=0){pos[2]=0;const S=SURF[surf(pos[0],pos[1])];
+   if(v[2]<-1.5){const vz=first?Math.min(-v[2],7):-v[2],keep=first?.45:S.keep;v[2]=vz*S.e;v[0]*=keep;v[1]*=keep;first=false;bounces++}
+   else{v[2]=0;const sp=Math.hypot(v[0],v[1]),dec=S.fr*dt;if(sp<=dec){P.push(pos.slice());break}v[0]*=(sp-dec)/sp;v[1]*=(sp-dec)/sp}}
+  if(++n%2==0)P.push(pos.slice())}
+ P.push(pos.slice());return{path:P,nFlight,walls,bounces}}
 const bldCorners=b=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,d])=>[b.x+b.tx*a*b.hd+b.nx*d*b.hw,b.y+b.ty*a*b.hd+b.ny*d*b.hw]);
+/* landmarks: a flat profile (metres across, metres up) stood on the spot, facing the camera */
+function drawLandmark(c,pr,b){const o=pr(b.x,b.y,0);if(!o)return;const k=o[2],X=x=>o[0]+x*k,Y=y=>o[1]-y*k;
+ const poly=(pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.closePath();c.fill()},rect=(x0,y0,x1,y1,col)=>poly([[x0,y0],[x1,y0],[x1,y1],[x0,y1]],col);
+ const ln=(pts,col,w)=>{c.strokeStyle=col;c.lineWidth=Math.max(.6,w*k);c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke()};
+ const m=b.lm;
+ if(m=='bigben'){rect(-6,0,6,62,'#c9a86b');for(let i=-4;i<=4;i+=2)rect(i-.3,4,i+.3,60,'#a98a52');rect(-7,62,7,76,'#d4b578');c.fillStyle='#f3efe2';c.beginPath();c.arc(X(0),Y(69),5*k,0,7);c.fill();ln([[0,69],[0,72.5]],'#222',.5);ln([[0,69],[2.5,69]],'#222',.5);rect(-6,76,6,82,'#c9a86b');poly([[-6,82],[6,82],[0,96]],'#3c4a3f')}
+ else if(m=='shard'){poly([[-14,0],[14,0],[3,140],[1,150],[-4,138]],'#9fb7c9');poly([[0,0],[14,0],[3,140]],'#b9cddb');for(let y=10;y<135;y+=10){const w=14*(1-y/150);ln([[-w,y],[w*.9,y]],'rgba(255,255,255,.25)',.4)}}
+ else if(m=='eiffel'){const leg=(sg)=>poly([[sg*22,0],[sg*15,0],[sg*4,60],[sg*1.5,130],[sg*.4,155],[sg*2.5,120],[sg*7,58]],'#6b5640');leg(-1);leg(1);
+  rect(-11,40,11,44,'#6b5640');rect(-5,95,5,98,'#6b5640');ln([[-1.5,130],[0,160],[1.5,130]],'#6b5640',1.2);c.strokeStyle='rgba(60,45,30,.9)';c.lineWidth=Math.max(1,1.5*k);c.beginPath();c.arc(X(0),Y(0),12*k,Math.PI,0);c.stroke();
+  for(let y=6;y<120;y+=7){const w=15-y*.1;ln([[-w,y],[w,y+7]],'rgba(70,55,40,.6)',.3);ln([[w,y],[-w,y+7]],'rgba(70,55,40,.6)',.3)}}
+ else if(m=='empire'){rect(-16,0,16,40,'#a9a49a');rect(-12,40,12,100,'#b6b1a6');rect(-8,100,8,130,'#bdb8ad');rect(-4,130,4,145,'#c4bfb3');poly([[-2,145],[2,145],[.4,170],[-.4,170]],'#9a958a');for(let x=-10;x<=10;x+=4)ln([[x,42],[x,98]],'rgba(80,80,90,.35)',.6)}
+ else if(m=='opera'){const sail=(x,w,h,col)=>poly([[x-w,0],[x+w*.6,0],[x+w*.2,h]],col);rect(-28,0,28,6,'#c9b08a');sail(-18,12,30,'#f4f1ea');sail(-4,14,42,'#ffffff');sail(10,12,34,'#ece8de');sail(22,8,22,'#f4f1ea')}
+ else if(m=='bochk'){poly([[-14,0],[14,0],[14,120],[0,170],[-14,140]],'#7f9fb8');poly([[0,0],[14,0],[14,120],[0,170]],'#9bb6cb');for(const y of[0,40,80])ln([[-14,y],[14,y+40]],'#e9eef2',.8),ln([[14,y],[-14,y+40]],'#e9eef2',.8);ln([[0,170],[0,180]],'#ccc',.5)}
+ else if(m=='tyne'){c.strokeStyle='#3d7d4c';c.lineWidth=Math.max(1.5,3*k);c.beginPath();for(let i=0;i<=24;i++){const x=-30+i*2.5,y=52*(1-(x/30)**2);i?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y))}c.stroke();
+  rect(-34,0,-27,30,'#b9ad93');rect(27,0,34,30,'#b9ad93');rect(-34,24,34,27,'#3d7d4c');for(let x=-24;x<=24;x+=6)ln([[x,27],[x,52*(1-(x/30)**2)]],'#3d7d4c',.5)}
+ else if(m=='grey'){rect(-3,0,3,6,'#cbbf9f');rect(-1.4,6,1.4,36,'#d3c7a7');rect(-2,36,2,37.5,'#cbbf9f');rect(-.8,37.5,.8,41,'#8b8170')}}
 /* a building in perspective: walls far side first, with windows, then the roof if the camera is above it */
-function drawBld(c,pr,b,camH){const B=bldCorners(b),ctr=pr(b.x,b.y);if(!ctr)return;
+function drawBld(c,pr,b,camH){if(b.lm)return drawLandmark(c,pr,b);const B=bldCorners(b),ctr=pr(b.x,b.y);if(!ctr)return;
  const walls=[0,1,2,3].map(i=>[B[i],B[(i+1)%4]]).map(([p,q])=>({p,q,d:-((p[1]+q[1])/2)}));walls.sort((a,b2)=>a.d-b2.d);
  const sh=(hex,k)=>{const n=parseInt(hex.slice(1),16),f=v=>Math.max(0,Math.min(255,Math.round(v*k)));return`rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`};
  for(const w of walls){const P=[pr(w.p[0],w.p[1],0),pr(w.q[0],w.q[1],0),pr(w.q[0],w.q[1],b.h),pr(w.p[0],w.p[1],b.h)];if(P.some(v=>!v))continue;
@@ -212,7 +265,7 @@ const fairAt=(c,u)=>{const f=c.fair,[a,b,d]=[f.P0,f.P1,f.P2],m=1-u,x=m*m*a[0]+2*
  return{x,y,nx:ty/tl,ny:-tx/tl,w,z}};
 const pinXY=c=>[c.pin*Math.sin(rad(c.shape.th)),c.pin*Math.cos(rad(c.shape.th))];
 const playsLike=c=>c.pin+(c.shape?c.shape.el:0);
-const holeDesc=c=>{if(!c.shape)return'';const{th,el}=c.shape,a=Math.abs(th)<3?'Straight':`${c.urban?'Urban dogleg':'Dogleg'} ${th>0?'right':'left'}`,b=Math.abs(el)<1.5?'flat':`${el>0?'uphill':'downhill'} ${U(Math.abs(el))}`;return`${a}, ${b} · plays like ${U(playsLike(c))}${c.pond?` · water ${c.pond.where}`:''}`};
+const holeDesc=c=>{if(!c.shape)return'';const{th,el}=c.shape,a=Math.abs(th)<3?'Straight':`${c.urban?'Urban dogleg':'Dogleg'} ${th>0?'right':'left'}`,b=Math.abs(el)<1.5?'flat':`${el>0?'uphill':'downhill'} ${U(Math.abs(el))}`;return`${a}${c.city?` · ${c.city}`:''}, ${b} · plays like ${U(playsLike(c))}${c.pond?` · water ${c.pond.where}`:''}`};
 const testerHTML=()=>isTester()&&online?`<h2 style="margin-top:22px">Tester modes</h2><p class="note">Only testers can see these. Unlimited goes on random holes, nothing is saved.</p><button id="m1">Odd bag: 3 random clubs</button><button id="m2">Shaped holes: doglegs and slopes</button><button id="m3">Urban doglegs: play round the buildings</button>`:'';
 function startMode(m){mode=m;begin(true)}
 /* water: a pond somewhere around the green. x = metres right of the pin, y = metres past it */
@@ -706,14 +759,15 @@ async function shoot(){phase='result';
  if(cur.shape){const el=cur.shape.el,ce=Math.max(1,carry-el),a=rad(dir);let X=ce*Math.sin(a)+side*Math.cos(a),Y=ce*Math.cos(a)-side*Math.sin(a);
   // follow the flight: does it clip a tree on the way?
   const sb={...s,carry:ce,xm:1};let hit=null;
-  for(let i=1;i<=120&&!hit;i++){const u=i/120,[lx,ly,lz]=ball3(sb,u),wx=ly*Math.sin(a)+lx*Math.cos(a),wy=ly*Math.cos(a)-lx*Math.sin(a),wz=lz+el*u;
+  if(cur.urban){const U2=urbanPath(sb,a,cur),L=U2.path[U2.path.length-1];X=L[0];Y=L[1];Object.assign(s,{path:U2.path,nFlight:U2.nFlight,walls:U2.walls,bounces:U2.bounces})}
+  else for(let i=1;i<=120&&!hit;i++){const u=i/120,[lx,ly,lz]=ball3(sb,u),wx=ly*Math.sin(a)+lx*Math.cos(a),wy=ly*Math.cos(a)-lx*Math.sin(a),wz=lz+el*u;
    for(const tr of cur.trees||[])if(Math.hypot(wx-tr.x,wy-tr.y)<tr.r&&wz<tr.h){hit={u,x:wx,y:wy,z:wz};break}
    for(const b of cur.blds||[])if(!hit&&inBld(b,wx,wy,wz)){hit={u,x:wx,y:wy,z:wz,b:1};break}}
   if(hit){X=hit.x;Y=hit.y}
   const[px,py]=pinXY(cur),t=rad(cur.shape.th),dx=X-px,dy=Y-py;
   Object.assign(s,{long:dx*Math.sin(t)+dy*Math.cos(t),side:dx*Math.cos(t)-dy*Math.sin(t),distance:Math.hypot(dx,dy),aim:aimDeg,dir,ce,X,Y,xm:1,hitT:hit?hit.u:null,hitZ:hit?hit.z:0,hitB:!!(hit&&hit.b),water:!hit&&inPond(cur.pond,X,Y)});d=s.distance}
  beep(220,.15,.25);buzz(40);$('big').style.fontSize='';$('big').innerHTML=`${cn}`;$('sub').textContent=`Swing ${Math.round(Math.min(p/.85,1.1)*100)}%`;
- const verdict=s.hitB?'Hit a building':s.hitT?'Hit the trees':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':d<13.5?'On the green':d<25?'Missed the green':'Way off';
+ const verdict=s.walls&&d>=13.5?'Off the wall':s.walls&&d>=.6?'Off the wall and on!':s.hitB?'Hit a building':s.hitT?'Hit the trees':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':d<13.5?'On the green':d<25?'Missed the green':'Way off';
  const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`};
  if(view)LSset('dp_swing_view',JSON.stringify(view));
  if(mode=='range'){if(look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`);await new Promise(r=>setTimeout(r,700))}else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s)}reveal();return rangeResult(s,NEW?SA:null,view)}
@@ -1021,15 +1075,15 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  // shadow on the ground, then the ball's path through the air
  const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=rad(s.dir!=null?s.dir:s.aim||0),E1=ball3(sb,1),
   W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}const[X,Y]=rot(x,y,A);return[X,Y,SH?z+EL*t:z+(D3?moundAt(...rot(E1[0],E1[1],A))*t*t:0)]};
- for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
+ if(s.path){const m=Math.max(1,Math.round(k*(s.path.length-1)));for(let i=0;i<=m;i++)pts.push(s.path[i])}else for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
  // full screen: the flight fades out below your numbers, and goes altogether on the leaderboard
  const ink=(col,clear)=>{if(!FS||fsWatching)return col;const g=c.createLinearGradient(0,fsFade,0,fsFade+70);g.addColorStop(0,clear);g.addColorStop(1,col);return g};
  if(FS){const to=fsV!='r'?1:0;fsT=Math.abs(to-fsT)<.04?to:fsT+(to-fsT)*.16;c.globalAlpha=1-fsT}
  const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const v=pr(x,y,air?h:SH?0:moundAt(x,y));if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
  c.lineCap='round';if(!SH)path(false,'rgba(0,0,0,.3)',1.5);
- if(Math.abs(s.drift)>=1){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);const ga=c.globalAlpha;c.globalAlpha=ga*(1-e);path(true,ink('rgba(255,255,255,.55)','rgba(255,255,255,0)'),FS?2:1.4);c.globalAlpha=ga;c.setLineDash([]);pts.length=0;pts.push(...keep)}
+ if(Math.abs(s.drift)>=1&&!s.path){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);const ga=c.globalAlpha;c.globalAlpha=ga*(1-e);path(true,ink('rgba(255,255,255,.55)','rgba(255,255,255,0)'),FS?2:1.4);c.globalAlpha=ga;c.setLineDash([]);pts.length=0;pts.push(...keep)}
  path(true,ink('#ffd23f','rgba(255,210,63,0)'),FS?4-1.2*e:2.4);
- const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by,SH?(s.hitT!=null&&k>s.hitT?0:EL*k):moundAt(bx,by)),bv=pr(bx,by,bz);
+ const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by,s.path?0:SH?(s.hitT!=null&&k>s.hitT?0:EL*k):moundAt(bx,by)),bv=pr(bx,by,bz);
  if(sh){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35),Math.max(.8,sh[2]*.12),0,0,7);c.fill()}
  if(bv){c.fillStyle='#fff';c.beginPath();c.arc(bv[0],bv[1],mixE(Math.max(2.2,bv[2]*.3),4.4),0,7);c.fill()}
  if(!FS)windBadge(c,wa,wc,ws);
@@ -1105,18 +1159,18 @@ function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=
  // shadow on the ground, then the ball's path through the air
  const N=Math.max(2,Math.round(k*60)),pts=[],sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,A=rad(s.dir!=null?s.dir:s.aim||0),E1=ball3(sb,1),
   W3=([x,y,z],t)=>{if(SH&&s.hitT!=null&&t>s.hitT){const h=W3(ball3(sb,s.hitT),s.hitT),f2=Math.min(1,(t-s.hitT)/.12);return[h[0],h[1],h[2]*(1-f2)]}const[X,Y]=rot(x,y,A);return[X,Y,SH?z+EL*t:z]};
- for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
+ if(s.path){const m=Math.max(1,Math.round(k*(s.path.length-1)));for(let i=0;i<=m;i++)pts.push(s.path[i])}else for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
  const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const v=pr(x,y,air?h:0);if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
  c.lineCap='round';if(!SH)path(false,'rgba(0,0,0,.3)',1.5);
- if(Math.abs(s.drift)>=1){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);path(true,'rgba(255,255,255,.55)',1.4);c.setLineDash([]);pts.length=0;pts.push(...keep)}
+ if(Math.abs(s.drift)>=1&&!s.path){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);path(true,'rgba(255,255,255,.55)',1.4);c.setLineDash([]);pts.length=0;pts.push(...keep)}
  path(true,'#ffd23f',2.4);
- const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by,SH?(s.hitT!=null&&k>s.hitT?0:EL*k):0),bv=pr(bx,by,bz);
+ const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by,s.path?0:SH?(s.hitT!=null&&k>s.hitT?0:EL*k):0),bv=pr(bx,by,bz);
  if(sh){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35),Math.max(.8,sh[2]*.12),0,0,7);c.fill()}
  if(bv){c.fillStyle='#fff';c.beginPath();c.arc(bv[0],bv[1],Math.max(2.2,bv[2]*.3),0,7);c.fill()}
  windBadge(c,wa,wc,ws);
  if(k>=1&&sh){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2)*m,Math.max(2.5,sh[2]*.4)*m,0,0,7);c.stroke()}}else{c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.ellipse(sh[0],sh[1],Math.max(6,sh[2]*1.2),Math.max(2.5,sh[2]*.4),0,0,7);c.stroke()}}}
 // where the ball is (true scale, metres from the tee) at time t of the flight
-function flatXY(s,t){if(s.aim!=null&&s.ce!=null){const sb={...s,carry:s.ce,xm:1},A=rad(s.dir!=null?s.dir:s.aim||0),tt=s.hitT!=null?Math.min(t,s.hitT):t,[x,y]=ball3(sb,tt);return[y*Math.sin(A)+x*Math.cos(A),y*Math.cos(A)-x*Math.sin(A)]}
+function flatXY(s,t){if(s.path){const q=s.path[Math.round(Math.max(0,Math.min(1,t))*(s.path.length-1))];return[q[0],q[1]]}if(s.aim!=null&&s.ce!=null){const sb={...s,carry:s.ce,xm:1},A=rad(s.dir!=null?s.dir:s.aim||0),tt=s.hitT!=null?Math.min(t,s.hitT):t,[x,y]=ball3(sb,tt);return[y*Math.sin(A)+x*Math.cos(A),y*Math.cos(A)-x*Math.sin(A)]}
  const[x,y]=ball3({...s,xm:1},t);return[x,y]}
 let topMap=null;
 function renderTop(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
@@ -1147,7 +1201,7 @@ function renderTop(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePix
  // trees with a soft shadow
  if(SH)for(const t of cur.trees||[]){const v=M(t.x,t.y),r=Math.max(3,t.r*sc);c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.arc(v[0]+r*.35,v[1]+r*.3,r,0,7);c.fill();c.fillStyle='#14432a';c.beginPath();c.arc(v[0],v[1],r,0,7);c.fill();c.fillStyle='#1f6b3f';c.beginPath();c.arc(v[0]-r*.25,v[1]-r*.25,r*.6,0,7);c.fill()}
  // buildings from above: a shadow, then the roof, labelled with its height
- if(SH)for(const b of cur.blds||[]){const B=bldCorners(b),o=Math.min(9,b.h*.12);poly(B.map(([x,y])=>[x+o,y-o]),'rgba(0,0,0,.35)');poly(B,b.col);c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=1;c.beginPath();B.forEach(([x,y],i)=>{const v=M(x,y);i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.closePath();c.stroke();const v=M(b.x,b.y);if(b.hw*sc>9){c.fillStyle='rgba(255,255,255,.85)';c.font='600 10px Archivo,sans-serif';c.textAlign='center';c.fillText(U(b.h),v[0],v[1]+3);c.textAlign='left'}}
+ if(SH)for(const b of cur.blds||[]){const B=bldCorners(b),o=Math.min(9,b.h*.12);poly(B.map(([x,y])=>[x+o,y-o]),'rgba(0,0,0,.35)');poly(B,b.col);c.strokeStyle='rgba(0,0,0,.35)';c.lineWidth=1;c.beginPath();B.forEach(([x,y],i)=>{const v=M(x,y);i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.closePath();c.stroke();const v=M(b.x,b.y);if(b.lm||b.hw*sc>9){c.fillStyle=b.lm?'#ffd23f':'rgba(255,255,255,.85)';c.font=`${b.lm?800:600} 10px Archivo,sans-serif`;c.textAlign='center';c.fillText(b.lm?b.name:U(b.h),v[0],v[1]+3);c.textAlign='left'}}
  // flag
  rangeMarks(c,mapPt(M));if(!cur.noFlag){const v=M(PX,PY);c.fillStyle='#111';c.beginPath();c.arc(v[0],v[1],2.2,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(v[0],v[1]-14);c.stroke();c.fillStyle='#ff4250';c.beginPath();c.moveTo(v[0],v[1]-14);c.lineTo(v[0]+9,v[1]-11);c.lineTo(v[0],v[1]-8);c.fill()}
  // aim (shaped holes) or the target line
@@ -1168,7 +1222,7 @@ function windBadge(c,wa,wc,ws){c.save();c.translate(30,30);c.fillStyle='rgba(0,0
 const camAt=(s,k)=>{const lx=Math.abs(s.X!=null?s.X:ball3(s,1)[0]),end=cur.shape?Math.max(-30,Math.min(s.Y!=null?s.Y:s.carry,pinXY(cur)[1])*.4-25):Math.max(-30,Math.min(s.carry,cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75),c0=camStart();return c0+(Math.max(end,c0)-c0)*(e*e*(3-2*e))};
 const camStart=()=>cur&&cur.shape?-70:-30;
 let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(full&&!zooming()&&zTo==zWant()&&((odd^=1)||(fsV=='x'&&fsT==1))))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
-function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:3000,t0=performance.now();
+function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:s.path?Math.min(9000,3000*s.path.length/121):3000,t0=performance.now();
  return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);flying--;res()}};requestAnimationFrame(step)})}
 async function loadMine(){if(!user){mine=null;return}const {data}=await sb.from('scores').select('*').eq('user_id',user.id).eq('day',DAY).maybeSingle();mine=data}
