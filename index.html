@@ -711,7 +711,9 @@ async function shoot(){phase='result';
  if(!cur.shape){const a=rad(dir),X=carry*Math.sin(a)+side*Math.cos(a),Y=carry*Math.cos(a)-side*Math.sin(a);
   Object.assign(s,{side:X,long:Y-cur.pin,distance:Math.hypot(X,Y-cur.pin),aim:aimDeg,dir,ce:carry,X,Y,water:!cur.range&&inWater(cur,X,Y-cur.pin)});
   // then it bounces and rolls out
-  if(!s.water){const R2=rollPath(s,a,holeSurf),[fx,fy]=R2.path[R2.path.length-1];Object.assign(s,{path:R2.path,nFlight:R2.nFlight,roll:R2.roll,landed:R2.landed,X:fx,Y:fy,side:fx,long:fy-cur.pin,distance:Math.hypot(fx,fy-cur.pin),water:R2.water})}
+  if(!s.water){const R2=rollPath(s,a,holeSurf),[fx,fy]=R2.path[R2.path.length-1];Object.assign(s,{path:R2.path,nFlight:R2.nFlight,roll:R2.roll,landed:R2.landed,X:fx,Y:fy,side:fx,long:fy-cur.pin,distance:Math.hypot(fx,fy-cur.pin),water:R2.water});
+   // off a tree: the carry is how far down your line it ended up, so a replay from the leaderboard finishes in the right place
+   if(R2.tree){const c=Math.max(1,fx*Math.sin(a)+fy*Math.cos(a)),df=drift*(R2.nFlight/121)**2;Object.assign(s,{tree:true,carry:c,ce:c,drift:df,curve:fx*Math.cos(a)-fy*Math.sin(a)-df})}}
   d=s.distance}
  // shaped hole: the shot flies along your aim, lands short on an uphill green (long downhill), measured to the angled pin
  if(cur.shape){const el=cur.shape.el,ce=Math.max(1,carry-el),a=rad(dir);let X=ce*Math.sin(a)+side*Math.cos(a),Y=ce*Math.cos(a)-side*Math.sin(a);
@@ -726,8 +728,8 @@ async function shoot(){phase='result';
    Object.assign(s,{path:R2.path,nFlight:R2.nFlight,roll:R2.roll,landed:R2.landed,X:fx,Y:fy,long:ex*Math.sin(t)+ey*Math.cos(t),side:ex*Math.cos(t)-ey*Math.sin(t),distance:Math.hypot(ex,ey),water:R2.water})}
   d=s.distance}
  beep(220,.15,.25);buzz(40);$('big').style.fontSize='';$('big').innerHTML=`${cn}`;$('sub').textContent=`Swing ${Math.round(Math.min(p/.85,1.1)*100)}%`;
- const verdict=s.hitT?'Hit the trees':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':d<13.5?'On the green':d<25?'Missed the green':'Way off';
- const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · carried ${U(carry)}${s.roll>=1?` · rolled ${U(s.roll)}`:s.roll<=-1?` · spun back ${U(-s.roll)}`:''} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`};
+ const verdict=s.hitT?'Hit the trees':s.tree&&!s.water&&d>=3?'Hit a tree':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':d<13.5?'On the green':d<25?'Missed the green':'Way off';
+ const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · ${s.tree?'hit a tree':`carried ${U(carry)}`}${s.roll>=1?` · rolled ${U(s.roll)}`:s.roll<=-1?` · spun back ${U(-s.roll)}`:''} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`};
  if(view)LSset('dp_swing_view',JSON.stringify(view));
  if(mode=='range'){if(look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`);await new Promise(r=>setTimeout(r,700))}else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s)}reveal();return rangeResult(s,NEW?SA:null,view)}
  if((practice||!online)&&look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.1)*100)}%`);await new Promise(r=>setTimeout(r,700));reveal();
@@ -737,7 +739,7 @@ async function shoot(){phase='result';
  if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
   P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}${view?'<button id="sa">Swing analysis</button>':''}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>mode?startMode(mode):begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
  if(!practice&&!mode){LSset('dp_aim',JSON.stringify({day:DAY,aim:aimDeg,dir,shape:s.shapeTxt||null}));LSset('dp_swing_day',view?JSON.stringify({day:DAY,...view}):'null')}
- pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+carry.toFixed(1),p_long:+s.long.toFixed(1),p_side:+s.side.toFixed(1),p_water:!!s.water};
+ pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+(s.tree?s.carry:carry).toFixed(1),p_long:+s.long.toFixed(1),p_side:+s.side.toFixed(1),p_water:!!s.water};
  {const st=savedTok();if(st){st.pending=pending;LSset('dp_tok',JSON.stringify(st))}}
  // post while the ball is in the air, so leaving the page early still saves the score
  let fly;if(look3D())fly=fullFlight(s,'Posting your score… keep this page open.').then(()=>new Promise(r=>setTimeout(r,700)));
@@ -793,7 +795,7 @@ function shapeSurf(x,y){const c=cur;if(inPond(c.pond,x,y))return'water';const[px
  for(let u=0;u<=1;u+=.02){const f=fairAt(c,u);if(Math.hypot(x-f.x,y-f.y)<f.w)return'fairway'}return'rough'}
 // the flight as points in metres [x, y, height], and the ball's speed as it lands (m/s)
 function flightOut(sb,a){const T=3.2+sb.carry/90,du=1/120,P=[];for(let i=0;i<=120;i++){const[lx,ly,lz]=ball3(sb,i*du);P.push([...rot(lx,ly,a),lz])}
- const p1=P[120],p0=P[119];return{P,v:[(p1[0]-p0[0])/(du*T),(p1[1]-p0[1])/(du*T),(p1[2]-p0[2])/(du*T)],pos:[p1[0],p1[1],0]}}
+ const p1=P[120],p0=P[119];return{P,T,v:[(p1[0]-p0[0])/(du*T),(p1[1]-p0[1])/(du*T),(p1[2]-p0[2])/(du*T)],pos:[p1[0],p1[1],0]}}
 /* the bounce and roll itself. P is the path so far (it's added to), v the ball's velocity, pos where it is, loft the flight height setting (-1 to 1).
    o.surf(x,y) names the surface under the ball. Optional: o.wall(pos,q,v) bounces it off something solid and returns true; o.stop(pos,q,P) ends it there. */
 function bounceRoll(P,v,pos,loft,o){const dt=1/30,L=pos.slice(),sp=o.spin||0,dl=Math.hypot(v[0],v[1])||1,D=[v[0]/dl,v[1]/dl],
@@ -810,8 +812,10 @@ function bounceRoll(P,v,pos,loft,o){const dt=1/30,L=pos.slice(),sp=o.spin||0,dl=
  // roll: how far it ended past where it landed, along the way it was going (negative: it spun back)
  P.push(pos.slice());return{bounces,walls,water,stop,roll:(pos[0]-L[0])*D[0]+(pos[1]-L[1])*D[1]}}
 // a whole shot on an open hole: the flight, then the bounce and roll on whatever it lands on
-function rollPath(sb,a,surf){const F=flightOut(sb,a),landed=surf(F.pos[0],F.pos[1]);if(landed=='water')return{path:F.P,nFlight:121,water:true,landed,roll:0,bounces:0};
- const R=bounceRoll(F.P,F.v,F.pos,sb.loft||0,{surf,spin:sb.spin||0});return{path:F.P,nFlight:121,landed,...R}}
+function rollPath(sb,a,surf){const F=flightOut(sb,a),T=cur.shape||cur.range?[]:solidTrees(),wall=T.length?trunkWall(T):null,hit=treeHit(F,T);
+ if(hit){const n=hit.path.length,R=bounceRoll(hit.path,hit.v,hit.pos,0,{surf,wall});return{path:hit.path,nFlight:n,landed:'tree',...R,roll:0,tree:true}}
+ const landed=surf(F.pos[0],F.pos[1]);if(landed=='water')return{path:F.P,nFlight:121,water:true,landed,roll:0,bounces:0};
+ const R=bounceRoll(F.P,F.v,F.pos,sb.loft||0,{surf,wall,spin:sb.spin||0});return{path:F.P,nFlight:121,landed,...R}}
 const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s.carry*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14)*(s.lh||1);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
 
 /* ---- small upgrades to the current hole ---- */
@@ -917,7 +921,7 @@ function zoomCam(W,H,hz,f,CH,camY,e,fit){const t0=Math.max(camY+60,Math.min(fit.
 /* the map: the same land, trees and light seen from straight above, true to scale */
 const topPic=(v,small)=>pack(small?'blockT':'eggT')[v%3];
 function mapBits(c,M,sc,o={}){const P=cur.pin,[wa,wc]=cur.wind,tm=performance.now()/1000,ws=Math.hypot(wa,wc),sh=(x,y,a,b)=>{c.fillStyle='rgba(18,58,30,.42)';c.beginPath();c.ellipse(x,y,a,b,-.5,0,7);c.fill()};
- if(o.trees){const T=treeSpots();for(const[x,y,h]of T){const p=M(x,y),R=Math.max(6,h*.74*sc);sh(p[0]+R*.75,p[1]-R*.42,R*1.05,R*.9)}c.imageSmoothingQuality='high';for(const[x,y,h,v,k]of T){const i=topPic(v,k),p=M(x,y),R=Math.max(6,h*.74*sc);if(i.width)c.drawImage(i,p[0]-R,p[1]-R*i.height/i.width,2*R,2*R*i.height/i.width)}}
+ if(o.trees){const T=treeSpots(),tw=cur.bend!=null?.48:.74;for(const[x,y,h]of T){const p=M(x,y),R=Math.max(6,h*tw*sc);sh(p[0]+R*.75,p[1]-R*.42,R*1.05,R*.9)}c.imageSmoothingQuality='high';for(const[x,y,h,v,k]of T){const i=topPic(v,k),p=M(x,y),R=Math.max(6,h*tw*sc);if(i.width)c.drawImage(i,p[0]-R,p[1]-R*i.height/i.width,2*R,2*R*i.height/i.width)}}
  if(o.posts){const st=YD?45.72:50,FW=fairwayShape();c.font='700 11px Archivo,sans-serif';c.textAlign='left';c.textBaseline='middle';for(let n=1,y=st;y<P-17;n++,y=n*st)for(const sd of[-1,1]){const x=FW.at(y)[0]+sd*(Math.max(8,FW.at(y)[1])+4),p=M(x,y),q=2.6;sh(p[0]+3,p[1]-2,4,2);c.fillStyle=n%2?'#f7f8f4':'#ffd84a';c.fillRect(p[0]-q,p[1]-q,2*q,2*q);c.fillStyle=n%2?'#b6c1bb':'#cfa024';c.fillRect(p[0]+q*.3,p[1]-q,q*.7,2*q);if(sd>0){c.fillStyle='#fff';c.fillText(n*50,p[0]+8,p[1]+.5)}}c.textBaseline='alphabetic';
   for(const x of[-4.5,4.5]){const p=M(x,3.2);sh(p[0]+3,p[1]-2,4,2);c.fillStyle='#fff';c.fillRect(p[0]-2.4,p[1]-2.4,4.8,4.8);c.fillStyle='#ff4250';c.fillRect(p[0]-2.4,p[1]-.7,4.8,1.5)}}
  rangeMarks(c,mapPt(M));if(!cur.noFlag){const p=M(0,P),h=o.flag||22,sd=wc<-.4?-1:1;sh(p[0]+h*.3,p[1]-h*.14,h*.34,h*.05);c.fillStyle='#12301d';c.beginPath();c.arc(p[0],p[1],Math.max(2,sc*.35),0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[0],p[1]-h);c.stroke();const A=h*.62,F=h*.36,w=t=>Math.sin(t*4-tm*(2+ws*.6))*F*.12*t;['#ff5a58','#d92f3f','#f5484e'].forEach((col,i)=>{const a=i/3,b=(i+1)/3+.02,y=p[1]-h;c.fillStyle=col;c.beginPath();c.moveTo(p[0]+sd*A*a,y+w(a));c.lineTo(p[0]+sd*A*b,y+w(b));c.lineTo(p[0]+sd*A*b,y+F+w(b));c.lineTo(p[0]+sd*A*a,y+F+w(a));c.fill()})}}
@@ -955,13 +959,14 @@ let fwKey='',fwNow=null;
 function fairwayShape(){const P=cur.pin,B=cur.bend,key=[P,cur.wind[0],B].join();if(key===fwKey)return fwNow;
  const r=rngFrom('fw'+P+cur.wind[0].toFixed(2)),sd=r()<.5?-1:1,a=5+r()*3,ph=r()*6,y0=-40;
  const width=y=>{const u=Math.max(0,Math.min(1,(y+10)/(P+14)));return 13.5-5.2*Math.exp(-Math.pow((u-.34)/.13,2))+2.2*Math.exp(-Math.pow((u-.62)/.16,2))-2.5*ease2((u-.8)/.2)+.5*Math.sin(y*.12+ph)};
- let mid,w=width;
+ let mid,w=width,cy=0; // cy: how far down the hole the corner is
  if(B==null)mid=y=>{const u=Math.max(0,Math.min(1,(y+10)/(P+14)));return sd*a*Math.sin(u*3.14)*Math.sin(u*2.2+.5)};
  else{// two straight legs with a rounded corner a bit past halfway; the width is measured across the fairway, so it doesn't pinch where it runs at an angle
   const s0=Math.min(13,P*.18),k=P<110?.4:.24,cn=.5+r()*.12,amp=-B*Math.min(54,P*.31);
+  cy=s0+cn*(P-s0);
   mid=y=>{const u=Math.max(0,Math.min(1,(y-s0)/(P-s0))),l=u/cn,m=(1-u)/(1-cn),h=Math.max(0,k-Math.abs(l-m))/k;return amp*Math.max(0,Math.min(l,m)-h*h*k*.25)};
   w=y=>width(y)*Math.hypot(1,amp/(P-s0)*(1/cn+(1/(1-cn)-1/cn)*ease2(((y-s0)/(P-s0)-cn)/.3+.5)))}
- fwKey=key;return fwNow={y0,at:y=>[mid(y),w(y)]}}
+ fwKey=key;return fwNow={y0,cy,at:y=>[mid(y),w(y)]}}
 const ease2=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 // a bushy tree: boughs with leafy edges, light from the top left
 const bushArt={};
@@ -981,12 +986,37 @@ function bushLine(c,W,y){const dp=Math.min(3,devicePixelRatio||1),k=W+'|'+dp+D3+
   for(let x=-8;x<W+8;){const i=treePick(Math.floor(r()*3)),h=13+r()*10,w=i.width?h*i.width/i.height:8;if(i.width)q.drawImage(i,x,58-h,w,h);x+=w*(.55+r()*.5)+(r()<.16?9:0)}
   q.globalCompositeOperation='source-atop';q.fillStyle=D3?'rgba(70,112,112,.42)':'rgba(22,70,46,.72)';q.fillRect(0,0,W,60)}
  c.drawImage(linePic,0,y-57,W,60)}
-// a few trees either side, well clear of the line. They are scenery: they can't stop a ball
+// a few trees either side, well clear of the line. On a dogleg hole every tree is solid, and more stand on the inside of the corner
 const landSeed=()=>rngFrom('land'+cur.pin)()*9;
 function moundAt(x,y){if(!D3||cur.shape)return 0;const S=(a,b,v)=>{v=Math.max(0,Math.min(1,(v-a)/(b-a)));return v*v*(3-2*v)},P=cur.pin,d=landSeed(),w=cur.water;let ax=Math.abs(x);if(cur.bend!=null&&ax>17)ax=Math.min(ax,Math.abs(x-fairwayShape().at(y)[0]));let s=Math.max(S(17,36,ax),S(P+20,P+38,y))*(1-S(P+52,P+78,y));if(w)s*=S(3,13,(Math.hypot((x-w.x)/w.rx,(y-P-w.y)/w.ry)-1)*Math.min(w.rx,w.ry));return 8*s*Math.max(0,.5+.36*Math.sin(x*.088+d*1.3)*Math.cos(y*.060+d*.7)+.24*Math.sin(y*.118+x*.046+d*2.1))}
 function treeSpots(){const P=cur.pin,r=rngFrom('side'+P),O=[],wt=cur.water,wet=(x,y)=>wt&&Math.hypot((x-wt.x)/(wt.rx+5),(y-P-wt.y)/(wt.ry+8))<1;
- for(const sd of[-1,1])for(const[u,x]of D3?[[.34+r()*.14,33+r()*7],[.97+r()*.2,31+r()*10]]:[[.5+r()*.12,36+r()*8],[.95+r()*.2,31+r()*10]]){const y=Math.max(P*u,48),X=sd*(cur.bend!=null&&y<P?Math.max(x,...[-12,-6,0,6,12].map(d=>{const f=fairwayShape().at(y+d);return sd*f[0]+f[1]+14})):x);if(!wet(X,y))O.push([X,y,10+r()*4,Math.floor(r()*3),D3&&u>.7]);}
+ for(const sd of[-1,1])for(const[u,x]of D3||cur.bend!=null?[[.34+r()*.14,33+r()*7],[.97+r()*.2,31+r()*10]]:[[.5+r()*.12,36+r()*8],[.95+r()*.2,31+r()*10]]){const y=Math.max(P*u,48),X=sd*(cur.bend!=null&&y<P?Math.max(x,...[-12,-6,0,6,12].map(d=>{const f=fairwayShape().at(y+d);return sd*f[0]+f[1]+14})):x);if(!wet(X,y))O.push([X,y,10+r()*4,Math.floor(r()*3),(D3||cur.bend!=null)&&u>.7]);}
+ if(cur.bend!=null)cornerTrees(O,wet);
  return O}
+/* the corner: trees on the inside of the bend, either side of the straight line to the flag but never on it, so you can always see the pin.
+   They stand just under the height a full shot to the green flies: a good one clears them, a low one doesn't */
+function cornerTrees(O,wet){if(Math.abs(cur.bend)<.12)return;const P=cur.pin,F=fairwayShape(),m=cur.bend<0?1:-1,r=rngFrom('corner'+P+cur.bend.toFixed(3)),top=Math.min(34,6+P*.14),B=bunkers();
+ const add=(y,out,far)=>{const h=top*(.76+r()*.16)/1.42,v=Math.floor(r()*3),R=treeSize([0,0,h,v,false]).R;if(y<26||y>P-20)return;
+  let lo=-1e9,hi=1e9;for(const d of[-6,0,6]){const[c,w]=F.at(y+d);lo=Math.max(lo,w-m*c);hi=Math.min(hi,m*c-w)} // the fairway's inside edge, measured each way from the line
+  const x=out?-m*(Math.max(4,lo+1.5)+R+far):m*(hi-1.5-R);if(!out&&hi<2*R+5.5)return;
+  if(wet(x,y)||B.some(b=>b[2]>0&&Math.hypot(b[0]-x,b[1]-y)<b[2]*1.3+3)||O.some(t=>Math.hypot(t[0]-x,t[1]-y)<R*1.1))return;O.push([x,y,h,v,false])};
+ add(F.cy-3,1,0);add(F.cy+8,0,0);add(F.cy+9,1,5+r()*4);add(F.cy-13,1,10+r()*4)}
+// a tree's real size in metres, matching its picture: full height, and half its width
+const TREE_W=[[.607,.497,.623],[.573,.537,.577]],treeSize=([,,h,v,small])=>{const H=h*1.42;return{H,R:H*TREE_W[small?1:0][v%3]*.46}};
+// the solid trees on this hole, with the height of the land they stand on
+const landLift=y=>{const P=cur.pin,v=Math.min(y,P+46)-(P-34),q=D3?.17:.11;return v<=0?0:v<14?v*v/28*q:(v-7)*q};
+const solidTrees=()=>cur.bend==null?[]:treeSpots().map(t=>({x:t[0],y:t[1],...treeSize(t),z:moundAt(t[0],t[1])+landLift(t[1])}));
+// a trunk in the way of a bouncing or rolling ball
+const trunkWall=T=>(pos,q,v)=>{for(const t of T){const dx=q[0]-pos[0],dy=q[1]-pos[1],l=dx*dx+dy*dy,u=l?Math.max(0,Math.min(1,((t.x-pos[0])*dx+(t.y-pos[1])*dy)/l)):0,nx=pos[0]+dx*u-t.x,ny=pos[1]+dy*u-t.y;if(q[2]>t.H*.2||Math.hypot(nx,ny)>.5)continue;
+  const ax=pos[0]-t.x,ay=pos[1]-t.y,a=Math.hypot(ax,ay)||1,vn=(v[0]*ax+v[1]*ay)/a;if(vn>=0)continue;v[0]=(v[0]-1.7*vn*ax/a)*.5;v[1]=(v[1]-1.7*vn*ay/a)*.5;return true}return false};
+/* does the flight go into a tree? The leaves are an egg shape round the trunk. If so the ball is knocked down and drops out of it:
+   returns the flight up to the tree (heights above the land there) and what's left of its speed */
+function treeHit(F,T){if(!T.length)return null;const P=F.P,n=P.length-1,E=P[n],land=moundAt(E[0],E[1])+landLift(E[1]),up=i=>P[i][2]+land*(i/n)**2;
+ for(let i=1;i<=n;i++)for(const t of T){const dx=P[i][0]-t.x,dy=P[i][1]-t.y,z=up(i)-t.z;if((dx*dx+dy*dy)/(t.R*t.R)+((z-t.H*.58)/(t.H*.42))**2>=1)continue;
+  const here=moundAt(P[i][0],P[i][1])+landLift(P[i][1]),path=P.slice(0,i+1).map((p,j)=>[p[0],p[1],Math.max(0,up(j)-here*(j/i)**2)]),
+   k=120/F.T,vx=(P[i][0]-P[i-1][0])*k,vy=(P[i][1]-P[i-1][1])*k,d=Math.hypot(dx,dy)||1,vn=Math.min(0,(vx*dx+vy*dy)/d);
+  return{path,v:[(vx-1.3*vn*dx/d)*.2,(vy-1.3*vn*dy/d)*.2,-1],pos:path[i].slice()}}
+ return null}
 function sideTrees(c,W,pr,camY){const soft=(x,y,w,h)=>{c.save();c.translate(x,y);c.scale(1,h/w);const g=c.createRadialGradient(0,0,0,0,0,w);g.addColorStop(0,'rgba(8,26,16,.5)');g.addColorStop(.6,'rgba(8,26,16,.3)');g.addColorStop(1,'rgba(8,26,16,0)');c.fillStyle=g;c.fillRect(-w,-w,2*w,2*w);c.restore()};const O=treeSpots();
  O.sort((a,b)=>b[1]-a[1]);c.imageSmoothingQuality='high';for(const[x,y,h,v,kind]of O){const d=y-camY;if(d<14)continue;const b=pr(x,y,moundAt(x,y));if(!b||b[0]<-W*.3||b[0]>W*1.3)continue;const i=treePick(v,kind);if(!i.width)continue;const H=h*b[2]*1.42,w=H*i.width/i.height;
   if(D3){const sw=w*.60,sh=Math.max(1.6,w*.60*Math.min(.30,15/d+.07));c.fillStyle='rgba(18,58,30,.50)';c.beginPath();c.ellipse(b[0]+w*.80,b[1]-sh*.22,sw,sh,-.05,0,7);c.fill();c.strokeStyle='rgba(18,58,30,.50)';c.lineWidth=Math.max(1,w*.055);c.beginPath();c.moveTo(b[0],b[1]-H*.004);c.lineTo(b[0]+w*.3,b[1]-sh*.16);c.stroke()}else{c.fillStyle='rgba(6,28,16,.3)';c.beginPath();c.ellipse(b[0]+H*.12,b[1],w*.42,Math.max(1,w*.08),0,0,7);c.fill()}c.drawImage(i,b[0]-w/2,b[1]+H*.02-H,w,H)}}
@@ -1087,7 +1117,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  if(FS){const to=fsV!='r'?1:0;fsT=Math.abs(to-fsT)<.04?to:fsT+(to-fsT)*.16;c.globalAlpha=1-fsT}
  const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const g=SH?0:moundAt(x,y),v=air?pr(x,y,Math.max(h,g+lift(y)),1):pr(x,y,g);if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
  c.lineCap='round';if(!SH)path(false,'rgba(0,0,0,.3)',1.5);
- if(Math.abs(s.drift)>=1){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);const ga=c.globalAlpha;c.globalAlpha=ga*(1-e);path(true,ink('rgba(255,255,255,.55)','rgba(255,255,255,0)'),FS?2:1.4);c.globalAlpha=ga;c.setLineDash([]);pts.length=0;pts.push(...keep)}
+ if(Math.abs(s.drift)>=1&&!s.tree){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);const ga=c.globalAlpha;c.globalAlpha=ga*(1-e);path(true,ink('rgba(255,255,255,.55)','rgba(255,255,255,0)'),FS?2:1.4);c.globalAlpha=ga;c.setLineDash([]);pts.length=0;pts.push(...keep)}
  path(true,ink('#ffd23f','rgba(255,210,63,0)'),FS?4-1.2*e:2.4);
  const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by,SH?(s.path?EL*Math.min(1,k*(s.path.length-1)/((s.nFlight||121)-1)):s.hitT!=null&&k>s.hitT?0:EL*k):moundAt(bx,by)),bv=pr(bx,by,Math.max(bz,(SH?0:moundAt(bx,by))+lift(by)),1);
  if(sh){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35),Math.max(.8,sh[2]*.12),0,0,7);c.fill()}
@@ -1102,6 +1132,7 @@ function renderFlight(cv,s,k,camY){D3=look3D();const Z=full&&cv.id==='fc'&&D3?zo
  if(map)return renderMap(cv,s,k);
  // the camera stays behind the ball, and starts far enough back to see the tee
  if(k>0)camY=Math.min(camY,Math.max(-30,ball3({...s,xm:1},k)[1]-60));const q=Math.max(0,Math.min(1,(camY+30)/70));camY-=10*(1-q*q*(3-2*q));return render3D(cv,s,k,camY,Z)}
+const flatTrees=()=>cur.shape?cur.trees||[]:solidTrees().map(t=>({x:t.x,y:t.y,r:t.R,h:t.H}));
 function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
  const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=H*(SH?.25:.4),f=W*1.25,CH=SH?20:12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:0;
  const camX=SH&&s.X!=null?s.X*Math.max(0,Math.min(1,(camY+70)/(Math.max(s.Y,1)+70))):0;
@@ -1144,11 +1175,11 @@ function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=
  for(let y=Math.ceil(y0/40)*40;y<far;y+=40)quad([[-fw,Math.max(y,y0)],[fw,Math.max(y,y0)],[fw,Math.min(y+20,far)],[-fw,Math.min(y+20,far)]],'#34965a');}
  if(!SH&&cur.water){const w=cur.water;pond(w.x,pin+w.y,w.rx,w.ry,0,1)}
  disc(PX,PY,16.5,'#3aa860',EL);disc(PX,PY,14,'#4cc36e',EL);
- if(SH){// trees: trunk plus a layered crown, far ones first
+ if(SH||cur.bend!=null){// trees: trunk plus a layered crown, far ones first
   const tree=(tr)=>{const b=pr(tr.x,tr.y),t=pr(tr.x,tr.y,tr.h);if(!b||!t)return;const hgt=b[1]-t[1],rw=Math.max(2,tr.r*b[2]);
    c.fillStyle='#4a3424';c.fillRect(b[0]-rw*.12,b[1]-hgt*.35,rw*.24,hgt*.35);
    for(const[dx,dy,s2,col]of[[0,.55,1,'#123a24'],[-.35,.45,.75,'#174a2d'],[.3,.38,.7,'#1a5232'],[0,.2,.6,'#21613a']]){c.fillStyle=col;c.beginPath();c.ellipse(b[0]+dx*rw,b[1]-hgt*(1-dy*.9)+hgt*.1,rw*s2,hgt*.33*s2,0,0,7);c.fill()}};
-  (cur.trees||[]).slice().sort((a,b)=>b.y-a.y).forEach(tree)}
+  flatTrees().slice().sort((a,b)=>b.y-a.y).forEach(tree)}
  // yardage markers every 50
  if(!SH)for(let y=50;y<pin;y+=50)for(const sd of[-1,1]){const F=cur.bend!=null?fairwayShape().at(y):[0,fw],x=F[0]+sd*(F[1]+1.5),v=pr(x,y),t=pr(x,y,1.2);if(v&&t){c.strokeStyle=y%100?'#fff':'#ffd23f';c.lineWidth=Math.max(1.2,v[2]*.12);c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(t[0],t[1]);c.stroke()}}
  quad([[-1.5,-1],[1.5,-1],[1.5,1],[-1.5,1]],'#5ed17e');
@@ -1170,7 +1201,7 @@ function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=
  else for(let i=0;i<=N;i++)pts.push(W3(ball3(sb,k*i/N),k*i/N));
  const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const v=pr(x,y,air?h:0);if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
  c.lineCap='round';if(!SH)path(false,'rgba(0,0,0,.3)',1.5);
- if(Math.abs(s.drift)>=1){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);path(true,'rgba(255,255,255,.55)',1.4);c.setLineDash([]);pts.length=0;pts.push(...keep)}
+ if(Math.abs(s.drift)>=1&&!s.tree){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);path(true,'rgba(255,255,255,.55)',1.4);c.setLineDash([]);pts.length=0;pts.push(...keep)}
  path(true,'#ffd23f',2.4);
  const[bx,by,bz]=pts[pts.length-1],sh=pr(bx,by,SH?(s.path?EL*Math.min(1,k*(s.path.length-1)/((s.nFlight||121)-1)):s.hitT!=null&&k>s.hitT?0:EL*k):0),bv=pr(bx,by,bz);
  if(sh){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35),Math.max(.8,sh[2]*.12),0,0,7);c.fill()}
@@ -1207,7 +1238,7 @@ function renderTop(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePix
  // green, fringe, tee
  circ(PX,PY,16.5,'#3aa860');circ(PX,PY,14,'#4cc36e');poly([[-2.5,-2],[2.5,-2],[2.5,2],[-2.5,2]],'#5ed17e');
  // trees with a soft shadow
- if(SH)for(const t of cur.trees||[]){const v=M(t.x,t.y),r=Math.max(3,t.r*sc);c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.arc(v[0]+r*.35,v[1]+r*.3,r,0,7);c.fill();c.fillStyle='#14432a';c.beginPath();c.arc(v[0],v[1],r,0,7);c.fill();c.fillStyle='#1f6b3f';c.beginPath();c.arc(v[0]-r*.25,v[1]-r*.25,r*.6,0,7);c.fill()}
+ if(SH||cur.bend!=null)for(const t of flatTrees()){const v=M(t.x,t.y),r=Math.max(3,t.r*sc);c.fillStyle='rgba(0,0,0,.3)';c.beginPath();c.arc(v[0]+r*.35,v[1]+r*.3,r,0,7);c.fill();c.fillStyle='#14432a';c.beginPath();c.arc(v[0],v[1],r,0,7);c.fill();c.fillStyle='#1f6b3f';c.beginPath();c.arc(v[0]-r*.25,v[1]-r*.25,r*.6,0,7);c.fill()}
  // flag
  rangeMarks(c,mapPt(M));if(!cur.noFlag){const v=M(PX,PY);c.fillStyle='#111';c.beginPath();c.arc(v[0],v[1],2.2,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(v[0],v[1]-14);c.stroke();c.fillStyle='#ff4250';c.beginPath();c.moveTo(v[0],v[1]-14);c.lineTo(v[0]+9,v[1]-11);c.lineTo(v[0],v[1]-8);c.fill()}
  // aim (shaped holes) or the target line
