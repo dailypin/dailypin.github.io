@@ -762,13 +762,8 @@ async function posted({data,error}){
  home()}
 // the server keeps where your ball finished, not your aim, so this phone remembers today's aim for your own shot
 const myAim=r=>{try{const v=JSON.parse(LS('dp_aim')||'null');return v&&v.day==DAY&&(r===mine||(user&&r.user_id==user.id))?v:null}catch(e){return null}};
-const fromRow=r=>{const water=!!r.water,carry=+r.carry,side=+r.side,long=+r.long,drift=TODAY.wind[1]*carry/40,m=myAim(r),dir=m?(m.dir!=null?+m.dir:+m.aim||0):0,a=rad(dir),Y=long+TODAY.pin,
- // the server keeps where the ball finished and how far it flew. Land it on the line out to the finish (in the aim's frame), then roll it, or spin it back, to the finish
- fx=side*Math.cos(a)-Y*Math.sin(a),fy=side*Math.sin(a)+Y*Math.cos(a),off=fy>1?fx*carry/fy:fx,curve=off-drift;
- const s={water,carry,side,long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI};
- if(carry>1&&fy>1){const P=flightOut({carry:water?fy:carry,curve:water?fx-drift*fy/carry:curve,drift:water?drift*fy/carry:drift,xm:1},a).P,L=P[P.length-1],d=Math.hypot(side-L[0],Y-L[1]),n=d<.3?0:Math.max(4,Math.min(90,Math.round(d*2.5)));
-  for(let i=1;i<=n;i++){const u=1-(1-i/n)**2;P.push([L[0]+(side-L[0])*u,L[1]+(Y-L[1])*u,0])}
-  Object.assign(s,{path:P,nFlight:121,roll:n?Math.sign(Math.hypot(side,Y)-Math.hypot(L[0],L[1]))*d:0,X:side,Y})}return m?Object.assign(s,{aim:+m.aim||0,dir,ce:carry,X:side,Y},m.shape?{shapeTxt:m.shape}:{}):s};
+const fromRow=r=>{const water=!!r.water,carry=+r.carry,side=+r.side,long=+r.long,drift=TODAY.wind[1]*carry/40,m=myAim(r),dir=m?(m.dir!=null?+m.dir:+m.aim||0):0,a=rad(dir),Y=long+TODAY.pin,off=m?side*Math.cos(a)-Y*Math.sin(a):side,curve=off-drift;
+ const s={water,carry,side,long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI};return m?Object.assign(s,{aim:+m.aim||0,dir,ce:carry,X:side,Y},m.shape?{shapeTxt:m.shape}:{}):s};
 const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="fw">${flightSVG(s,true)}</div><button id="rp">Watch my shot</button>`;
 let todayRows=[];
 document.addEventListener('click',e=>{const tr=e.target.closest('tr.tap[data-k]');if(tr&&todayRows[+tr.dataset.k])watch(todayRows[+tr.dataset.k])});
