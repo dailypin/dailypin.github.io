@@ -748,12 +748,15 @@ async function shoot(){phase='result';
   P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}${view?'<button id="sa">Swing analysis</button>':''}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>mode?startMode(mode):begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
  if(!practice&&!mode){LSset('dp_aim',JSON.stringify({day:DAY,aim:aimDeg,dir,shape:s.shapeTxt||null}));LSset('dp_swing_day',view?JSON.stringify({day:DAY,...view}):'null')}
  pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+(s.tree?s.carry:carry).toFixed(1),p_long:+s.long.toFixed(1),p_side:+s.side.toFixed(1),p_water:!!s.water};
+ try{pending.p_shot=packShot(s)}catch(e){}
  {const st=savedTok();if(st){st.pending=pending;LSset('dp_tok',JSON.stringify(st))}}
  // post while the ball is in the air, so leaving the page early still saves the score
  let fly;if(look3D())fly=fullFlight(s,'Posting your score… keep this page open.').then(()=>new Promise(r=>setTimeout(r,700)));
  else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);fly=flyBall(s)}
  const [,r]=await Promise.all([fly,send()]);reveal();posted(r)}
-const send=()=>Promise.race([sb.rpc('submit_shot',pending),new Promise(r=>setTimeout(()=>r({error:{message:'no reply from the server'}}),12000))]);
+const send1=q=>Promise.race([sb.rpc('submit_shot',q),new Promise(r=>setTimeout(()=>r({error:{message:'no reply from the server'}}),12000))]);
+// until the database has the shot record (supabase/migrations/20261217090000_shot_record.sql), it turns the extra argument away without using the shot, so post without it
+const send=async()=>{const r=await send1(pending);if(r.error&&pending.p_shot&&/p_shot|schema cache|function/i.test(r.error.message||'')){const{p_shot,...q}=pending;return send1(q)}return r};
 async function post(){P(`<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);posted(await send())}
 async function posted({data,error}){
  if(error&&!/used|expired/.test(error.message)){P(`<div class="warn">Couldn't post your score: ${esc(error.message)}. Don't leave this page.</div><button class="main" id="rt">Try again</button>`);$('rt').onclick=post;return}
@@ -762,11 +765,27 @@ async function posted({data,error}){
  home()}
 // the server keeps where your ball finished, not your aim, so this phone remembers today's aim for your own shot
 const myAim=r=>{try{const v=JSON.parse(LS('dp_aim')||'null');return v&&v.day==DAY&&(r===mine||(user&&r.user_id==user.id))?v:null}catch(e){return null}};
-const fromRow=r=>{const water=!!r.water,carry=+r.carry,side=+r.side,long=+r.long,drift=TODAY.wind[1]*carry/40,m=myAim(r),dir=m?(m.dir!=null?+m.dir:+m.aim||0):0,a=rad(dir),Y=long+TODAY.pin,off=m?side*Math.cos(a)-Y*Math.sin(a):side,curve=off-drift;
- const s={water,carry,side,long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI};return m?Object.assign(s,{aim:+m.aim||0,dir,ce:carry,X:side,Y},m.shape?{shapeTxt:m.shape}:{}):s};
+/* the shot record kept with each score (scores.shot): the aim, height and spin settings, the curve, and a thinned copy of the ball's path,
+   so anyone's replay and breakdown is the shot exactly as it was played. Older scores have none and are rebuilt from carry and finish */
+const thin=(A,m)=>{const k=Math.max(1,Math.ceil((A.length-1)/m)),q=[];for(let i=0;i<A.length;i+=k)q.push(A[i]);if((A.length-1)%k)q.push(A[A.length-1]);
+ return{k,n:A.length,p:q.flatMap(v=>[+(+v[0]).toFixed(1),+(+v[1]).toFixed(1),+(+(v[2]||0)).toFixed(1)])}};
+const unthin=t=>{const q=[];for(let i=0;i+2<t.p.length;i+=3)q.push([+t.p[i],+t.p[i+1],+t.p[i+2]]);if(!q.length||!(t.n>0)||!(t.k>0))return null;
+ const at=q.map((_,j)=>Math.min(j*t.k,t.n-1)),out=[];let j=0;for(let i=0;i<t.n;i++){while(j<q.length-2&&at[j+1]<i)j++;const b=Math.min(q.length-1,j+1),f=at[b]>at[j]?Math.max(0,Math.min(1,(i-at[j])/(at[b]-at[j]))):0;out.push([0,1,2].map(c=>q[j][c]+(q[b][c]-q[j][c])*f))}return out};
+function packShot(s){const o={v:1,aim:+(s.aim||0).toFixed(1),dir:+(s.dir||0).toFixed(2),curve:+(+s.curve||0).toFixed(2),drift:+(+s.drift||0).toFixed(2),ce:+(+(s.ce??s.carry)||0).toFixed(2)};
+ if(s.loft)Object.assign(o,{loft:s.loft,lh:+(+s.lh||1).toFixed(3)});if(s.spin)o.spin=s.spin;if(s.shapeTxt)o.shape=String(s.shapeTxt).slice(0,24);if(s.tree)o.tree=1;
+ if(s.path&&s.path.length>1){const nf=Math.min(s.nFlight||121,s.path.length);o.f=thin(s.path.slice(0,nf),30);o.r=thin(s.path.slice(nf-1),60);o.roll=+(+s.roll||0).toFixed(1);if(s.landed)o.landed=String(s.landed).slice(0,12)}return o}
+const rowShot=r=>{const h=r&&r.shot;return h&&typeof h=='object'&&h.v==1?h:null};
+const fromRow=r=>{const sh=rowShot(r),water=!!r.water,carry=+r.carry,side=+r.side,long=+r.long,drift=sh?+sh.drift:TODAY.wind[1]*carry/40,m=myAim(r)||(sh?{aim:sh.aim,dir:sh.dir,shape:sh.shape}:null),dir=m?(m.dir!=null?+m.dir:+m.aim||0):0,a=rad(dir),Y=long+TODAY.pin,off=m?side*Math.cos(a)-Y*Math.sin(a):side,curve=off-drift;
+ const s={water,carry,side,long,drift,curve,face:Math.asin(Math.max(-1,Math.min(1,curve/(carry||1))))*180/Math.PI};
+ if(sh){Object.assign(s,{curve:+sh.curve,face:Math.asin(Math.max(-1,Math.min(1,sh.curve/(sh.ce||carry||1))))*180/Math.PI});if(sh.loft)Object.assign(s,{loft:sh.loft,lh:+sh.lh||1});if(sh.spin)s.spin=sh.spin;if(sh.tree)s.tree=true;
+  try{const F=sh.f&&unthin(sh.f),Rl=sh.r&&unthin(sh.r);if(F&&Rl){const P=F.concat(Rl.slice(1)),E=P[P.length-1];P[P.length-1]=[side,long+TODAY.pin,E[2]];Object.assign(s,{path:P,nFlight:F.length,roll:+sh.roll||0,landed:sh.landed,X:side,Y:long+TODAY.pin})}}catch(e){}
+  const o=Object.assign(s,{aim:+sh.aim||0,dir:+sh.dir||0,ce:+sh.ce||carry,X:side,Y:long+TODAY.pin},sh.shape?{shapeTxt:sh.shape}:{});return o}
+ return m?Object.assign(s,{aim:+m.aim||0,dir,ce:carry,X:side,Y},m.shape?{shapeTxt:m.shape}:{}):s};
 const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="fw">${flightSVG(s,true)}</div><button id="rp">Watch my shot</button>`;
 let todayRows=[];
-document.addEventListener('click',e=>{const tr=e.target.closest('tr.tap[data-k]');if(tr&&todayRows[+tr.dataset.k])watch(todayRows[+tr.dataset.k])});
+document.addEventListener('click',e=>{const tr=e.target.closest('tr.tap[data-k]');if(tr&&todayRows[+tr.dataset.k])openShot(todayRows[+tr.dataset.k])});
+// the leaderboard doesn't fetch shot records (kept light); get this one when it's opened. Without one (older scores, or before the database has them) it's rebuilt
+async function openShot(r){if(r.shot===undefined&&online&&r.user_id){try{const{data,error}=await Promise.race([sb.from('scores').select('shot').eq('user_id',r.user_id).eq('day',DAY).maybeSingle(),new Promise(z=>setTimeout(()=>z({error:1}),4000))]);r.shot=!error&&data?data.shot||null:null}catch(e){r.shot=null}}watch(r)}
 function watch(r){const s=fromRow(r),d=document.createElement('div');d.id='pv';
  d.innerHTML=`<div class="bx" role="dialog" aria-label="Shot replay"><h2>${esc(r.profiles?.name||'?')}</h2><p>${esc(r.club||'')} · ${r.water?'in the water':U(+r.distance,1)+' from the pin'} · ${lrls(r)}</p><p>${shapeLine(s)}</p><canvas id="pc" class="flight"></canvas><button class="main" id="prp">Replay</button><button id="pcl">Close</button></div>`;
  document.getElementById('pv')?.remove();document.body.appendChild(d);let busy=false;const go=async()=>{if(busy)return;busy=true;await flyBall(s,'pc');busy=false};
