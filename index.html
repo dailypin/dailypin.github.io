@@ -27,6 +27,9 @@ input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px so
 #chan{background:var(--chip);border:0;border-radius:99px;min-height:32px;padding:0 10px 0 12px;color:var(--ink);font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:4px;width:auto;max-width:44vw}#chan span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wind.pw{opacity:.85;border:2px dashed rgba(255,255,255,.6);border-radius:14px;padding:2px 8px}
 #psw small{display:block;font-weight:600;font-size:12px;color:var(--dim)}
+#appcard{position:fixed;z-index:10;left:50%;bottom:calc(env(safe-area-inset-bottom) + 6px);transform:translateX(-50%);pointer-events:none;animation:acb 1s ease-in-out infinite alternate}
+@keyframes acb{to{transform:translate(-50%,8px)}}
+@media (prefers-reduced-motion:reduce){#appcard{animation:none}}
 /* practice swing: 'imagination mode'. The hole dims and desaturates a little (the vignette round its edges is drawn by dreamEdge) */
 body.pswm canvas{filter:brightness(.78) saturate(.7);transition:filter .5s}
 .opt.ch.on{box-shadow:0 0 0 2px var(--gold)}.lgb{display:flex;gap:8px}.lgb button{flex:1}.lcode{font:800 21px Archivo,sans-serif;letter-spacing:.04em;text-align:center;background:var(--chip);border-radius:14px;padding:14px 8px;color:var(--gold);user-select:all;overflow-wrap:anywhere}
@@ -412,7 +415,7 @@ const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigat
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent),isAndroid=()=>/Android/.test(navigator.userAgent);
 const canInstall=()=>!isStandalone()&&(!!instEvt||isIOS()||isAndroid());
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e});
-addEventListener('appinstalled',()=>{instEvt=null;const b=$('rin');if(b)b.remove()});
+addEventListener('appinstalled',()=>{instEvt=null;LSset('dp_appcard','done');const b=$('rin');if(b)b.remove();document.getElementById('appcard')?.remove()});
 const shareStep=()=>/CriOS/.test(navigator.userAgent)?'Tap the <b style="color:var(--ink)">Share</b> button next to the address bar in Chrome':/FxiOS|EdgiOS/.test(navigator.userAgent)?'Tap the menu, then <b style="color:var(--ink)">Share</b>':'Tap the <b style="color:var(--ink)">Share</b> button in Safari';
 const sheet=(title,h)=>{document.getElementById('pv')?.remove();const d=document.createElement('div');d.id='pv';d.innerHTML=`<div class="bx" role="dialog" aria-label="${esc(title)}" style="text-align:left"><h2>${esc(title)}</h2>${h}</div>`;d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);const c=$('rcl');if(c)c.onclick=()=>d.remove();return d};
 async function installApp(){
@@ -420,6 +423,21 @@ async function installApp(){
  const ol=steps=>`<ol style="margin:4px 0 8px;padding-left:22px;color:var(--dim);line-height:1.6">${steps.map(x=>`<li>${x}</li>`).join('')}</ol>`;
  if(isIOS())sheet('Add to Home Screen',`<p>Get Daily pin on your Home Screen like an app:</p>${ol([shareStep(),'Choose <b style="color:var(--ink)">Add to Home Screen</b>','Open Daily pin from the new icon'])}<button class="main" id="rcl">Got it</button>`);
  else sheet('Add to Home Screen',`<p>Get Daily pin on your Home Screen like an app:</p>${ol(['Tap the <b style="color:var(--ink)">⋮</b> menu at the top of your browser','Choose <b style="color:var(--ink)">Add to Home screen</b> or <b style="color:var(--ink)">Install app</b>','Open Daily pin from the new icon'])}<button class="main" id="rcl">Got it</button>`)}
+/* 'Get the app': once a day after your daily shot, until it's installed or you've said Not now twice.
+   Android: one tap opens the phone's own install pop-up. iPhone: websites can't install themselves, so it shows the two steps
+   with an arrow at Safari's Share button (and says it's what makes the evening reminder work there) */
+function appCard(){const st=LS('dp_appcard')||'0';if(isStandalone()||!canInstall()||st=='done'||+st>=2||LS('dp_appcard_day')==DAY||document.getElementById('pv'))return;
+ LSset('dp_appcard_day',DAY);const ios=isIOS(),safariPhone=ios&&/iPhone|iPod/.test(navigator.userAgent)&&!/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent);
+ const ol=steps=>`<ol style="margin:4px 0 8px;padding-left:22px;color:var(--dim);line-height:1.6">${steps.map(x=>`<li>${x}</li>`).join('')}</ol>`;
+ const d=sheet('Get the app',`<div style="display:flex;gap:12px;align-items:center"><img src="icon-192.png" alt="" width="56" height="56" style="border-radius:14px;flex:none"><p style="margin:0">Put Daily pin on your Home Screen. It opens full screen like an app, ready for tomorrow's pin${ios?', and it\'s what lets the evening reminder reach your iPhone':''}.</p></div>
+  ${instEvt?'<button class="main" id="acgo">Install</button>':ol(ios?[shareStep()+(safariPhone?' (at the bottom of the screen)':''),'Choose <b style="color:var(--ink)">Add to Home Screen</b>']:['Tap the <b style="color:var(--ink)">⋮</b> menu at the top of your browser','Choose <b style="color:var(--ink)">Add to Home screen</b> or <b style="color:var(--ink)">Install app</b>'])+'<button class="main" id="acok">Got it</button>'}<button id="acno" style="background:none;color:var(--dim)">Not now</button>`);
+ d.id='pv';d.dataset.card='app';
+ if(safariPhone){const a=document.createElement('div');a.id='appcard';a.setAttribute('aria-hidden','true');a.innerHTML='<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#ffd23f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v16M5 12l7 7 7-7"/></svg>';document.body.appendChild(a)}
+ const close=()=>{d.remove();document.getElementById('appcard')?.remove()};
+ const no=()=>{LSset('dp_appcard',String(+(LS('dp_appcard')||0)+1));close()};
+ $('acno').onclick=no;d.onclick=e=>{if(e.target===d)no()};
+ if($('acok'))$('acok').onclick=close;
+ if($('acgo'))$('acgo').onclick=async()=>{const e=instEvt;instEvt=null;close();if(!e)return;try{await e.prompt();const c=await e.userChoice;if(c&&c.outcome=='accepted')LSset('dp_appcard','done')}catch(_){}}}
 const bellSVG=on=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10z"/><path d="M10 19.5a2 2 0 0 0 4 0" fill="none"/></svg>`;
 const iPhoneTab=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone;
 // the bell in the top bar: gold and filled when reminders are on
@@ -806,7 +824,7 @@ const send=async()=>{const r=await send1(pending);if(r.error&&pending.p_shot&&/p
 async function post(){P(`<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);posted(await send())}
 async function posted({data,error}){
  if(error&&!/used|expired/.test(error.message)){P(`<div class="warn">Couldn't post your score: ${esc(error.message)}. Don't leave this page.</div><button class="main" id="rt">Try again</button>`);$('rt').onclick=post;return}
- token=null;pending=null;clearTok();if(data)mine=data;else await loadMine();
+ token=null;pending=null;clearTok();if(data)mine=data;else await loadMine();setTimeout(appCard,2500);
  if(mine&&mine.distance!=null&&+mine.distance<.6){const {data:pf}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(pf)profile=pf;flash=`<div class="good">Hole in one! You've earned a mulligan: a free retake for any day.</div>`}
  home()}
 // the server keeps where your ball finished, not your aim, so this phone remembers today's aim for your own shot
