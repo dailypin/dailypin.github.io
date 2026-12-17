@@ -16,6 +16,14 @@
 --     open channel, leaving them in leagues:
 --         update public.app_config set open_social = false;
 --     Open comments are then hidden, not deleted; switching it back on brings them back.
+--   * Comment moderation (open and leagues):
+--       - comments are checked for offensive words and links before they're saved;
+--       - anyone who can see a comment can report it; after 3 reports from different players it's hidden;
+--       - moderators (profiles.moderator) can delete any open comment and see hidden ones, from inside the game.
+--         Make someone a moderator:  update public.profiles set moderator = true where name = 'craig';
+--       - stop a player commenting:  update public.profiles set muted = true where name = '...';
+--       - reported comments, newest first: select * from public.reported_comments;
+--     In a league its owner can also delete any comment and sees hidden ones.
 
 /* ---------- tables ---------- */
 create table if not exists public.leagues (
@@ -184,6 +192,12 @@ begin
     raise exception 'That''s a lot of comments today. Try again tomorrow.' using errcode = 'check_violation';
   end if;
   new.body := btrim(new.body);
+  if coalesce((select muted from public.profiles where id = new.user_id), false) then
+    raise exception 'You can''t post comments at the moment.' using errcode = 'check_violation';
+  end if;
+  if public.comment_problem(new.body) is not null then
+    raise exception '%', public.comment_problem(new.body) using errcode = 'check_violation';
+  end if;
   return new;
 end $$;
 drop trigger if exists league_comments_guard on public.league_comments;
@@ -201,6 +215,12 @@ begin
     raise exception 'That''s a lot of comments today. Try again tomorrow.' using errcode = 'check_violation';
   end if;
   new.body := btrim(new.body);
+  if coalesce((select muted from public.profiles where id = new.user_id), false) then
+    raise exception 'You can''t post comments at the moment.' using errcode = 'check_violation';
+  end if;
+  if public.comment_problem(new.body) is not null then
+    raise exception '%', public.comment_problem(new.body) using errcode = 'check_violation';
+  end if;
   return new;
 end $$;
 drop trigger if exists comments_guard on public.comments;
@@ -378,6 +398,108 @@ end $$;
 revoke execute on function public.create_league(text), public.join_league(text), public.leave_league(uuid), public.remove_league_member(uuid, uuid),
   public.delete_league(uuid), public.league_start_shot(uuid), public.league_retake_shot(uuid, text),
   public.league_submit_shot(uuid, uuid, numeric, text, numeric, numeric, numeric, boolean, jsonb) from public, anon;
+
+/* ---------- comment moderation ---------- */
+alter table public.profiles add column if not exists moderator boolean not null default false;
+alter table public.profiles add column if not exists muted boolean not null default false;
+alter table public.comments add column if not exists hidden boolean not null default false;
+alter table public.league_comments add column if not exists hidden boolean not null default false;
+
+create table if not exists public.comment_reports (
+  kind text not null check (kind in ('open', 'league')),
+  comment_id bigint not null,
+  reporter uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (kind, comment_id, reporter)
+);
+alter table public.comment_reports enable row level security;
+revoke all on public.comment_reports from anon, authenticated;
+
+create or replace function public.is_moderator()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select moderator from public.profiles where id = auth.uid()), false);
+$$;
+revoke execute on function public.is_moderator() from public, anon;
+grant execute on function public.is_moderator() to authenticated;
+
+-- null if the comment's fine, otherwise the reason. Checked word by word (after undoing number swaps like sh1t),
+-- so ordinary words that happen to contain a rude one across a space are fine. Links aren't allowed (spam).
+create or replace function public.comment_problem(p_body text)
+returns text language plpgsql immutable set search_path = '' as $$
+declare
+  b text := lower(coalesce(p_body, ''));
+  toks text[] := '{}';
+  w text;
+  run text := '';
+begin
+  if b ~ '(https?://|www\.|\m[a-z0-9-]+\.(com|net|org|io|co|uk|ru|xyz|ly|gg|me|tv|app|link)\M)' then
+    return 'Links aren''t allowed in comments.';
+  end if;
+  -- split into words; letters spelt out one by one (f u c k) are joined back into a word
+  foreach w in array regexp_split_to_array(translate(b, '0134578@$', 'oieastbas'), '[^a-z]+') || array['']::text[] loop
+    if char_length(w) = 1 then run := run || w; continue; end if;
+    if char_length(run) > 1 then toks := toks || run; end if;
+    run := '';
+    if w <> '' then toks := toks || w; end if;
+  end loop;
+  foreach w in array toks loop
+    continue when w in ('scunthorpe','shiitake','penistone','cockburn','dickens','dickinson');
+    if w ~ '(f+u+c+k|f+c+u+k|f+u+k+(e|i|a|s|$)|s+h+i+t|c+u+n+t|n+i+g+g|n+i+g+(a|e+r)|b+i+t+c+h|w+h+o+r+e|s+l+u+t|w+a+n+k|t+w+a+t|b+o+l+l+o+c+k|b+a+s+t+a+r+d|p+u+s+s+y|p+o+r+n|r+e+t+a+r+d|s+p+a+s+t+i+c|s+p+a+z|c+h+i+n+k|t+r+a+n+n+y|f+a+g+g?o+t|p+e+n+i+s|v+a+g+i+n+a|d+i+l+d+o|h+i+t+l+e+r)'
+       or w in ('ass','arse','cum','tit','tits','cock','dick','rape','rapist','raped','paki','spic','kike','dyke','fag','fags','coon','clit','pedo','paedo','nonce','nob','knob','prick','homo','kys','nazi')
+    then return 'Please keep comments friendly. That one isn''t allowed.'; end if;
+  end loop;
+  return null;
+end $$;
+
+-- report a comment you can see (not your own). After 3 different players report it, it's hidden
+create or replace function public.report_comment(p_kind text, p_id bigint)
+returns void language plpgsql security definer set search_path = '' as $$
+declare who uuid; lg uuid; n int;
+begin
+  if auth.uid() is null then raise exception 'Sign in to report comments.'; end if;
+  if p_kind = 'open' then
+    select user_id into who from public.comments where id = p_id and public.open_social();
+  elsif p_kind = 'league' then
+    select user_id, league_id into who, lg from public.league_comments where id = p_id;
+    if lg is not null and not public.is_league_member(lg) then who := null; end if;
+  end if;
+  if who is null then raise exception 'That comment isn''t there any more.'; end if;
+  if who = auth.uid() then raise exception 'You can delete your own comment instead.'; end if;
+  insert into public.comment_reports (kind, comment_id, reporter) values (p_kind, p_id, auth.uid()) on conflict do nothing;
+  select count(*) into n from public.comment_reports where kind = p_kind and comment_id = p_id;
+  if n >= 3 then
+    if p_kind = 'open' then update public.comments set hidden = true where id = p_id;
+    else update public.league_comments set hidden = true where id = p_id; end if;
+  end if;
+end $$;
+revoke execute on function public.report_comment(text, bigint) from public, anon;
+grant execute on function public.report_comment(text, bigint) to authenticated;
+
+-- hidden comments: only their writer (who isn't told), moderators (open) or the league's owner still see them
+drop policy if exists "open comments readable" on public.comments;
+create policy "open comments readable" on public.comments for select to authenticated
+  using (public.open_social() and (not hidden or user_id = auth.uid() or public.is_moderator()));
+drop policy if exists "own open comment delete" on public.comments;
+create policy "own open comment delete" on public.comments for delete to authenticated
+  using (user_id = auth.uid() or public.is_moderator());
+drop policy if exists "members see comments" on public.league_comments;
+create policy "members see comments" on public.league_comments for select to authenticated
+  using (public.is_league_member(league_id) and (not hidden or user_id = auth.uid() or public.is_league_owner(league_id)));
+grant select (moderator) on public.profiles to authenticated;
+
+-- for Craig: reported comments with their text, writer and number of reports (only visible in the dashboard)
+create or replace view public.reported_comments as
+  select r.kind, r.comment_id, count(*) as reports, max(r.created_at) as last_report,
+         coalesce(o.body, l.body) as body, p.name as written_by, coalesce(o.hidden, l.hidden) as hidden
+    from public.comment_reports r
+    left join public.comments o on r.kind = 'open' and o.id = r.comment_id
+    left join public.league_comments l on r.kind = 'league' and l.id = r.comment_id
+    left join public.profiles p on p.id = coalesce(o.user_id, l.user_id)
+   where coalesce(o.id, l.id) is not null
+   group by r.kind, r.comment_id, o.body, l.body, p.name, o.hidden, l.hidden
+   order by max(r.created_at) desc;
+revoke all on public.reported_comments from anon, authenticated;
+
 grant execute on function public.create_league(text), public.join_league(text), public.leave_league(uuid), public.remove_league_member(uuid, uuid),
   public.delete_league(uuid), public.league_start_shot(uuid), public.league_retake_shot(uuid, text),
   public.league_submit_shot(uuid, uuid, numeric, text, numeric, numeric, numeric, boolean, jsonb) to authenticated;

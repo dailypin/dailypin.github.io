@@ -39,6 +39,8 @@
   function run(){const T=DB[t]||(DB[t]=[]);
    if(op=='insert'){const r={id:nextId++,user_id:'u1',created_at:new Date().toISOString(),...payload};
     if(t=='league_comments'){const s=DB.league_scores.find(x=>x.id==r.score_id);if(!s)return{data:null,error:{message:'That shot can\'t be commented on.'}};r.league_id=s.league_id;r.body=String(r.body).trim()}
+    if((t=='comments'||t=='league_comments')&&/(https?:\/\/|www\.)/i.test(r.body))return{data:null,error:{code:'23514',message:'Links aren\'t allowed in comments.'}};
+    if((t=='comments'||t=='league_comments')&&/\b(sh[i1]t|f+u+c+k|knob|twat)/i.test(r.body))return{data:null,error:{code:'23514',message:'Please keep comments friendly. That one isn\'t allowed.'}};
     if(t=='comments'){const sc=DB.scores.find(x=>x.id==r.score_id&&x.distance!=null);if(!sc)return{data:null,error:{message:'That shot can\'t be commented on.'}};r.body=String(r.body).trim()}
     T.push(r);return{data:[r],error:null}}
    let m=T.filter(r=>f.every(fn=>fn(r)));
@@ -66,6 +68,8 @@
   r.retake=via;r.retake_started=new Date().toISOString();r.token=uuid();return{data:r.token,error:null}};
  const RPC={
   check_name:()=>({data:null,error:null}),
+  // the real database hides a comment once 3 different players report it
+  report_comment:a=>{const T=DB[a.p_kind=='open'?'comments':'league_comments'],c=T.find(x=>x.id==a.p_id);if(!c)return err('That comment isn\'t there any more.');if(c.user_id=='u1')return err('You can delete your own comment instead.');c.reports=(c.reports||0)+1;if(c.reports>=3)c.hidden=true;return{data:null,error:null}},
   start_shot:()=>{if(todayRow('scores'))return err('already started');const tok=uuid();DB.scores.push({id:nextId++,user_id:'u1',day,distance:null,token:tok,created_at:new Date().toISOString()});return{data:tok,error:null}},
   submit_shot:a=>submit('scores',null,a),
   retake_shot:a=>retake('scores',null,a.p_via),

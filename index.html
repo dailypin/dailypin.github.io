@@ -159,7 +159,7 @@ body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;
 <div id="panel"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script>/* test copies with ?demo use made-up players instead of the real database (demo/mock-supabase.js) */if(/\.workers\.dev$|^localhost$|^127\./.test(location.hostname)&&/[?&]demo\b/.test(location.search))document.write('<script src="demo/mock-supabase.js?v=3"><\/script>')</script>
+<script>/* test copies with ?demo use made-up players instead of the real database (demo/mock-supabase.js) */if(/\.workers\.dev$|^localhost$|^127\./.test(location.hostname)&&/[?&]demo\b/.test(location.search))document.write('<script src="demo/mock-supabase.js?v=4"><\/script>')</script>
 <script>
 {
 // test copies (Cloudflare previews of branches, a local server) never touch the real leaderboard: no sign-in, nothing saved
@@ -596,6 +596,7 @@ function fsMarks(c,pr,W){if(fsT<=0||!user)return;const i=todayRows.findIndex(r=>
 /* with comments and photos on (SOC), the balls on the green show players' photos (a coloured initial if they have none), with their place
    in a small badge. Otherwise they're numbered balls */
 const xIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const flagIco='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4m0 0h11l-2 4 2 4H5"/></svg>';
 const AVI={};function avImg(id,p){const v=p&&p.avatar_v,u=id&&v&&(window.DEMO_AV&&DEMO_AV[id]||AVU[id+':'+v]);if(!u)return null;
  let im=AVI[u];if(!im){im=AVI[u]=new Image();im.src=u}return im.complete&&im.naturalWidth?im:null}
 function faceMarks(c,M){c.save();c.globalAlpha=fsT;c.textAlign='center';c.textBaseline='middle';
@@ -1409,19 +1410,23 @@ async function setPhoto(file){const blob=await squarePhoto(file);if(!blob)throw 
  const {error}=await sb.storage.from('avatars').upload(user.id+'.jpg',blob,{upsert:true,contentType:'image/jpeg',cacheControl:'3600'});if(error)throw error;
  const v=(profile.avatar_v||0)+1,{error:e2}=await sb.from('profiles').update({avatar_v:v}).eq('id',user.id);if(e2)throw e2;profile.avatar_v=v}
 async function removePhoto(){await sb.storage.from('avatars').remove([user.id+'.jpg']);const {error}=await sb.from('profiles').update({avatar_v:null}).eq('id',user.id);if(error)throw error;profile.avatar_v=null}
-/* comments on a shot: signed-in players can read and post (in a league, only its players), and delete their own; a league's owner can delete any in it */
+/* comments on a shot: signed-in players can read and post (in a league, only its players), and delete their own; a league's owner, or a moderator
+   in the open channel, can delete any. Anyone can report someone else's comment: the database hides it after 3 reports and refuses rude words and links */
 const ago=t=>{const m=Math.max(0,(Date.now()-new Date(t))/6e4);return m<1?'now':m<60?Math.floor(m)+'m':m<1440?Math.floor(m/60)+'h':Math.floor(m/1440)+'d'};
 const ncTag=n=>`<span class="nc${n?'':' z'}" aria-label="${n?`${n} comment${n>1?'s':''}`:'No comments yet'}"><svg viewBox="0 0 24 24" width="14" height="14" fill="${n?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>${n||'+'}</span>`;
 const ncOf=r=>{const c=r&&r[CT()];return(c&&c[0]&&c[0].count)||0};
 async function loadComments(box,scoreId,who){if(!SOC()){box.innerHTML='';return}
- const {data,error}=await sb.from(CT()).select('id,body,created_at,user_id,profiles(name,avatar_v)').eq('score_id',scoreId).order('created_at',{ascending:true}).limit(200);
+ const {data,error}=await sb.from(CT()).select('id,body,created_at,user_id,hidden,profiles(name,avatar_v)').eq('score_id',scoreId).order('created_at',{ascending:true}).limit(200);
  if(!box.isConnected)return;if(error){box.innerHTML='<p class="note">Couldn\'t load comments.</p>';return}
- const own=!!league&&league.owner==user.id;
- const list=data.length?data.map(c=>`<div class="cmt">${avatar(c.user_id,c.profiles,28)}<div><b>${esc(c.profiles?.name||'?')}</b><small>${ago(c.created_at)}</small><p>${esc(c.body)}</p></div>${c.user_id==user.id||own?`<button data-del="${c.id}" aria-label="${c.user_id==user.id?'Delete your comment':'Remove this comment'}">${c.user_id==user.id?'Delete':'Remove'}</button>`:''}</div>`).join(''):'<p class="note">No comments yet. Be the first.</p>';
+ const own=league?league.owner==user.id:!!(profile&&profile.moderator);
+ const list=data.length?data.map(c=>`<div class="cmt">${avatar(c.user_id,c.profiles,28)}<div><b>${esc(c.profiles?.name||'?')}</b><small>${ago(c.created_at)}${c.hidden&&c.user_id!=user.id?' · hidden after reports':''}</small><p>${esc(c.body)}</p></div>${c.user_id==user.id||own?`<button data-del="${c.id}" aria-label="${c.user_id==user.id?'Delete your comment':'Remove this comment'}">${c.user_id==user.id?'Delete':'Remove'}</button>`:`<button class="rpt" data-rep="${c.id}" aria-label="Report ${esc(c.profiles?.name||'this')}'s comment">${flagIco}</button>`}</div>`).join(''):'<p class="note">No comments yet. Be the first.</p>';
  box.innerHTML=`<form class="cmf"><textarea id="cmi" maxlength="280" rows="1" placeholder="${who=='your'?'Add a comment about your shot':who?`Comment on ${esc(who)}'s shot`:'Add a comment'}" aria-label="Add a comment"></textarea><button class="main" id="cmp">Post</button></form><p class="note" id="cme"></p><div class="cms">${list}</div>`;hydrateAv(box);
  box.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await sb.from(CT()).delete().eq('id',+b.dataset.del);if(error){b.disabled=false;$('cme').textContent='Couldn\'t delete that. Try again.'}else loadComments(box,scoreId,who)});
+ box.querySelectorAll('[data-rep]').forEach(b=>b.onclick=async()=>{if(!confirm('Report this comment? It\'s hidden for everyone once a few players report it.'))return;b.disabled=true;
+  const {error}=await sb.rpc('report_comment',{p_kind:league?'league':'open',p_id:+b.dataset.rep});if(error){b.disabled=false;$('cme').textContent=error.message||'Couldn\'t report that. Try again.';return}
+  const row=b.closest('.cmt');if(row)row.innerHTML='<p class="note" style="margin:0">Reported. Thanks for letting us know.</p>'});
  box.querySelector('form').onsubmit=async e=>{e.preventDefault();const t=$('cmi').value.trim();if(!t)return;$('cmp').disabled=true;
-  const {error}=await sb.from(CT()).insert({score_id:scoreId,body:t});if(error){$('cmp').disabled=false;$('cme').textContent=/comments today/.test(error.message)?error.message:'Couldn\'t post that. Try again.';return}
+  const {error}=await sb.from(CT()).insert({score_id:scoreId,body:t});if(error){$('cmp').disabled=false;$('cme').textContent=error.code=='23514'||/comments today|friendly|Links|at the moment/.test(error.message||'')?error.message:'Couldn\'t post that. Try again.';return}
   await loadComments(box,scoreId,who);const l=box.querySelector('.cms');if(l)l.lastElementChild?.scrollIntoView({block:'nearest'})}}
 // a player's name on the league board: photo, name and comment count. The open board shows the name only
 const lgName=(r,big)=>SOC()?`${avatar(r.user_id,r.profiles,big?26:22)}${big?`<b>${esc(r.profiles?.name||'?')}</b>`:esc(r.profiles?.name||'?')}${ncTag(ncOf(r))}`:big?`<b>${esc(r.profiles?.name||'?')}</b>`:esc(r.profiles?.name||'?');
