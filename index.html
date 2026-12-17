@@ -437,16 +437,21 @@ function appCard(){const st=LS('dp_appcard')||'0';if(isStandalone()||!canInstall
  const no=()=>{LSset('dp_appcard',String(+(LS('dp_appcard')||0)+1));close()};
  $('acno').onclick=no;d.onclick=e=>{if(e.target===d)no()};
  if($('acok'))$('acok').onclick=close;
- if($('acgo'))$('acgo').onclick=async()=>{const e=instEvt;instEvt=null;close();if(!e)return;try{await e.prompt();const c=await e.userChoice;if(c&&c.outcome=='accepted')LSset('dp_appcard','done')}catch(_){}}}
+ if($('acgo'))$('acgo').onclick=async()=>{const e=instEvt;instEvt=null;close();if(!e)return;try{await e.prompt();const c=await e.userChoice;if(c&&c.outcome=='accepted'){LSset('dp_appcard','done');remindAsk("Installed! Want a reminder each evening if you haven't taken your shot?")}}catch(_){}}}
 const bellSVG=on=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10z"/><path d="M10 19.5a2 2 0 0 0 4 0" fill="none"/></svg>`;
 const iPhoneTab=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone;
 // the bell in the top bar: gold and filled when reminders are on
 async function bellState(){const b=$('bell');if(!b)return;b.hidden=!(online&&user);if(b.hidden)return;
  let sub=null;try{sub=pushOK()&&Notification.permission=='granted'?await mySub():null}catch(e){}
  b.classList.toggle('on',!!sub);b.innerHTML=bellSVG(!!sub);b.onclick=reminderSheet;
- if(sub)savePush(sub)} // keep this phone linked to whoever is signed in
-async function reminderSheet(){document.getElementById('pv')?.remove();const d=document.createElement('div');d.id='pv';
- const show=h=>{const inst=!isIOS()&&canInstall()?'<button id="rin" style="display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/></svg>Add Daily pin to your Home Screen</button>':'';
+ if(sub)savePush(sub); // keep this phone linked to whoever is signed in
+ else if(isStandalone())setTimeout(()=>remindAsk("You're all set up. Want a reminder each evening if you haven't taken your shot?"),1500)}
+// once, right after installing (Android) or on opening from the Home Screen: offer the evening reminder
+async function remindAsk(intro){if(LS('dp_remindask')=='1'||!(online&&user)||!pushOK()||Notification.permission=='denied'||document.getElementById('pv'))return;
+ try{if(await mySub())return}catch(e){}
+ LSset('dp_remindask','1');reminderSheet(intro)}
+async function reminderSheet(intro){document.getElementById('pv')?.remove();const d=document.createElement('div');d.id='pv';
+ const show=h=>{const inst=typeof intro!='string'&&!isIOS()&&canInstall()?'<button id="rin" style="display:flex;align-items:center;justify-content:center;gap:8px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/></svg>Add Daily pin to your Home Screen</button>':'';
   d.innerHTML=`<div class="bx" role="dialog" aria-label="Daily reminders" style="text-align:left"><h2>Daily reminders</h2>${h.replace(/(<button id="rcl"[^]*$)/,inst+'$1')}</div>`;const c=$('rcl');if(c)c.onclick=()=>d.remove();const r=$('rin');if(r)r.onclick=()=>{d.remove();installApp()}};
  d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);
  const close='<button id="rcl" style="background:none">Close</button>';
@@ -457,7 +462,7 @@ async function reminderSheet(){document.getElementById('pv')?.remove();const d=d
  let sub=null;try{sub=await mySub()}catch(e){}
  if(sub&&Notification.permission=='granted'){show(`<p>Reminders are on. If you haven't played by the evening, you'll get a nudge.</p><button id="roff2">Turn off reminders</button>${close}`);
   $('roff2').onclick=async()=>{try{await sb.rpc('remove_push',{p_endpoint:sub.endpoint});await sub.unsubscribe()}catch(e){}d.remove();bellState()};return}
- show(`<p>Get a nudge each evening if you haven't taken your shot yet.</p><button class="main" id="ron">Turn on reminders</button><button id="rcl" style="background:none">Not now</button>`);
+ show(`<p>${typeof intro=='string'?intro:'Get a nudge each evening if you haven\'t taken your shot yet.'}</p><button class="main" id="ron">Turn on reminders</button><button id="rcl" style="background:none">Not now</button>`);
  $('ron').onclick=async()=>{$('ron').disabled=true;$('ron').textContent='Turning on…';
   try{if(await Notification.requestPermission()!='granted'){show(`<p>Reminders are off. You can turn them on later in your phone's settings.</p>${close}`);return}
    const reg=await swReady();const s2=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(C.vapidKey)});
