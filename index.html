@@ -24,6 +24,13 @@ button.main{background:#fff;color:#0d2a1a}
 button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
 input{font:16px Archivo,sans-serif;padding:13px;border-radius:12px;border:2px solid var(--line);background:#0a2014;color:#fff;width:100%;-webkit-user-select:text;user-select:text}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#chan{background:var(--chip);border:0;border-radius:99px;min-height:32px;padding:0 10px 0 12px;color:var(--ink);font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:4px;width:auto;max-width:44vw}#chan span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opt.ch.on{box-shadow:0 0 0 2px var(--gold)}.lgb{display:flex;gap:8px}.lgb button{flex:1}.lcode{font:800 21px Archivo,sans-serif;letter-spacing:.04em;text-align:center;background:var(--chip);border-radius:14px;padding:14px 8px;color:var(--gold);user-select:all;overflow-wrap:anywhere}
+.lml{display:flex;flex-direction:column;gap:6px;max-height:38vh;overflow:auto}.lm{display:flex;align-items:center;gap:10px}.lm span{flex:1}.lm small{color:var(--dim);font-weight:600}.lm button{width:auto;min-height:36px;padding:0 10px;font-size:13px;background:none;color:#ff8a8a}.dng{background:#7a1d1d!important;color:#fff!important}
+img.av,span.av{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:50%;object-fit:cover;vertical-align:middle;font-weight:800;color:#0d2a1a;background:#2b6141}td.n .av{margin-right:8px;float:left}
+.nc{display:inline-flex;align-items:center;gap:3px;margin-left:6px;font-size:12px;font-weight:700;color:var(--gold);vertical-align:middle}tr.me .nc{color:inherit}.nc.z{color:var(--dim)}
+#pv .bx.cm{max-height:calc(100% - 8px);overflow:auto;text-align:left}#pv .bx.cm h2{display:flex;align-items:center;gap:10px;margin:0}.cms{display:flex;flex-direction:column;gap:10px;margin:4px 0}.cmt{display:flex;gap:10px;align-items:flex-start}.cmt div{flex:1}.cmt b{font-weight:800}.cmt small{color:var(--dim);margin-left:6px}.cmt p{margin:2px 0 0;overflow-wrap:anywhere}.cmt button{background:none;min-height:32px;padding:0 4px;color:var(--dim);font-size:13px;font-weight:600;width:auto}.cmf{display:flex;gap:8px}.cmf textarea{flex:1;font:16px Archivo,sans-serif;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;resize:none;min-height:48px}.cmf button{width:auto;padding:0 16px}
+.avbig{display:flex;align-items:center;gap:14px;margin:6px 0 10px;text-align:left}.avp{position:relative;display:inline-flex;cursor:pointer;border-radius:50%}.avp .pen{position:absolute;right:-2px;bottom:-2px;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#10261b;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px var(--bg)}.avbig.busy .av{opacity:.5}.lnk{display:inline;background:none;width:auto;min-height:0;padding:0;color:inherit;text-decoration:underline;font:inherit}
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="google-adsense-account" content="ca-pub-4705660230327512">
@@ -142,15 +149,16 @@ body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;
 .sap{background:var(--chip);border-radius:16px;padding:12px;margin:12px 0;text-align:left}.sap h2{margin:0 0 8px;font-size:18px}.sag{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sag div{background:var(--bg);border-radius:12px;padding:8px 10px;font-size:12px;color:var(--dim)}.sag b{display:block;color:#fff;font-size:17px;margin-top:2px}.svc{display:block;width:100%;height:min(70vw,300px);background:#0a2215;border-radius:12px;margin-top:8px;touch-action:none}.sap .row{display:flex;gap:8px;margin-top:8px}.sap .row button{flex:1}
 .lane>div{display:flex;justify-content:space-between;gap:12px;font-size:15px;margin-bottom:6px}.lane>div span{color:var(--dim)}.lane svg{display:block;width:100%}
 </style>
-<div id="top"><span>Daily pin · <b id="date"></b></span><span style="display:flex;align-items:center;gap:14px"><button id="bell" aria-label="Daily reminders" hidden></button><button id="acct"></button></span></div>
+<div id="top"><span style="display:flex;align-items:center;gap:10px;min-width:0"><span>Daily pin · <b id="date"></b></span><button id="chan" hidden></button></span><span style="display:flex;align-items:center;gap:14px"><button id="bell" aria-label="Daily reminders" hidden></button><button id="acct"></button></span></div>
 <div id="big">—</div><div id="sub"></div>
 <div id="panel"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>/* test copies with ?demo use made-up players instead of the real database (demo/mock-supabase.js) */if(/\.workers\.dev$|^localhost$|^127\./.test(location.hostname)&&/[?&]demo\b/.test(location.search))document.write('<script src="demo/mock-supabase.js?v=2"><\/script>')</script>
 <script>
 {
 // test copies (Cloudflare previews of branches, a local server) never touch the real leaderboard: no sign-in, nothing saved
-const TESTCOPY=/\.workers\.dev$|^localhost$|^127\./.test(location.hostname);
+const TESTCOPY=/\.workers\.dev$|^localhost$|^127\./.test(location.hostname),DEMO=TESTCOPY&&/[?&]demo\b/.test(location.search);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // The 9-club bag the new tester modes use (yards, stored in metres)
@@ -158,7 +166,7 @@ const BAG9=[['Driver',250],['3 wood',225],['Hybrid',205],['5 iron',185],['7 iron
 // Clubs are set in yards (stored in metres for the ball physics). The 9-club set starts with the 15 Dec 2026 pin.
 const CLUBS=new Date().toISOString().slice(0,10)>='2026-12-15'?[['Driver',250],['3 wood',225],['Hybrid',205],['5 iron',185],['7 iron',165],['9 iron',140],['PW',115],['SW',90],['LW',65]].map(([n,y])=>[n,y*.9144])
   :[['Driver',210],['3 wood',190],['5 iron',160],['6 iron',150],['7 iron',140],['8 iron',130],['9 iron',120],['PW',105],['GW',90],['SW',75],['LW',55]];
-const C=window.DAILY_CONFIG||{},online=C.url&&!/PASTE/.test(C.url)&&window.supabase&&!TESTCOPY;
+const C=window.DAILY_CONFIG||{},online=C.url&&!/PASTE/.test(C.url)&&window.supabase&&(!TESTCOPY||DEMO);
 const sb=online?supabase.createClient(C.url,C.anonKey):null;
 /* today's course: same for everyone, from the UTC date */
 const DAY=new Date().toISOString().slice(0,10);
@@ -262,7 +270,7 @@ const swingRead=()=>{if(!window.SwingLab)return{error:'The swing maths didn\'t l
  const rec={v:1,hand:myHand(),tArm:swArmT,tEnd:mbuf.length?mbuf[mbuf.length-1].t:0,at:new Date().toISOString(),ua:navigator.userAgent,samples:mbuf.filter(x=>x.t>=swArmT-600)};
  try{const A=SwingLab.analyze(rec,{hand:rec.hand});A.rec=rec;return A}catch(e){return{error:'Couldn\'t follow that swing.'}}};
 // today's shot's swing, kept on this phone (the server only keeps where the ball finished)
-const daySwing=()=>{try{const v=JSON.parse(LS('dp_swing_day')||'null');return v&&v.day==DAY?v:null}catch(e){return null}};
+const daySwing=()=>{try{const v=JSON.parse(LS('dp_swing_day'+LK())||'null');return v&&v.day==DAY?v:null}catch(e){return null}};
 // the full swing analysis (the swing lab page, without its test controls) over the game. view: the swing to show
 function swingView(view){if(view)LSset('dp_swing_view',JSON.stringify(view));away();document.getElementById('pv')?.remove();const d=document.createElement('div');d.id='pv';
  d.innerHTML=`<div class="bx sw" role="dialog" aria-modal="true" aria-label="Swing analysis"><div class="hd"><h2>Swing analysis</h2><button id="sax" aria-label="Close" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 18 18" width="18" height="18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 2l14 14M16 2L2 16"/></svg></button></div><iframe src="swing/" title="Swing analysis"></iframe></div>`;
@@ -333,9 +341,9 @@ async function retake(via){for(const id of['rm','ra'])if($(id))$(id).disabled=tr
  await askMotion();await new Promise(r=>setTimeout(r,700));
  if(!motOK){P(`<div class="warn">This page isn't getting your phone's motion sensors, so your retake hasn't started. Open it in Safari or Chrome on your phone and allow motion access.</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
  if(via=='ad'){const r=await rewardedAd("Watch a short ad to retake today's shot?");if(r!='granted'){if(r=='none')flash=`<div class="warn">No ad is available right now. Try again in a little while.</div>`;else if(r=='closed')flash=`<div class="warn">The ad was closed early, so the retake wasn't unlocked.</div>`;return home()}}
- const {data,error}=await sb.rpc('retake_shot',{p_via:via});
+ const {data,error}=await (league?sb.rpc('league_retake_shot',{p_league:league.id,p_via:via}):sb.rpc('retake_shot',{p_via:via}));
  if(error){flash=`<div class="warn">Couldn't start your retake: ${esc(error.message)}</div>`;await loadUser((await sb.auth.getSession()).data.session);return home()}
- token=data;LSset('dp_tok',JSON.stringify({day:DAY,token:data,t:Date.now()}));if(via=='mulligan')profile.mulligans=Math.max(0,(profile.mulligans||1)-1);await loadMine();begin(false)}
+ token=data;LSset('dp_tok'+LK(),JSON.stringify({day:DAY,token:data,t:Date.now()}));if(via=='mulligan')profile.mulligans=Math.max(0,(profile.mulligans||1)-1);await loadMine();begin(false)}
 /* share: a picture of your shot's flight, where it finished on the green, and your place today */
 async function shareShot(){const b=$('sh'),lb=x=>x.querySelector('.lb')||x,label=b?lb(b).textContent:'';if(b){b.disabled=true;lb(b).textContent=b.querySelector('.lb')?'Making…':'Making your picture…'}
  try{await document.fonts.ready}catch(e){}
@@ -447,8 +455,8 @@ const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?
 function green(shots,hl){if(look3D())return green3(shots,hl);const sc=v=>Math.max(-28,Math.min(28,v)),w=cur&&cur.water;return`<svg class="green" viewBox="-30 -30 60 60">${w?`<polygon points="${pondEdge(w).map(([x,y])=>x.toFixed(2)+','+(-y).toFixed(2)).join(' ')}" fill="#2f78a8"/><ellipse cx="${w.x-w.rx*.25}" cy="${-w.y-w.ry*.3}" rx="${w.rx*.45}" ry="${w.ry*.2}" fill="#5fa3cf" opacity=".6"/>`:''}<circle r="14" fill="#2f9a52"/><circle r="22" fill="none" stroke="#1d5c35" stroke-width=".5"/><circle r=".9" fill="#111"/><line x1="0" y1="0" x2="0" y2="-7" stroke="#fff" stroke-width=".4"/><path d="M0 -7 L4 -6 L0 -5Z" fill="#ff4250"/>${shots.map(s=>`<circle cx="${sc(+s.side||0).toFixed(1)}" cy="${sc(-(+s.long||0)).toFixed(1)}" r="${s===hl?1.5:.9}" fill="${s===hl?'#ffd23f':'#ffffff77'}"/>`).join('')}</svg>`}
 const untilNext=()=>{const n=new Date();const m=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate()+1)-n;const h=Math.floor(m/36e5),mi=Math.floor(m%36e5/6e4);return`${h}h ${mi}m`};
 /* views */
-async function home(){practice=false;aimDeg=0;loftLv=0;spinLv=0;mode=null;rangeShots=[];if(history.state&&history.state.away){popSkip=true;history.back()}cur=TODAY;phase='idle';viewTag='home';header();
- if(!online){P(`<div class="warn">${TESTCOPY?'Test copy: the leaderboard is switched off here, so nothing is saved. Play as much as you like.':'Leaderboard isn\'t connected yet, so scores aren\'t saved. You can still play.'}</div><button class="main" id="go">Take today's shot</button>${rangeBtn()}`);$('go').onclick=()=>begin(false);return}
+async function home(){practice=false;aimDeg=0;loftLv=0;spinLv=0;mode=null;rangeShots=[];if(history.state&&history.state.away){popSkip=true;history.back()}cur=TODAY;phase='idle';viewTag='home';header();chanPill();
+ if(!online){P(`<div class="warn">${TESTCOPY?'Test copy: the leaderboard is switched off here, so nothing is saved. Play as much as you like. <a href="?demo" style="color:inherit">Try leagues in the demo</a> with made-up players, comments and photos.':'Leaderboard isn\'t connected yet, so scores aren\'t saved. You can still play.'}</div><button class="main" id="go">Take today's shot</button>${rangeBtn()}`);$('go').onclick=()=>begin(false);return}
  const f3=look3D();
  if(!user&&f3){const sheet=preSheet();viewTag='home';fullPage({info:`<div id="msg">One shot a day</div><p>Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p>`,acts:`<button class="main" id="si">Sign in to play</button>${rangeAlt()}`,sheet});$('si').onclick=signInView;return}
  if(!user){P(`<p>One shot a day. Everyone gets the same pin and wind. Sign in to post your score. New here? <a href="how-to-play.html" style="color:var(--gold)">How to play</a></p><button class="main" id="si">Sign in to play</button>${rangeBtn()}${boardHTML(false)}`);$('si').onclick=signInView;return}
@@ -459,9 +467,9 @@ async function home(){practice=false;aimDeg=0;loftLv=0;spinLv=0;mode=null;rangeS
  if(mine&&mine.distance==null&&!token&&f3){viewTag='home';fullPage({info:`<div id="msg">No score today</div><p>You started today's shot but it was never posted, so it's used up.</p>`,acts:retakeHTML().replace('<button','<button class="main"')+rangeAlt(),sheet:{back:"Today's pin",tabs:true,sub:'',body:`<div id="board">${LOADING}</div>${nextPin()}${testerHTML()}`}});fillBoard();return}
  if(mine&&mine.distance==null&&!token){P(`<div id="msg">No score today</div><p style="text-align:center">You started today's shot but it was never posted, so it's used up.</p>${retakeHTML()}<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${boardHTML(true)}${rangeBtn()}${testerHTML()}`);return}
  if(mine&&mine.distance!=null&&mine.carry!=null&&look3D())return fullHome();
- if(mine&&mine.distance!=null){P(`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Watch my shot</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${boardHTML(true)}${rangeBtn()}${testerHTML()}`);if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));$('sh').onclick=shareShot;return}
- if(f3){const sheet=preSheet();viewTag='home';fullPage({info:`<div id="msg">You get one shot</div><p>Once you start, you have 10 minutes to swing, even if you leave and come back.</p>`,acts:`<button class="main" id="go">Start today's shot</button>${rangeAlt()}`,sheet});$('go').onclick=startShot;return}
- P(`<p>You get <b>one</b> shot at today's pin. Check the wind, or warm up on the driving range first.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p>${rangeBtn()}${testerHTML()}${boardHTML(false)}`);
+ if(mine&&mine.distance!=null){P(`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p style="text-align:center">${esc(mine.club)} · ${lrls(mine)}</p>${mine.carry!=null?`<p style="text-align:center">${shapeLine(fromRow(mine))}</p><div id="fw">${flightSVG(fromRow(mine),true)}</div>`:''}${retakeHTML()}${mine.carry!=null?'<button id="rp">Watch my shot</button>':''}${league&&mine.id?'<button id="cmt">Comments on my shot</button>':''}<button class="main" id="sh">Share my shot</button><p class="note" style="text-align:center">Next pin in ${untilNext()}</p>${boardHTML(true)}${rangeBtn()}${testerHTML()}`);if(mine.carry!=null)$('rp').onclick=()=>replay(fromRow(mine));if($('cmt'))$('cmt').onclick=myComments;$('sh').onclick=shareShot;return}
+ if(f3){const sheet=preSheet();viewTag='home';fullPage({info:`<div id="msg">You get one shot${league?` in ${esc(league.name)}`:''}</div><p>${league?'It\'s separate from your open shot and your other leagues. ':''}Once you start, you have 10 minutes to swing, even if you leave and come back.</p>`,acts:`<button class="main" id="go">Start today's shot</button>${rangeAlt()}`,sheet});$('go').onclick=startShot;return}
+ P(`<p>You get <b>one</b> shot at today's pin${league?` in <b>${esc(league.name)}</b>, separate from your open shot`:''}. Check the wind, or warm up on the driving range first.</p>${holePreview()}<button class="main" id="go">Start today's shot</button><p class="note" style="text-align:center">Once you start, you have 10 minutes to swing. If you leave or reload in that time, come back and carry on.</p>${rangeBtn()}${testerHTML()}${boardHTML(false)}`);
  $('go').onclick=startShot}
 /* full-screen result: after today's shot the real hole fills the screen. Swipe up for the leaderboard, down to come back.
    Phones without the 3D hole keep the older page above. */
@@ -535,17 +543,18 @@ const B_SWING=['Swing','id="sa" aria-haspopup="dialog"','<path d="M6 20L17 4"/><
 const B_WATCH=['Watch','id="rp"','<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'],B_BREAK=['Shot','id="bd" aria-haspopup="dialog"','<path d="M5 20v-7M12 20V4M19 20v-11"/>'];
 const rangeAlt=()=>rangeBtn().replace('<button','<button class="alt"');
 // before you've played the board stays hidden: just how many have
-async function countTxt(){const {count}=await sb.from('scores').select('id',{count:'exact',head:true}).eq('day',DAY).not('distance','is',null);return count?`${count} player${count>1?'s have':' has'} played today.`:'No shots yet today. Be first.'}
+async function countTxt(){const {count}=await SQ('id',{count:'exact',head:true}).eq('day',DAY).not('distance','is',null);return count?`${count} player${count>1?'s have':' has'} played today.`:'No shots yet today. Be first.'}
 const nextPin=()=>`<p class="note" style="text-align:center">Next pin in ${untilNext()}</p>`;
 const preSheet=()=>{countTxt().then(t=>{const e=$('fscount');if(e)e.textContent=t}).catch(()=>{});return{back:"Today's pin",sub:'',body:`<p style="padding:6px 4px 0">Take your shot to see the board and where you rank.</p>${testerHTML()}`}};
 // the leaderboard loads behind the page, unless you've switched to another tab by then
 const LOADING='<p class="note">Loading…</p>',fillBoard=()=>{const t=tab;boardBody().then(h=>{const b=$('board');if(b&&tab==t)b.innerHTML=h}).catch(()=>{const b=$('board');if(b&&tab==t)b.innerHTML=`<p class="note">Couldn't load the leaderboard.</p>`})};
 async function fullHome(){const s=fromRow(mine),canRt=!!retakeHTML();
  viewTag='home';
- fullPage({s,label:`${shapeName(s)} ball flight, ${mine.water?'into the water':lrls(mine)}`,info:`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p>${esc(mine.club)} · ${lrls(mine)}</p>`,
+ fullPage({s,label:`${shapeName(s)} ball flight, ${mine.water?'into the water':lrls(mine)}`,info:`<div id="msg">${mine.water?'In the water':U(+mine.distance,1)+' from the pin'}</div><p>${esc(mine.club)} · ${lrls(mine)}${league&&mine.id?' · <button class="lnk" id="cmt">Comments</button>':''}</p>`,
   acts:bar([['Retake',canRt?'id="rtk" aria-haspopup="dialog"':'disabled aria-label="Retake, already used today"','<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.5v5h5"/>'],B_WATCH,B_BREAK,...(daySwing()?[B_SWING]:[]),['Share','id="sh"','<path d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11.5H5v9h14v-9h-1"/>']]),
   sheet:{back:'My shot',tabs:true,sub:fsRank(),body:`<div id="board">${LOADING}</div>${nextPin()}${rangeBtn()}${testerHTML()}`}});fillBoard();
- $('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);$('sh').onclick=shareShot;if($('sa'))$('sa').onclick=()=>swingView(daySwing())}
+ $('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);$('sh').onclick=shareShot;if($('sa'))$('sa').onclick=()=>swingView(daySwing());if($('cmt'))$('cmt').onclick=myComments}
+const myComments=()=>watch({...mine,profiles:{name:profile.name,avatar_v:profile.avatar_v}},true);
 // Watch: everything but the hole fades away while the ball flies, then comes back
 // the shot itself: the same clean view, with one line at the bottom
 function fullFlight(s,note){fullPage({s,label:`${shapeName(s)} ball flight`,zoom:false,more:`<div id="fsn"><p><b>${shapeName(s)}</b>${note}</p></div>`});fsWatching=true;document.body.classList.add('vw');return flyBall(s)}
@@ -576,11 +585,11 @@ function fsMarks(c,pr,W){if(fsT<=0||!user)return;const i=todayRows.findIndex(r=>
  for(let t=0;t<30;t++)for(let a=0;a<M.length;a++)for(let b=0;b<a;b++){const p=M[a],q=M[b],dx=p.x-q.x||.1,dy=p.y-q.y,l=Math.hypot(dx,dy)||.1;if(l<24){const u=(24-l)/2/l;p.x+=dx*u;p.y+=dy*u;q.x-=dx*u;q.y-=dy*u}}
  c.save();c.globalAlpha=fsT;c.textAlign='center';c.textBaseline='middle';for(const m of M.reverse()){const R=m.n>99?14:11;c.fillStyle=m.me?'#ffd23f':'#fff';c.strokeStyle='#12382a';c.lineWidth=2;c.beginPath();c.arc(m.x,m.y,R,0,7);c.fill();c.stroke();c.fillStyle='#0d2a1a';c.font='800 12px Archivo,sans-serif';c.fillText(m.n,m.x,m.y+.5)}c.restore()}
 async function startShot(){const b=$('go');if(b)b.disabled=true;await askMotion();await new Promise(r=>setTimeout(r,700));if(!motOK){P(`<div class="warn">This page isn't getting your phone's motion sensors, so your shot hasn't started. Open it in Safari or Chrome on your phone and allow motion access.</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
- const {data,error}=await sb.rpc('start_shot');if(error){await loadMine();if(/already/.test(error.message)){home();return}P(`<div class="warn">Couldn't start: ${esc(error.message)}</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
- token=data;LSset('dp_tok',JSON.stringify({day:DAY,token:data,t:Date.now()}));begin(false)}
+ const {data,error}=await (league?sb.rpc('league_start_shot',{p_league:league.id}):sb.rpc('start_shot'));if(error){await loadMine();if(/already/.test(error.message)){home();return}P(`<div class="warn">Couldn't start: ${esc(error.message)}</div><button class="main" id="bk">Back</button>`);$('bk').onclick=home;return}
+ token=data;LSset('dp_tok'+LK(),JSON.stringify({day:DAY,token:data,t:Date.now()}));begin(false)}
 // a started shot survives going back or reloading for as long as the server keeps it open (10 minutes)
-const savedTok=()=>{try{const v=JSON.parse(LS('dp_tok')||'null');return v&&v.day==DAY&&Date.now()-v.t<9.5*6e4?v:null}catch(e){return null}};
-const clearTok=()=>{try{localStorage.removeItem('dp_tok')}catch(e){}};
+const savedTok=()=>{try{const v=JSON.parse(LS('dp_tok'+LK())||'null');return v&&v.day==DAY&&Date.now()-v.t<9.5*6e4?v:null}catch(e){return null}};
+const clearTok=()=>{try{localStorage.removeItem('dp_tok'+LK())}catch(e){}};
 // the phone's back gesture: off the home screen the game keeps one extra history entry, so back steps back inside the game
 let popSkip=false;
 const away=()=>{if(!(history.state&&history.state.away))history.pushState({away:1},'')};
@@ -603,15 +612,15 @@ function boardHTML(showAll){if(!online)return'';
  return`<h2 style="display:flex;justify-content:space-between;align-items:center">Leaderboard<button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0;color:var(--dim)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></h2><div class="tabs">${[['today','Today'],['week','This week'],['all','All time']].map(([k,l])=>`<button data-tab="${k}" class="${tab==k?'on':''}">${l}</button>`).join('')}</div><div id="board">${LOADING}</div>`}
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab==tab));$('board').innerHTML='<p class="note">Loading…</p>';$('board').innerHTML=await boardBody()});
 async function boardBody(){const meId=user&&user.id;
- if(tab=='today'){const {data,error}=await sb.from('scores').select('distance,club,carry,long,side,water,user_id,profiles(name)').eq('day',DAY).not('distance','is',null).order('distance',{ascending:true}).limit(500);
+ if(tab=='today'){let {data,error}=await SQ(league?'id,distance,club,carry,long,side,water,user_id,profiles(name,avatar_v),league_comments(count)':'distance,club,carry,long,side,water,user_id,profiles(name)').eq('day',DAY).not('distance','is',null).order('distance',{ascending:true}).limit(500);if(data)data=inLeague(data);
   if(data)data.sort((a,b)=>(a.water?1:0)-(b.water?1:0)||a.distance-b.distance);
   if(error)return`<p class="note">Couldn't load the leaderboard.</p>`;if(!data.length)return`<p class="note">No finished shots yet today.</p>`;
-  const i=data.findIndex(r=>r.user_id==meId),me=data[i];todayRows=data;
+  const i=data.findIndex(r=>r.user_id==meId),me=data[i];todayRows=data;if(league)setTimeout(()=>hydrateAv($('board')),0);
   {const e=$('fsrank');if(e)e.textContent=fsRank()}
-  if(mine&&mine.distance!=null&&mine.carry!=null&&look3D())return`<table>${data.map((r,k)=>`<tr class="${r.user_id==meId?'me':''} ${r.carry!=null?'tap':''}" data-k="${k}"><td>${k+1}</td><td class="n"><b>${esc(r.profiles?.name||'?')}</b><small>${esc(r.club||'')}${r.carry!=null?' · '+lrls(r):''}</small></td><td><b>${r.water?'Water':U(+r.distance,1)}</b></td></tr>`).join('')}</table><p class="note" style="text-align:center;margin-top:8px">Tap a player to watch their shot.</p>`;
-  return`${me?`<p class="rank">You're <b>${ord(i+1)}</b> of ${data.length} today</p>`:''}${green(data,me)}<p class="note" style="text-align:center">Tap a player to watch their shot.</p><table>${data.map((r,k)=>`<tr class="${r.user_id==meId?'me':''} ${r.carry!=null?'tap':''}" data-k="${k}"><td>${k+1}</td><td class="n">${esc(r.profiles?.name||'?')}</td><td>${esc(r.club||'')}</td><td><b>${r.water?'Water':U(+r.distance,1)}</b></td></tr>`).join('')}</table>`}
- let q=sb.from('scores').select('distance,water,day,user_id,profiles(name)').not('distance','is',null).order('day',{ascending:false}).limit(5000);if(tab=='week')q=q.gte('day',monday());
- const {data,error}=await q;if(error)return`<p class="note">Couldn't load the leaderboard.</p>`;if(!data.length)return`<p class="note">No shots yet.</p>`;
+  if(mine&&mine.distance!=null&&mine.carry!=null&&look3D())return`<table>${data.map((r,k)=>`<tr class="${r.user_id==meId?'me':''} ${r.carry!=null?'tap':''}" data-k="${k}"><td>${k+1}</td><td class="n">${lgName(r,1)}<small>${esc(r.club||'')}${r.carry!=null?' · '+lrls(r):''}</small></td><td><b>${r.water?'Water':U(+r.distance,1)}</b></td></tr>`).join('')}</table><p class="note" style="text-align:center;margin-top:8px">${league?'Tap a player to watch their shot and comment on it.':'Tap a player to watch their shot.'}</p>`;
+  return`${me?`<p class="rank">You're <b>${ord(i+1)}</b> of ${data.length} today</p>`:''}${green(data,me)}<p class="note" style="text-align:center">${league?'Tap a player to watch their shot and comment on it.':'Tap a player to watch their shot.'}</p><table>${data.map((r,k)=>`<tr class="${r.user_id==meId?'me':''} ${r.carry!=null?'tap':''}" data-k="${k}"><td>${k+1}</td><td class="n">${lgName(r)}</td><td>${esc(r.club||'')}</td><td><b>${r.water?'Water':U(+r.distance,1)}</b></td></tr>`).join('')}</table>`}
+ let q=SQ('distance,water,day,user_id,profiles(name)').not('distance','is',null).order('day',{ascending:false}).limit(5000);if(tab=='week')q=q.gte('day',monday());
+ let {data,error}=await q;if(data)data=inLeague(data);if(error)return`<p class="note">Couldn't load the leaderboard.</p>`;if(!data.length)return`<p class="note">No shots yet.</p>`;
  const best={},pl={};for(const r of data){const dd=r.water?WATER_PEN:+r.distance;if(!r.water&&(!best[r.day]||+r.distance<+best[r.day].distance))best[r.day]=r;const o=pl[r.user_id]||(pl[r.user_id]={name:r.profiles?.name||'?',n:0,sum:0,best:1e9,wins:0,id:r.user_id});o.n++;o.sum+=dd;o.best=Math.min(o.best,dd)}
  for(const d in best)pl[best[d].user_id].wins++;
  const rows=Object.values(pl).map(o=>({...o,avg:o.sum/o.n}));
@@ -647,19 +656,22 @@ function nameView(){P(`<p>Pick the name everyone sees on the leaderboard.</p><in
  $('sv').onclick=async()=>{const n=$('nm').value.trim();if(!/^[A-Za-z0-9_]{3,20}$/.test(n)){$('st').textContent='Usernames are 3 to 20 letters, numbers or _ (no spaces).';return}
   {const {data:prob}=await sb.rpc('check_name',{p_name:n});if(prob){$('st').textContent=prob;return}}
   const {data,error}=await sb.from('profiles').upsert({id:user.id,name:n}).select().single();if(error){$('st').textContent=/duplicate|unique/i.test(error.message)?'That name is taken.':error.message;return}profile=data;home()}}
-function accountView(){away();P(`<p>Signed in as <b>${esc(profile?.name||'')}</b></p><p class="note">Mulligans saved: ${profile?.mulligans||0}</p>${isTester()?'<p class="note" style="color:var(--gold)">★ Tester: you\'ll see new game modes before everyone else.</p>':''}<div id="roff"></div><button id="so">Sign out</button><button class="main" id="bk">Back</button><p id="st" class="note"></p><button id="del" style="background:none;min-height:40px;color:#ff8a8a;font-weight:600;font-size:14px;margin-top:18px">Delete my account</button>`);
- $('del').onclick=deleteView;
- $('bk').onclick=home;$('so').onclick=async()=>{try{const sub=await mySub();if(sub)await sb.rpc('remove_push',{p_endpoint:sub.endpoint})}catch(e){}await sb.auth.signOut();user=profile=mine=null;home()};
+function accountView(){away();P(`${leaguesOK?`<div class="avbig" id="avw"><label class="avp" aria-label="${profile.avatar_v?'Change':'Add'} your photo">${avatar(user.id,profile,72)}<span class="pen" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></span><input type="file" accept="image/*" id="avf" hidden></label><p class="note" style="margin:0">Tap your photo to ${profile.avatar_v?'change':'add'} it. Only players in your leagues see it.${profile.avatar_v?' <button class="lnk" id="avr">Remove</button>':''}<span id="ave" class="err" style="display:block"></span></p></div>`:''}<p>Signed in as <b>${esc(profile?.name||'')}</b></p><p class="note">Mulligans saved: ${profile?.mulligans||0}</p>${isTester()?'<p class="note" style="color:var(--gold)">★ Tester: you\'ll see new game modes before everyone else.</p>':''}<div id="roff"></div><button id="so">Sign out</button><button class="main" id="bk">Back</button><p id="st" class="note"></p><button id="del" style="background:none;min-height:40px;color:#ff8a8a;font-weight:600;font-size:14px;margin-top:18px">Delete my account</button>`);
+ $('del').onclick=deleteView;if($('avw')){hydrateAv($('avw'));const busy=b=>$('avw').classList.toggle('busy',b);
+  $('avf').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;busy(true);try{await setPhoto(f);accountView()}catch(err){busy(false);$('ave').textContent='Couldn\'t save that photo. Try another.'}};
+  if($('avr'))$('avr').onclick=async()=>{busy(true);try{await removePhoto();accountView()}catch(err){busy(false);$('ave').textContent='Couldn\'t remove it. Try again.'}}}
+ $('bk').onclick=home;$('so').onclick=async()=>{try{const sub=await mySub();if(sub)await sb.rpc('remove_push',{p_endpoint:sub.endpoint})}catch(e){}await sb.auth.signOut();user=profile=mine=null;league=null;leagues=[];LM=null;home()};
  mySub().then(sub=>{const el=$('roff');if(!sub||!el)return;el.innerHTML=`<button id="rof">Turn off daily reminders</button>`;$('rof').onclick=async()=>{try{await sb.rpc('remove_push',{p_endpoint:sub.endpoint});await sub.unsubscribe()}catch(e){}el.innerHTML='<p class="note">Reminders are off on this phone.</p>'}}).catch(()=>{});
  }
 function deleteView(){away();P(`<div id="msg">Delete your account?</div><p style="text-align:center">This removes your username, your password and every score you've posted, straight away. It can't be undone.</p><button id="dely" style="background:#7a1d1d;color:#fff">Yes, delete everything</button><button class="main" id="bk">Keep my account</button><p id="st" class="note" style="text-align:center"></p>`);
  $('bk').onclick=accountView;$('dely').onclick=async()=>{$('dely').disabled=$('bk').disabled=true;$('st').textContent='Deleting…';
   try{const sub=await mySub();if(sub)await sub.unsubscribe()}catch(e){}
+  if(profile&&profile.avatar_v)try{await sb.storage.from('avatars').remove([user.id+'.jpg'])}catch(e){}
   const {error}=await sb.rpc('delete_my_account');
   if(error){$('dely').disabled=$('bk').disabled=false;$('st').textContent=`Couldn't delete your account: ${error.message}`;return}
   try{await sb.auth.signOut({scope:'local'})}catch(e){}
   for(const k of['dp_tok','dp_prac'])try{localStorage.removeItem(k)}catch(e){}
-  user=profile=mine=null;token=pending=null;flash='<div class="good">Your account and all your scores have been deleted.</div>';home()}}
+  user=profile=mine=null;token=pending=null;league=null;leagues=[];LSset('dp_league','');flash='<div class="good">Your account and all your scores have been deleted.</div>';home()}}
 /* playing */
 async function begin(pr){practice=pr;aimDeg=0;loftLv=0;spinLv=0;cur=pr?(mode=='range'?{pin:rangeT()[2],wind:[0,0],range:1,noFlag:1}:mode=='odd'?(k=>dress(oddCourse(k),k))('o'+Math.random()):mode=='shape'?shapeCourse('s'+Math.random()):(k=>dress(course(k),k))('p'+Math.random())):TODAY;await askMotion();clubs();motionCheck(pr)}
 // pick a club (and aim) for the current hole. Back leaves the hole; a started daily shot stays open to carry on
@@ -746,15 +758,15 @@ async function shoot(){phase='result';
   $('ag').onclick=()=>mode?startMode(mode):begin(false);$('rp').onclick=()=>fsWatch(s);$('bd').onclick=()=>breakdown(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
  if(practice||!online){P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s);reveal();
   P(`<div id="msg">${verdict}</div><p style="text-align:center">${lrls(s)}</p>${replayBlock(s)}${green([s],s)}${view?'<button id="sa">Swing analysis</button>':''}<button class="main" id="ag">${mode?`Another ${modeName()} hole`:'Play again'}</button><button id="bk">Back</button>`);$('ag').onclick=()=>mode?startMode(mode):begin(false);$('bk').onclick=home;$('rp').onclick=()=>replay(s);if($('sa'))$('sa').onclick=()=>swingView(view);return}
- if(!practice&&!mode){LSset('dp_aim',JSON.stringify({day:DAY,aim:aimDeg,dir,shape:s.shapeTxt||null}));LSset('dp_swing_day',view?JSON.stringify({day:DAY,...view}):'null')}
+ if(!practice&&!mode){LSset('dp_aim'+LK(),JSON.stringify({day:DAY,aim:aimDeg,dir,shape:s.shapeTxt||null}));LSset('dp_swing_day'+LK(),view?JSON.stringify({day:DAY,...view}):'null')}
  pending={p_token:token,p_distance:+d.toFixed(2),p_club:cn,p_carry:+(s.tree?s.carry:carry).toFixed(1),p_long:+s.long.toFixed(1),p_side:+s.side.toFixed(1),p_water:!!s.water};
  try{pending.p_shot=packShot(s)}catch(e){}
- {const st=savedTok();if(st){st.pending=pending;LSset('dp_tok',JSON.stringify(st))}}
+ {const st=savedTok();if(st){st.pending=pending;LSset('dp_tok'+LK(),JSON.stringify(st))}}
  // post while the ball is in the air, so leaving the page early still saves the score
  let fly;if(look3D())fly=fullFlight(s,'Posting your score… keep this page open.').then(()=>new Promise(r=>setTimeout(r,700)));
  else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);fly=flyBall(s)}
  const [,r]=await Promise.all([fly,send()]);reveal();posted(r)}
-const send1=q=>Promise.race([sb.rpc('submit_shot',q),new Promise(r=>setTimeout(()=>r({error:{message:'no reply from the server'}}),12000))]);
+const send1=q=>Promise.race([league?sb.rpc('league_submit_shot',{...q,p_league:league.id}):sb.rpc('submit_shot',q),new Promise(r=>setTimeout(()=>r({error:{message:'no reply from the server'}}),12000))]);
 // until the database has the shot record (supabase/migrations/20261217090000_shot_record.sql), it turns the extra argument away without using the shot, so post without it
 const send=async()=>{const r=await send1(pending);if(r.error&&pending.p_shot&&/p_shot|schema cache|function/i.test(r.error.message||'')){const{p_shot,...q}=pending;return send1(q)}return r};
 async function post(){P(`<p class="note" style="text-align:center">Posting your score… keep this page open.</p>`);posted(await send())}
@@ -764,7 +776,7 @@ async function posted({data,error}){
  if(mine&&mine.distance!=null&&+mine.distance<.6){const {data:pf}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();if(pf)profile=pf;flash=`<div class="good">Hole in one! You've earned a mulligan: a free retake for any day.</div>`}
  home()}
 // the server keeps where your ball finished, not your aim, so this phone remembers today's aim for your own shot
-const myAim=r=>{try{const v=JSON.parse(LS('dp_aim')||'null');return v&&v.day==DAY&&(r===mine||(user&&r.user_id==user.id))?v:null}catch(e){return null}};
+const myAim=r=>{try{const v=JSON.parse(LS('dp_aim'+LK())||'null');return v&&v.day==DAY&&(r===mine||(user&&r.user_id==user.id))?v:null}catch(e){return null}};
 /* the shot record kept with each score (scores.shot): the aim, height and spin settings, the curve, and a thinned copy of the ball's path,
    so anyone's replay and breakdown is the shot exactly as it was played. Older scores have none and are rebuilt from carry and finish */
 const thin=(A,m)=>{const k=Math.max(1,Math.ceil((A.length-1)/m)),q=[];for(let i=0;i<A.length;i+=k)q.push(A[i]);if((A.length-1)%k)q.push(A[A.length-1]);
@@ -795,11 +807,12 @@ const replayBlock=s=>`<p style="text-align:center">${shapeLine(s)}</p><div id="f
 let todayRows=[];
 document.addEventListener('click',e=>{const tr=e.target.closest('tr.tap[data-k]');if(tr&&todayRows[+tr.dataset.k])openShot(todayRows[+tr.dataset.k])});
 // the leaderboard doesn't fetch shot records (kept light); get this one when it's opened. Without one (older scores, or before the database has them) it's rebuilt
-async function openShot(r){if(r.shot===undefined&&online&&r.user_id){try{const{data,error}=await Promise.race([sb.from('scores').select('shot').eq('user_id',r.user_id).eq('day',DAY).maybeSingle(),new Promise(z=>setTimeout(()=>z({error:1}),4000))]);r.shot=!error&&data?data.shot||null:null}catch(e){r.shot=null}}watch(r)}
-function watch(r){const s=fromRow(r),d=document.createElement('div');d.id='pv';
- d.innerHTML=`<div class="bx" role="dialog" aria-label="Shot replay"><h2>${esc(r.profiles?.name||'?')}</h2><p>${esc(r.club||'')} · ${r.water?'in the water':U(+r.distance,1)+' from the pin'} · ${lrls(r)}</p><p>${shapeLine(s)}</p><canvas id="pc" class="flight"></canvas><button class="main" id="prp">Replay</button><button id="pcl">Close</button></div>`;
+async function openShot(r){if(r.shot===undefined&&online&&r.user_id){try{const{data,error}=await Promise.race([SQ('shot').eq('user_id',r.user_id).eq('day',DAY).maybeSingle(),new Promise(z=>setTimeout(()=>z({error:1}),4000))]);r.shot=!error&&data?data.shot||null:null}catch(e){r.shot=null}}watch(r)}
+function watch(r,toComments){const s=fromRow(r),d=document.createElement('div'),cm=!!(league&&r.id&&user);d.id='pv';
+ d.innerHTML=`<div class="bx${cm?' cm':''}" role="dialog" aria-label="Shot replay"><h2>${cm?avatar(r.user_id,r.profiles,40):''}${esc(r.profiles?.name||'?')}</h2><p>${esc(r.club||'')} · ${r.water?'in the water':U(+r.distance,1)+' from the pin'} · ${lrls(r)}</p><p>${shapeLine(s)}</p><canvas id="pc" class="flight"></canvas><button class="main" id="prp">Replay</button>${cm?'<h3 style="margin:8px 0 0">Comments</h3><div id="cmb"><p class="note">Loading…</p></div>':''}<button id="pcl">Close</button></div>`;
  document.getElementById('pv')?.remove();document.body.appendChild(d);let busy=false;const go=async()=>{if(busy)return;busy=true;await flyBall(s,'pc');busy=false};
- d.onclick=e=>{if(e.target===d)d.remove()};$('pcl').onclick=()=>d.remove();$('prp').onclick=go;renderFlight($('pc'),s,0,-30);go()}
+ d.onclick=e=>{if(e.target===d)d.remove()};$('pcl').onclick=()=>d.remove();$('prp').onclick=go;renderFlight($('pc'),s,0,-30);go();
+ if(cm){hydrateAv(d);loadComments($('cmb'),r.id,r.user_id==user.id?'your':r.profiles?.name).then(()=>{if(toComments)$('cmb')?.scrollIntoView({block:'start'})})}}
 let replaying=false;async function replay(s){if(replaying)return;replaying=true;$('fw').innerHTML=flightSVG(s,true);drawStill();$('rp').disabled=true;$('rp').textContent='Playing…';await flyBall(s);replaying=false;const b=$('rp');if(b){b.disabled=false;b.textContent='Watch my shot'}}
 /* ball flight: top-down, tee at the bottom, sideways movement drawn 3x so draws and fades are easy to see */
 const shapeName=s=>{const f=s.face,n=s.shapeTxt||(Math.abs(f)<1.5?'Straight':f>0?(f>7?'Slice':'Fade'):(f<-7?'Hook':'Draw')),L=s.loft||0;
@@ -1299,8 +1312,100 @@ let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let od
 function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:s.path?Math.min(6000,3000*s.path.length/121):3000,t0=performance.now();
  return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);flying--;res()}};requestAnimationFrame(step)})}
-async function loadMine(){if(!user){mine=null;return}const {data}=await sb.from('scores').select('*').eq('user_id',user.id).eq('day',DAY).maybeSingle();mine=data}
-async function loadUser(session){user=session?.user||null;profile=null;mine=null;if(user){const [{data}]=await Promise.all([sb.from('profiles').select('*').eq('id',user.id).maybeSingle(),loadMine()]);profile=data}}
+/* ---- leagues: private groups with their own daily shot. league is null in the open channel ---- */
+let league=null,leagues=[],leaguesOK=false,LM=null;
+const LK=()=>league?':'+league.id:'';
+// league scores, without the shot's token (only your own phone has that)
+const LCOLS='id,league_id,user_id,day,distance,club,carry,long,side,water,shot,retake,retake_started,created_at';
+const SQ=(cols,o)=>league?sb.from('league_scores').select(cols,o).eq('league_id',league.id):sb.from('scores').select(cols,o);
+// a player who has left (or been removed) keeps their scores, but they don't show
+const inLeague=rows=>league&&LM?rows.filter(r=>LM.has(r.user_id)):rows;
+async function loadLeagues(){if(!user){leagues=[];return}try{const{data,error}=await sb.from('league_members').select('league_id,leagues(id,name,code,owner)').eq('user_id',user.id);
+  leaguesOK=!error;leagues=(data||[]).map(r=>r.leagues).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name))}catch(e){leagues=[];leaguesOK=false}
+ const keep=LS('dp_league');league=leagues.find(l=>l.id==keep)||null;if(league)await loadMembers()}
+let members=[];
+async function loadMembers(){if(!league){LM=null;members=[];return}const{data}=await sb.from('league_members').select('user_id,joined_at,profiles(name,avatar_v)').eq('league_id',league.id).order('joined_at');members=data||[];LM=new Set(members.map(m=>m.user_id))}
+/* the channel switcher in the top bar: Open (everyone) or one of your leagues */
+const chev='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+function chanPill(){const b=$('chan');if(!b)return;const on=!!(online&&user&&profile&&leaguesOK);b.hidden=!on;if(on){b.innerHTML=`<span>${esc(league?league.name:'Open')}</span>${chev}`;b.setAttribute('aria-label',`${league?league.name:'Open'}: switch league`)}}
+document.addEventListener('click',e=>{if(e.target.closest('#chan'))chanSheet()});
+const icoOpen='<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>';
+const icoLeague='<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M3 20c.6-3.6 3-5.5 6-5.5s5.4 1.9 6 5.5M14.5 14.6c3-.6 5.6.9 6.5 4.4"/></svg>';
+const tick='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--gold)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left:auto"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+async function chanSheet(){if(!user||!leaguesOK||token||phase!='idle')return;
+ let pl=new Set(),po=!league&&mine&&mine.distance!=null;
+ try{const[a,b]=await Promise.all([sb.from('league_scores').select('league_id').eq('user_id',user.id).eq('day',DAY).not('distance','is',null),sb.from('scores').select('id').eq('user_id',user.id).eq('day',DAY).not('distance','is',null)]);for(const r of a.data||[])pl.add(r.league_id);po=!!(b.data&&b.data.length)}catch(e){}
+ const row=(id,name,sub,on,ico)=>`<button class="opt ch${on?' on':''}" data-ch="${id}" aria-current="${on}">${ico}<span class="t">${esc(name)}<small>${sub}</small></span>${on?tick:''}</button>`;
+ const d=sheet('Leagues',`<p style="margin:0 0 6px">Each league gets its own shot at today's pin, on top of the open one. Only a league's players see its scores, comments and photos.</p>
+  ${row('','Open','Everyone · '+(po?'played today':'not played yet'),!league,icoOpen)}
+  ${leagues.map(l=>row(l.id,l.name,(pl.has(l.id)?'played today':'not played yet')+(l.owner==user.id?' · yours':''),!!league&&league.id==l.id,icoLeague)).join('')}
+  <div class="lgb"><button id="lnew">Create a league</button><button id="ljoin">Join with a code</button></div>${league?`<button id="lset">${esc(league.name)}: players and code</button>`:''}<button id="rcl" style="background:none;color:var(--dim)">Close</button>`);
+ d.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>switchTo(b.dataset.ch));
+ $('lnew').onclick=createView;$('ljoin').onclick=joinView;if($('lset'))$('lset').onclick=leagueSettings}
+async function switchTo(id){document.getElementById('pv')?.remove();const l=id&&leagues.find(x=>x.id==id)||null;if((l&&l.id)===(league&&league.id))return;
+ league=l;LSset('dp_league',l?l.id:'');token=null;pending=null;tab='today';todayRows=[];await loadMembers();await loadMine();home()}
+const sortLeagues=()=>leagues.sort((a,b)=>a.name.localeCompare(b.name));
+function createView(){if(leagues.length>=10){joinView();return}
+ const d=sheet('Create a league',`<p style="margin:0">Give it a name your friends will recognise. You'll get a code to send them.</p><input id="lname" maxlength="30" placeholder="League name" autocomplete="off" aria-describedby="lerr"><p id="lerr" class="err" role="alert"></p><button class="main" id="lgo">Create league</button><button id="rcl" style="background:none;color:var(--dim)">Cancel</button>`);
+ const go=async()=>{const n=$('lname').value.trim();if(n.length<2){$('lerr').textContent='League names are 2 to 30 characters.';return}$('lgo').disabled=true;
+  const{data,error}=await sb.rpc('create_league',{p_name:n});if(error||!data){$('lgo').disabled=false;$('lerr').textContent=error?error.message:'Couldn\'t create it. Try again.';return}
+  leagues.push(data);sortLeagues();await switchTo(data.id);codeSheet(data,true)};
+ $('lgo').onclick=go;$('lname').onkeydown=e=>{if(e.key=='Enter')go()};setTimeout(()=>$('lname')&&$('lname').focus(),50)}
+function joinView(){const d=sheet('Join a league',`<p style="margin:0">Type the code a friend sent you.</p><input id="lcd" maxlength="40" placeholder="e.g. BIRDIE-OTTER-42" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="lerr"><p id="lerr" class="err" role="alert"></p><button class="main" id="lgo">Join league</button><button id="rcl" style="background:none;color:var(--dim)">Cancel</button>`);
+ const go=async()=>{const c=$('lcd').value.trim();if(!c)return;$('lgo').disabled=true;
+  const{data,error}=await sb.rpc('join_league',{p_code:c});if(error||!data||!data.id){$('lgo').disabled=false;$('lerr').textContent=error?error.message:'No league has that code. Check it and try again.';return}
+  if(!leagues.some(l=>l.id==data.id)){leagues.push(data);sortLeagues()}flash=`<div class="good">You're in ${esc(data.name)}. Your shot here is separate from the open one.</div>`;await switchTo(data.id)};
+ $('lgo').onclick=go;$('lcd').onkeydown=e=>{if(e.key=='Enter')go()};setTimeout(()=>$('lcd')&&$('lcd').focus(),50)}
+const inviteTxt=l=>`Join my Daily pin league "${l.name}". Open dailypin.uk, tap Open at the top, then Join with a code: ${l.code}`;
+function bindShare(l){const sh=$('lsh'),cp=$('lcp');
+ if(sh)sh.onclick=async()=>{try{if(navigator.share)await navigator.share({text:inviteTxt(l)});else{await navigator.clipboard.writeText(inviteTxt(l));sh.textContent='Invite copied'}}catch(e){}};
+ if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(l.code);cp.textContent='Copied'}catch(e){cp.textContent=l.code}}}
+function codeSheet(l,fresh){sheet(fresh?`${l.name} is ready`:'Invite friends',`<p style="margin:0">Send your friends this code. They tap <b>Open</b> at the top of the game, then <b>Join with a code</b>.</p><div class="lcode">${esc(l.code)}</div><button class="main" id="lsh">Send the invite</button><button id="lcp">Copy the code</button><button id="rcl" style="background:none;color:var(--dim)">Done</button>`);bindShare(l)}
+async function leagueSettings(){if(!league)return;await loadMembers();const own=league.owner==user.id,L=league;
+ const d=sheet(L.name,`<p style="margin:0">League code</p><div class="lcode">${esc(L.code)}</div><div class="lgb"><button id="lsh">Send the invite</button><button id="lcp">Copy code</button></div>
+  <h3 style="margin:10px 0 2px">Players <small style="color:var(--dim);font-weight:600">${members.length} of 50</small></h3>
+  <div class="lml">${members.map(m=>`<div class="lm">${avatar(m.user_id,m.profiles,30)}<span>${esc(m.profiles?.name||'?')}${m.user_id==L.owner?' <small>owner</small>':''}${m.user_id==user.id?' <small>you</small>':''}</span>${own&&m.user_id!=user.id?`<button data-rm="${esc(m.user_id)}" data-n="${esc(m.profiles?.name||'this player')}">Remove</button>`:''}</div>`).join('')}</div>
+  <p id="lerr" class="err" role="alert"></p><button id="lleave">Leave league</button>${own?'<button id="ldel" class="dng">Delete league</button>':''}<button id="rcl" style="background:none;color:var(--dim)">Close</button>`);
+ hydrateAv(d);bindShare(L);
+ d.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async()=>{if(!confirm(`Remove ${b.dataset.n} from ${L.name}?`))return;b.disabled=true;const{error}=await sb.rpc('remove_league_member',{p_league:L.id,p_user:b.dataset.rm});if(error){b.disabled=false;$('lerr').textContent=error.message;return}leagueSettings()});
+ $('lleave').onclick=async()=>{if(!confirm(`Leave ${L.name}?${own&&members.length>1?' The player who joined first after you becomes the owner.':''}`))return;const{error}=await sb.rpc('leave_league',{p_league:L.id});if(error){$('lerr').textContent=error.message;return}leagues=leagues.filter(l=>l.id!=L.id);await switchTo('')};
+ if($('ldel'))$('ldel').onclick=async()=>{if(!confirm(`Delete ${L.name} for everyone? Its scores and comments go too. This can't be undone.`))return;const{error}=await sb.rpc('delete_league',{p_league:L.id});if(error){$('lerr').textContent=error.message;return}leagues=leagues.filter(l=>l.id!=L.id);await switchTo('')}}
+/* profile photos: <user id>.jpg in a private bucket. Only you and your league-mates can open it, so the game asks for short-lived links.
+   They're only shown inside leagues (and on your own account page); the open channel never shows photos. No photo: a coloured initial */
+const AVU={};
+function avatar(id,p,sz=32){const n=(p&&p.name)||'?',v=p&&p.avatar_v,u=id&&v&&(window.DEMO_AV&&DEMO_AV[id]||AVU[id+':'+v]);let h=0;for(const ch of n)h=(h*31+ch.charCodeAt(0))%360;
+ if(u)return`<img class="av" src="${esc(u)}" alt="" style="width:${sz}px;height:${sz}px">`;
+ return`<span class="av"${id&&v?` data-av="${esc(id)}" data-avv="${+v}"`:''} aria-hidden="true" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.45)}px;background:hsl(${h} 55% 62%)">${esc(n[0].toUpperCase())}</span>`}
+async function hydrateAv(root){const els=[...(root||document).querySelectorAll('[data-av]')];if(!els.length||!online)return;
+ try{const{data}=await sb.storage.from('avatars').createSignedUrls([...new Set(els.map(e=>e.dataset.av+'.jpg'))],3600);
+  for(const r of data||[]){if(!r.signedUrl||r.error)continue;const id=String(r.path||'').replace(/\.jpg$/,'');
+   for(const e of els)if(e.dataset.av==id&&e.isConnected){AVU[id+':'+e.dataset.avv]=r.signedUrl;const i=document.createElement('img');i.className='av';i.alt='';i.src=r.signedUrl;i.style.width=e.style.width;i.style.height=e.style.height;e.replaceWith(i)}}}catch(e){}}
+// shrink a photo to a 256px square (centre crop) as a JPEG, on the phone, before it's uploaded
+async function squarePhoto(file){const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('That file isn\'t a photo we can read.'));i.src=URL.createObjectURL(file)});
+ const k=Math.min(img.naturalWidth,img.naturalHeight),c=document.createElement('canvas');c.width=c.height=256;c.getContext('2d').drawImage(img,(img.naturalWidth-k)/2,(img.naturalHeight-k)/2,k,k,0,0,256,256);URL.revokeObjectURL(img.src);
+ return new Promise(res=>c.toBlob(res,'image/jpeg',.85))}
+async function setPhoto(file){const blob=await squarePhoto(file);if(!blob)throw new Error('Couldn\'t read that photo.');
+ const {error}=await sb.storage.from('avatars').upload(user.id+'.jpg',blob,{upsert:true,contentType:'image/jpeg',cacheControl:'3600'});if(error)throw error;
+ const v=(profile.avatar_v||0)+1,{error:e2}=await sb.from('profiles').update({avatar_v:v}).eq('id',user.id);if(e2)throw e2;profile.avatar_v=v}
+async function removePhoto(){await sb.storage.from('avatars').remove([user.id+'.jpg']);const {error}=await sb.from('profiles').update({avatar_v:null}).eq('id',user.id);if(error)throw error;profile.avatar_v=null}
+/* comments on a league shot: its players can read and post, and delete their own; the league's owner can delete any */
+const ago=t=>{const m=Math.max(0,(Date.now()-new Date(t))/6e4);return m<1?'now':m<60?Math.floor(m)+'m':m<1440?Math.floor(m/60)+'h':Math.floor(m/1440)+'d'};
+const ncTag=n=>`<span class="nc${n?'':' z'}" aria-label="${n?`${n} comment${n>1?'s':''}`:'No comments yet'}"><svg viewBox="0 0 24 24" width="14" height="14" fill="${n?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>${n||'+'}</span>`;
+const ncOf=r=>(r&&r.league_comments&&r.league_comments[0]&&r.league_comments[0].count)||0;
+async function loadComments(box,scoreId,who){if(!user||!league){box.innerHTML='';return}
+ const {data,error}=await sb.from('league_comments').select('id,body,created_at,user_id,profiles(name,avatar_v)').eq('score_id',scoreId).order('created_at',{ascending:true}).limit(200);
+ if(!box.isConnected)return;if(error){box.innerHTML='<p class="note">Couldn\'t load comments.</p>';return}
+ const own=league.owner==user.id;
+ const list=data.length?data.map(c=>`<div class="cmt">${avatar(c.user_id,c.profiles,28)}<div><b>${esc(c.profiles?.name||'?')}</b><small>${ago(c.created_at)}</small><p>${esc(c.body)}</p></div>${c.user_id==user.id||own?`<button data-del="${c.id}" aria-label="${c.user_id==user.id?'Delete your comment':'Remove this comment'}">${c.user_id==user.id?'Delete':'Remove'}</button>`:''}</div>`).join(''):'<p class="note">No comments yet. Be the first.</p>';
+ box.innerHTML=`<form class="cmf"><textarea id="cmi" maxlength="280" rows="1" placeholder="${who=='your'?'Add a comment about your shot':who?`Comment on ${esc(who)}'s shot`:'Add a comment'}" aria-label="Add a comment"></textarea><button class="main" id="cmp">Post</button></form><p class="note" id="cme"></p><div class="cms">${list}</div>`;hydrateAv(box);
+ box.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{b.disabled=true;const {error}=await sb.from('league_comments').delete().eq('id',+b.dataset.del);if(error){b.disabled=false;$('cme').textContent='Couldn\'t delete that. Try again.'}else loadComments(box,scoreId,who)});
+ box.querySelector('form').onsubmit=async e=>{e.preventDefault();const t=$('cmi').value.trim();if(!t)return;$('cmp').disabled=true;
+  const {error}=await sb.from('league_comments').insert({score_id:scoreId,body:t});if(error){$('cmp').disabled=false;$('cme').textContent=/comments today/.test(error.message)?error.message:'Couldn\'t post that. Try again.';return}
+  await loadComments(box,scoreId,who);const l=box.querySelector('.cms');if(l)l.lastElementChild?.scrollIntoView({block:'nearest'})}}
+// a player's name on the league board: photo, name and comment count. The open board shows the name only
+const lgName=(r,big)=>league?`${avatar(r.user_id,r.profiles,big?26:22)}${big?`<b>${esc(r.profiles?.name||'?')}</b>`:esc(r.profiles?.name||'?')}${ncTag(ncOf(r))}`:big?`<b>${esc(r.profiles?.name||'?')}</b>`:esc(r.profiles?.name||'?');
+async function loadMine(){if(!user){mine=null;return}const {data}=await (league?sb.from('league_scores').select(LCOLS).eq('league_id',league.id):sb.from('scores').select('*')).eq('user_id',user.id).eq('day',DAY).maybeSingle();mine=data}
+async function loadUser(session){user=session?.user||null;profile=null;mine=null;if(user){await loadLeagues();const [{data}]=await Promise.all([sb.from('profiles').select('*').eq('id',user.id).maybeSingle(),loadMine()]);profile=data}else{leagues=[];league=null;LM=null}}
 /* keeping the board fresh: the Home Screen app has no pull-to-refresh */
 const onHomeIdle=()=>view=='home'&&phase=='idle'&&!token&&!document.getElementById('pv')&&!(document.activeElement&&document.activeElement.tagName=='INPUT');
 let refreshing=false;

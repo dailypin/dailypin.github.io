@@ -1,0 +1,91 @@
+/* Demo mode for test copies only (Cloudflare previews and local servers, with ?demo in the address).
+   A tiny in-memory stand-in for the Supabase database: made-up players, shots, leagues and comments, so
+   leagues, comments and profile photos can be tried without touching the real database.
+   Nothing is saved: reload and it starts again. The live site never loads this file. */
+(function(){
+ const day=new Date().toISOString().slice(0,10), now=Date.now(), ago=m=>new Date(now-m*60e3).toISOString();
+ const L1='lg-sunday';
+ const DB=window.__DB={
+  profiles:[{id:'u1',name:'you',mulligans:1,tester:false,avatar_v:null},{id:'u2',name:'craig',avatar_v:1},{id:'u3',name:'sam',avatar_v:null},{id:'u4',name:'jess',avatar_v:1}],
+  // the open channel: you've played today, so its board shows
+  scores:[{id:10,user_id:'u1',day,distance:5.2,club:'7 iron',carry:150,long:-2,side:4.8,water:false,retake_started:null,retake:null,created_at:ago(90)},
+          {id:11,user_id:'u2',day,distance:2.1,club:'9 iron',carry:131,long:1,side:-1.8,water:false,created_at:ago(80)},
+          {id:12,user_id:'u3',day,distance:22,club:'PW',carry:null,long:null,side:null,water:false,created_at:ago(70)},
+          {id:13,user_id:'u4',day,distance:8.4,club:'7 iron',carry:158,long:6,side:-5.6,water:false,created_at:ago(60)}],
+  // one league you're in (craig's), where you haven't played yet
+  leagues:[{id:L1,name:'Sunday Swingers',code:'BIRDIE-OTTER-42',owner:'u2',created_at:ago(5000)}],
+  league_members:[{league_id:L1,user_id:'u2',joined_at:ago(5000)},{league_id:L1,user_id:'u4',joined_at:ago(4000)},{league_id:L1,user_id:'u3',joined_at:ago(3000)},{league_id:L1,user_id:'u1',joined_at:ago(2000)}],
+  league_scores:[{id:201,league_id:L1,user_id:'u2',day,distance:3.4,club:'8 iron',carry:142,long:-3,side:1.6,water:false,shot:null,retake:null,retake_started:null,created_at:ago(50)},
+                 {id:202,league_id:L1,user_id:'u4',day,distance:11.9,club:'7 iron',carry:161,long:9,side:-7.7,water:false,shot:null,retake:null,retake_started:null,created_at:ago(30)}],
+  league_comments:[{id:1,score_id:201,league_id:L1,user_id:'u4',body:'Stiff! Nice one',created_at:ago(40)},{id:2,score_id:201,league_id:L1,user_id:'u3',body:'Beat that, everyone',created_at:ago(20)},{id:3,score_id:202,league_id:L1,user_id:'u2',body:'Wind got you there',created_at:ago(10)}],
+  app_config:[{ads_on:false,free_practice:3}], uploads:[]};
+ // made-up photos for craig and jess, so the demo shows faces as well as initials
+ const face=(bg,skin)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/><circle cx="32" cy="27" r="13" fill="${skin}"/><path d="M8 64c2-14 12-20 24-20s22 6 24 20z" fill="#fff"/><circle cx="27" cy="26" r="1.8"/><circle cx="37" cy="26" r="1.8"/><path d="M26 32q6 5 12 0" stroke="#000" stroke-width="2" fill="none"/></svg>`);
+ window.DEMO_AV={u2:face('#3b82c4','#f1c27d'),u4:face('#c4573b','#8d5524')};
+ let nextId=1000;
+ const prof=id=>DB.profiles.find(p=>p.id==id)||null;
+ const embed=(t,row,cols)=>{const r={...row};
+  if(/profiles\(/.test(cols))r.profiles=prof(row.user_id);
+  if(/league_comments\(count\)/.test(cols))r.league_comments=[{count:DB.league_comments.filter(c=>c.score_id==row.id).length}];
+  if(/leagues\(/.test(cols))r.leagues=DB.leagues.find(l=>l.id==row.league_id)||null;
+  delete r.token;return r};
+ function q(t){let cols='*',opts={},op='select',payload=null,single=0;const f=[];let ord=null,lim=null;
+  const b={select(c,o){if(op=='select'){cols=c||'*';opts=o||{}}return b},eq(k,v){f.push(r=>r[k]==v);return b},gte(k,v){f.push(r=>r[k]>=v);return b},not(k,o,v){f.push(r=>r[k]!=null);return b},
+   order(k,o){ord=[k,!o||o.ascending!==false];return b},limit(n){lim=n;return b},maybeSingle(){single=1;return b},single(){single=2;return b},
+   insert(p){op='insert';payload=p;return b},update(p){op='update';payload=p;return b},delete(){op='delete';return b},upsert(p){op='insert';payload=p;return b},
+   then(res,rej){try{res(run())}catch(e){rej(e)}}};
+  function run(){const T=DB[t]||(DB[t]=[]);
+   if(op=='insert'){const r={id:nextId++,user_id:'u1',created_at:new Date().toISOString(),...payload};
+    if(t=='league_comments'){const s=DB.league_scores.find(x=>x.id==r.score_id);if(!s)return{data:null,error:{message:'That shot can\'t be commented on.'}};r.league_id=s.league_id;r.body=String(r.body).trim()}
+    T.push(r);return{data:[r],error:null}}
+   let m=T.filter(r=>f.every(fn=>fn(r)));
+   if(t=='league_scores'||t=='league_comments'||t=='leagues'||t=='league_members'){const mine=new Set(DB.league_members.filter(x=>x.user_id=='u1').map(x=>x.league_id));m=m.filter(r=>mine.has(t=='leagues'?r.id:r.league_id))}
+   if(op=='update'){m.forEach(r=>Object.assign(r,payload));return{data:m,error:null}}
+   if(op=='delete'){if(t=='league_comments'){const own=id=>DB.leagues.find(l=>l.id==id)?.owner=='u1';m=m.filter(r=>r.user_id=='u1'||own(r.league_id))}DB[t]=T.filter(r=>!m.includes(r));return{data:m,error:null}}
+   if(opts.head)return{count:m.length,data:null,error:null};
+   if(ord)m=[...m].sort((a,b)=>(a[ord[0]]>b[ord[0]]?1:-1)*(ord[1]?1:-1));if(lim)m=m.slice(0,lim);
+   m=m.map(r=>embed(t,r,cols));
+   if(single)return{data:m[0]||null,error:null};return{data:m,error:null}}
+  return b}
+ const err=m=>({data:null,error:{message:m}});
+ const uuid=()=>'t'+Math.random().toString(36).slice(2);
+ const words=['BIRDIE','EAGLE','BOGEY','CHIP','PUTT','WEDGE','DIVOT','FLAG'],beasts=['OTTER','BADGER','HERON','PUFFIN','LLAMA','WOMBAT','FOX','NEWT'];
+ const pick=a=>a[Math.floor(Math.random()*a.length)];
+ const todayRow=(T,lid)=>DB[T].find(r=>r.user_id=='u1'&&r.day==day&&(!lid||r.league_id==lid));
+ const member=lid=>DB.league_members.some(x=>x.league_id==lid&&x.user_id=='u1');
+ const handOver=lid=>{const l=DB.leagues.find(x=>x.id==lid);if(!l)return;const left=DB.league_members.filter(x=>x.league_id==lid).sort((a,b)=>a.joined_at<b.joined_at?-1:1);
+  if(!left.length){DB.leagues=DB.leagues.filter(x=>x.id!=lid);return}if(!left.some(x=>x.user_id==l.owner))l.owner=left[0].user_id};
+ const submit=(T,lid,a)=>{const r=todayRow(T,lid);if(!r||r.token!=a.p_token)return err('shot already used');
+  Object.assign(r,{distance:Math.round(a.p_distance*100)/100,club:a.p_club,carry:a.p_carry,long:a.p_long,side:a.p_side,water:!!a.p_water,shot:a.p_shot||null,retake_started:null,token:null});
+  if(r.distance<.6&&!r.water)prof('u1').mulligans++;return{data:embed(T,r,''),error:null}};
+ const retake=(T,lid,via)=>{const r=todayRow(T,lid);if(!r)return err('take your shot first');if(r.retake)return err('retake already used today');
+  if(via=='mulligan'){const p=prof('u1');if(!(p.mulligans>0))return err('no mulligans left');p.mulligans--}else return err('ads are off');
+  r.retake=via;r.retake_started=new Date().toISOString();r.token=uuid();return{data:r.token,error:null}};
+ const RPC={
+  check_name:()=>({data:null,error:null}),
+  start_shot:()=>{if(todayRow('scores'))return err('already started');const tok=uuid();DB.scores.push({id:nextId++,user_id:'u1',day,distance:null,token:tok,created_at:new Date().toISOString()});return{data:tok,error:null}},
+  submit_shot:a=>submit('scores',null,a),
+  retake_shot:a=>retake('scores',null,a.p_via),
+  create_league:a=>{const n=String(a.p_name||'').trim();if(n.length<2||n.length>30)return err('League names are 2 to 30 characters.');
+   const l={id:'lg'+nextId++,name:n,code:`${pick(words)}-${pick(beasts)}-${10+Math.floor(Math.random()*90)}`,owner:'u1',created_at:new Date().toISOString()};DB.leagues.push(l);DB.league_members.push({league_id:l.id,user_id:'u1',joined_at:l.created_at});return{data:l,error:null}},
+  join_league:a=>{const c=String(a.p_code||'').trim().toUpperCase().replace(/[\s_]+/g,'-');const l=DB.leagues.find(x=>x.code==c);if(!l)return{data:null,error:null};
+   if(!member(l.id))DB.league_members.push({league_id:l.id,user_id:'u1',joined_at:new Date().toISOString()});return{data:l,error:null}},
+  leave_league:a=>{DB.league_members=DB.league_members.filter(x=>!(x.league_id==a.p_league&&x.user_id=='u1'));handOver(a.p_league);return{data:null,error:null}},
+  remove_league_member:a=>{const l=DB.leagues.find(x=>x.id==a.p_league);if(!l||l.owner!='u1')return err('Only the league\'s owner can remove players.');DB.league_members=DB.league_members.filter(x=>!(x.league_id==a.p_league&&x.user_id==a.p_user));return{data:null,error:null}},
+  delete_league:a=>{const l=DB.leagues.find(x=>x.id==a.p_league);if(!l||l.owner!='u1')return err('Only the league\'s owner can delete it.');
+   DB.leagues=DB.leagues.filter(x=>x.id!=l.id);DB.league_members=DB.league_members.filter(x=>x.league_id!=l.id);DB.league_scores=DB.league_scores.filter(x=>x.league_id!=l.id);DB.league_comments=DB.league_comments.filter(x=>x.league_id!=l.id);return{data:null,error:null}},
+  league_start_shot:a=>{if(!member(a.p_league))return err('You\'re not in that league.');if(todayRow('league_scores',a.p_league))return err('You\'ve already started today\'s shot in this league.');
+   const tok=uuid();DB.league_scores.push({id:nextId++,league_id:a.p_league,user_id:'u1',day,distance:null,token:tok,water:false,shot:null,retake:null,retake_started:null,created_at:new Date().toISOString()});return{data:tok,error:null}},
+  league_retake_shot:a=>retake('league_scores',a.p_league,a.p_via),
+  league_submit_shot:a=>submit('league_scores',a.p_league,a)};
+ const user={id:'u1'};
+ window.supabase={createClient:()=>({from:q,rpc:async(n,a)=>RPC[n]?RPC[n](a||{}):({data:null,error:null}),
+  auth:{getSession:async()=>({data:{session:{user}}}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({})},
+  storage:{from:()=>({
+   upload:async(path,blob)=>{DB.uploads.push({path,size:blob.size,type:blob.type});window.DEMO_AV={...window.DEMO_AV,u1:URL.createObjectURL(blob)};return{data:{},error:null}},
+   remove:async(p)=>{DB.uploads.push({removed:p});if(window.DEMO_AV)delete window.DEMO_AV.u1;return{data:{},error:null}},
+   createSignedUrls:async paths=>({data:paths.map(p=>{const id=p.replace(/\.jpg$/,''),u=window.DEMO_AV&&DEMO_AV[id];return u?{path:p,signedUrl:u,error:null}:{path:p,signedUrl:null,error:'not found'}}),error:null})})}})};
+})();
+
+// a little badge so nobody mistakes the demo for the real thing
+addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.textContent='Demo: made-up players, nothing is saved';b.setAttribute('role','status');b.style.cssText='position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:max(6px,env(safe-area-inset-bottom));background:#ffd23f;color:#0d2a1a;font:700 12px Archivo,sans-serif;padding:4px 10px;border-radius:999px;pointer-events:none;white-space:nowrap';document.body.appendChild(b)});

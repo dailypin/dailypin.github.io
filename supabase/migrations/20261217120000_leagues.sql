@@ -1,0 +1,321 @@
+-- Leagues: private groups of friends with their own daily shot, comments and profile photos.
+-- Run once in Supabase > SQL Editor (or with the Supabase CLI). It only adds things: the open daily shot
+-- (scores, start_shot, submit_shot, retake_shot) is untouched, and the current game ignores all of this.
+--
+-- How it works:
+--   * Anyone signed in can create a league. The game is given a generated code (like BIRDIE-OTTER-42) to share.
+--   * Joining needs the code. A league holds up to 50 players; a player can be in up to 10 leagues.
+--   * Each league has its own daily shot (one a day, plus one retake paid with a mulligan or an ad), separate
+--     from the open shot and from every other league.
+--   * Only members see a league, its scores, its comments and its members' profile photos.
+--   * The league's owner can remove members, delete any comment in the league, and delete the league.
+--     If the owner leaves or deletes their account, the longest-standing member takes over; an empty league is deleted.
+
+/* ---------- tables ---------- */
+create table if not exists public.leagues (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(btrim(name)) between 2 and 30),
+  code text not null unique,
+  owner uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.league_members (
+  league_id uuid not null references public.leagues(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (league_id, user_id)
+);
+create index if not exists league_members_user_idx on public.league_members (user_id);
+
+-- one row per player per league per day; distance is null while the shot is open
+create table if not exists public.league_scores (
+  id bigint generated always as identity primary key,
+  league_id uuid not null references public.leagues(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  day date not null default ((now() at time zone 'utc')::date),
+  distance numeric(6,2) check (distance is null or (distance >= 0 and distance < 400)),
+  club text check (club is null or char_length(club) <= 12),
+  carry numeric(6,1),
+  long numeric(6,1),
+  side numeric(6,1),
+  water boolean not null default false,
+  shot jsonb,
+  retake text check (retake in ('ad', 'mulligan')),
+  retake_started timestamptz,
+  token uuid,
+  created_at timestamptz not null default now(),
+  unique (league_id, user_id, day)
+);
+create index if not exists league_scores_day_idx on public.league_scores (league_id, day);
+
+create table if not exists public.league_comments (
+  id bigint generated always as identity primary key,
+  score_id bigint not null references public.league_scores(id) on delete cascade,
+  league_id uuid not null references public.leagues(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 280),
+  created_at timestamptz not null default now()
+);
+create index if not exists league_comments_score_idx on public.league_comments (score_id, created_at);
+create index if not exists league_comments_user_idx on public.league_comments (user_id, created_at);
+
+-- failed join attempts, so codes can't be guessed by trying lots of them
+create table if not exists public.league_join_tries (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  at timestamptz not null default now()
+);
+create index if not exists league_join_tries_idx on public.league_join_tries (user_id, at);
+
+-- profile photos: the profile stores a version number, bumped on each upload (null = no photo)
+alter table public.profiles add column if not exists avatar_v int check (avatar_v is null or avatar_v > 0);
+grant update (avatar_v) on public.profiles to authenticated;
+
+/* ---------- helpers (security definer, so policies don't loop through each other) ---------- */
+create or replace function public.is_league_member(p_league uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.league_members where league_id = p_league and user_id = auth.uid());
+$$;
+
+create or replace function public.is_league_owner(p_league uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.leagues where id = p_league and owner = auth.uid());
+$$;
+
+-- true if the photo file (<user id>.jpg) belongs to you or to someone in one of your leagues
+create or replace function public.can_see_avatar(p_name text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select p_name = auth.uid()::text || '.jpg'
+      or exists (select 1 from public.league_members a join public.league_members b on b.league_id = a.league_id
+                  where a.user_id = auth.uid() and b.user_id::text || '.jpg' = p_name);
+$$;
+
+revoke execute on function public.is_league_member(uuid) from public, anon;
+revoke execute on function public.is_league_owner(uuid) from public, anon;
+revoke execute on function public.can_see_avatar(text) from public, anon;
+grant execute on function public.is_league_member(uuid) to authenticated;
+grant execute on function public.is_league_owner(uuid) to authenticated;
+grant execute on function public.can_see_avatar(text) to authenticated;
+
+/* ---------- who can read what ---------- */
+alter table public.leagues enable row level security;
+alter table public.league_members enable row level security;
+alter table public.league_scores enable row level security;
+alter table public.league_comments enable row level security;
+alter table public.league_join_tries enable row level security;
+
+revoke all on public.leagues, public.league_members, public.league_scores, public.league_comments, public.league_join_tries from anon, authenticated;
+grant select on public.leagues, public.league_members to authenticated;
+-- everything but the shot's token (only the shooter's phone has that)
+grant select (id, league_id, user_id, day, distance, club, carry, long, side, water, shot, retake, retake_started, created_at) on public.league_scores to authenticated;
+grant select, delete on public.league_comments to authenticated;
+grant insert (score_id, body) on public.league_comments to authenticated;
+
+drop policy if exists "members see league" on public.leagues;
+create policy "members see league" on public.leagues for select to authenticated using (public.is_league_member(id));
+drop policy if exists "members see members" on public.league_members;
+create policy "members see members" on public.league_members for select to authenticated using (public.is_league_member(league_id));
+drop policy if exists "members see scores" on public.league_scores;
+create policy "members see scores" on public.league_scores for select to authenticated using (public.is_league_member(league_id));
+drop policy if exists "members see comments" on public.league_comments;
+create policy "members see comments" on public.league_comments for select to authenticated using (public.is_league_member(league_id));
+drop policy if exists "members comment" on public.league_comments;
+create policy "members comment" on public.league_comments for insert to authenticated
+  with check (user_id = auth.uid() and public.is_league_member(league_id));
+drop policy if exists "own or owner deletes comment" on public.league_comments;
+create policy "own or owner deletes comment" on public.league_comments for delete to authenticated
+  using (user_id = auth.uid() or public.is_league_owner(league_id));
+
+-- a comment belongs to its shot's league; trim it, and at most 50 comments per person per day
+create or replace function public.league_comments_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  new.user_id := auth.uid();
+  select league_id into new.league_id from public.league_scores where id = new.score_id and distance is not null;
+  if new.league_id is null then raise exception 'That shot can''t be commented on.' using errcode = 'check_violation'; end if;
+  if (select count(*) from public.league_comments where user_id = new.user_id and created_at > now() - interval '1 day') >= 50 then
+    raise exception 'That''s a lot of comments today. Try again tomorrow.' using errcode = 'check_violation';
+  end if;
+  new.body := btrim(new.body);
+  return new;
+end $$;
+drop trigger if exists league_comments_guard on public.league_comments;
+create trigger league_comments_guard before insert on public.league_comments for each row execute function public.league_comments_guard();
+
+-- when someone leaves (or their account goes), hand an owner's league to the longest-standing member; delete it if nobody's left
+create or replace function public.league_members_after_delete()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare nxt uuid;
+begin
+  if not exists (select 1 from public.leagues where id = old.league_id) then return null; end if;
+  if exists (select 1 from public.leagues where id = old.league_id and (owner is null or owner = old.user_id)) then
+    select user_id into nxt from public.league_members where league_id = old.league_id order by joined_at limit 1;
+    if nxt is null then delete from public.leagues where id = old.league_id;
+    else update public.leagues set owner = nxt where id = old.league_id; end if;
+  end if;
+  return null;
+end $$;
+drop trigger if exists league_members_after_delete on public.league_members;
+create trigger league_members_after_delete after delete on public.league_members for each row execute function public.league_members_after_delete();
+
+/* ---------- profile photos: a private bucket, only you and your league-mates can see a photo ---------- */
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', false, 262144, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = 262144, allowed_mime_types = array['image/jpeg'];
+
+drop policy if exists "own avatar insert" on storage.objects;
+create policy "own avatar insert" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
+drop policy if exists "own avatar update" on storage.objects;
+create policy "own avatar update" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg')
+  with check (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
+drop policy if exists "own avatar delete" on storage.objects;
+create policy "own avatar delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and name = auth.uid()::text || '.jpg');
+drop policy if exists "own avatar select" on storage.objects;
+drop policy if exists "league avatar select" on storage.objects;
+create policy "league avatar select" on storage.objects for select to authenticated
+  using (bucket_id = 'avatars' and public.can_see_avatar(name));
+
+/* ---------- creating, joining and running a league ---------- */
+-- a code like BIRDIE-OTTER-42: about 140,000 combinations, and joining is rate limited
+create or replace function public.league_code()
+returns text language plpgsql volatile set search_path = '' as $$
+declare
+  a text[] := array['BIRDIE','EAGLE','ALBATROSS','BOGEY','PAR','ACE','CHIP','PUTT','DRIVE','WEDGE','IRON','HYBRID','BUNKER','FAIRWAY','GREEN','ROUGH','DIVOT','TEE','FLAG','PIN','HOOK','SLICE','FADE','DRAW','LINKS','CADDIE','MULLIGAN','DOGLEG','APRON','FRINGE'];
+  b text[] := array['OTTER','BADGER','HERON','FALCON','PUFFIN','WALRUS','LLAMA','PANDA','TIGER','WOMBAT','KOALA','MOOSE','BISON','RAVEN','ROBIN','HARE','FOX','LYNX','GECKO','TOUCAN','PENGUIN','BEAVER','STOAT','MAGPIE','PELICAN','CAMEL','ZEBRA','YAK','SQUID','NEWT'];
+  c text;
+begin
+  loop
+    c := a[1 + floor(random() * array_length(a, 1))::int] || '-' || b[1 + floor(random() * array_length(b, 1))::int] || '-' || (10 + floor(random() * 90)::int)::text;
+    exit when not exists (select 1 from public.leagues where code = c);
+  end loop;
+  return c;
+end $$;
+revoke execute on function public.league_code() from public, anon, authenticated;
+
+create or replace function public.create_league(p_name text)
+returns public.leagues language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); n text := btrim(coalesce(p_name, '')); l public.leagues;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  if char_length(n) < 2 or char_length(n) > 30 then raise exception 'League names are 2 to 30 characters.'; end if;
+  -- the username word checks, run over the start and the end of the name
+  if public.name_problem(rpad(left(regexp_replace(n, '[^A-Za-z0-9_]', '_', 'g'), 20), greatest(3, char_length(left(n, 20))), '_')) like 'Please pick%'
+     or public.name_problem(rpad(right(regexp_replace(n, '[^A-Za-z0-9_]', '_', 'g'), 20), greatest(3, char_length(right(n, 20))), '_')) like 'Please pick%'
+    then raise exception 'Please pick a different league name.'; end if;
+  if (select count(*) from public.league_members where user_id = uid) >= 10 then raise exception 'You''re in 10 leagues already. Leave one first.'; end if;
+  if (select count(*) from public.leagues where owner = uid and created_at > now() - interval '1 day') >= 5 then raise exception 'That''s a lot of new leagues today. Try again tomorrow.'; end if;
+  insert into public.leagues (name, code, owner) values (n, public.league_code(), uid) returning * into l;
+  insert into public.league_members (league_id, user_id) values (l.id, uid);
+  return l;
+end $$;
+
+-- a wrong code returns null rather than an error, so the failed try is kept and counts towards the limit
+drop function if exists public.join_league(text);
+create or replace function public.join_league(p_code text)
+returns public.leagues language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); c text := upper(regexp_replace(btrim(coalesce(p_code, '')), '[\s_]+', '-', 'g')); l public.leagues;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  if (select count(*) from public.league_join_tries where user_id = uid and at > now() - interval '1 hour') >= 20 then
+    raise exception 'Too many wrong codes. Try again in an hour.'; end if;
+  select * into l from public.leagues where code = c;
+  if l.id is null then
+    insert into public.league_join_tries (user_id) values (uid);
+    return null; end if;
+  if exists (select 1 from public.league_members where league_id = l.id and user_id = uid) then return l; end if;
+  if (select count(*) from public.league_members where user_id = uid) >= 10 then raise exception 'You''re in 10 leagues already. Leave one first.'; end if;
+  if (select count(*) from public.league_members where league_id = l.id) >= 50 then raise exception 'That league is full (50 players).'; end if;
+  insert into public.league_members (league_id, user_id) values (l.id, uid);
+  return l;
+end $$;
+
+-- your scores stay (hidden from the board while you're out), so leaving and rejoining doesn't give a second shot
+create or replace function public.leave_league(p_league uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  delete from public.league_members where league_id = p_league and user_id = auth.uid();
+end $$;
+
+create or replace function public.remove_league_member(p_league uuid, p_user uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_league_owner(p_league) then raise exception 'Only the league''s owner can remove players.'; end if;
+  if p_user = auth.uid() then raise exception 'Use Leave league to leave your own league.'; end if;
+  delete from public.league_members where league_id = p_league and user_id = p_user;
+end $$;
+
+create or replace function public.delete_league(p_league uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_league_owner(p_league) then raise exception 'Only the league''s owner can delete it.'; end if;
+  delete from public.leagues where id = p_league;
+end $$;
+
+/* ---------- the league's daily shot: the same rules as the open one ---------- */
+create or replace function public.league_start_shot(p_league uuid)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); d date := (now() at time zone 'utc')::date; tok uuid := gen_random_uuid();
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  if not public.is_league_member(p_league) then raise exception 'You''re not in that league.'; end if;
+  insert into public.league_scores (league_id, user_id, day, token) values (p_league, uid, d, tok)
+  on conflict (league_id, user_id, day) do nothing;
+  if not found then raise exception 'You''ve already started today''s shot in this league.'; end if;
+  return tok;
+end $$;
+
+create or replace function public.league_retake_shot(p_league uuid, p_via text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); d date := (now() at time zone 'utc')::date; s public.league_scores; tok uuid := gen_random_uuid();
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  if p_via is null or p_via not in ('ad', 'mulligan') then raise exception 'bad retake'; end if;
+  if not public.is_league_member(p_league) then raise exception 'You''re not in that league.'; end if;
+  select * into s from public.league_scores where league_id = p_league and user_id = uid and day = d for update;
+  if s.id is null then raise exception 'take your shot first'; end if;
+  if s.retake is not null then raise exception 'retake already used today'; end if;
+  if s.distance is null and s.created_at > now() - interval '10 minutes' then raise exception 'your shot is still open'; end if;
+  if p_via = 'ad' and not coalesce((select ads_on from public.app_config where id = 1), false) then raise exception 'ads are off'; end if;
+  if p_via = 'mulligan' then
+    update public.profiles set mulligans = mulligans - 1 where id = uid and mulligans > 0;
+    if not found then raise exception 'no mulligans left'; end if;
+  end if;
+  update public.league_scores set retake = p_via, retake_started = now(), token = tok where id = s.id;
+  return tok;
+end $$;
+
+create or replace function public.league_submit_shot(p_league uuid, p_token uuid, p_distance numeric, p_club text, p_carry numeric, p_long numeric, p_side numeric,
+                                                     p_water boolean default false, p_shot jsonb default null)
+returns public.league_scores language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid(); d date := (now() at time zone 'utc')::date; r public.league_scores;
+  rec jsonb := case when p_shot is not null and jsonb_typeof(p_shot) = 'object' and octet_length(p_shot::text) <= 8000 then p_shot end;
+begin
+  if uid is null then raise exception 'not signed in'; end if;
+  if p_token is null then raise exception 'shot already used'; end if;
+  if p_distance is null or p_distance < 0 or p_distance >= 400 then raise exception 'bad distance'; end if;
+  update public.league_scores set distance = round(p_distance, 2), club = left(p_club, 12), carry = p_carry, long = p_long, side = p_side,
+         water = coalesce(p_water, false), shot = rec, retake_started = null, token = null
+   where league_id = p_league and user_id = uid and day = d and token = p_token
+     and ((distance is null and created_at > now() - interval '10 minutes')
+          or retake_started > now() - interval '10 minutes')
+   returning * into r;
+  if r.id is null then
+    if exists (select 1 from public.league_scores where league_id = p_league and user_id = uid and day = d and token = p_token)
+      then raise exception 'shot expired'; else raise exception 'shot already used'; end if;
+  end if;
+  if r.distance < 0.6 and not r.water then update public.profiles set mulligans = mulligans + 1 where id = uid; end if;
+  return r;
+end $$;
+
+revoke execute on function public.create_league(text), public.join_league(text), public.leave_league(uuid), public.remove_league_member(uuid, uuid),
+  public.delete_league(uuid), public.league_start_shot(uuid), public.league_retake_shot(uuid, text),
+  public.league_submit_shot(uuid, uuid, numeric, text, numeric, numeric, numeric, boolean, jsonb) from public, anon;
+grant execute on function public.create_league(text), public.join_league(text), public.leave_league(uuid), public.remove_league_member(uuid, uuid),
+  public.delete_league(uuid), public.league_start_shot(uuid), public.league_retake_shot(uuid, text),
+  public.league_submit_shot(uuid, uuid, numeric, text, numeric, numeric, numeric, boolean, jsonb) to authenticated;
+
+notify pgrst, 'reload schema';
