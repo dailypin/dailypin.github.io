@@ -7,7 +7,7 @@
  const L1='lg-sunday';
  const DB=window.__DB={
   profiles:[{id:'u1',name:'you',mulligans:1,tester:false,avatar_v:null},{id:'u2',name:'craig',avatar_v:1},{id:'u3',name:'sam',avatar_v:null},{id:'u4',name:'jess',avatar_v:1}],
-  // the open channel: you've played today, so its board shows
+  // the open channel (comments and photos on, as with app_config.open_social): you've played today, so its board shows
   scores:[{id:10,user_id:'u1',day,distance:5.2,club:'7 iron',carry:150,long:-2,side:4.8,water:false,retake_started:null,retake:null,created_at:ago(90)},
           {id:11,user_id:'u2',day,distance:2.1,club:'9 iron',carry:131,long:1,side:-1.8,water:false,created_at:ago(80)},
           {id:12,user_id:'u3',day,distance:22,club:'PW',carry:null,long:null,side:null,water:false,created_at:ago(70)},
@@ -18,7 +18,8 @@
   league_scores:[{id:201,league_id:L1,user_id:'u2',day,distance:3.4,club:'8 iron',carry:142,long:-3,side:1.6,water:false,shot:null,retake:null,retake_started:null,created_at:ago(50)},
                  {id:202,league_id:L1,user_id:'u4',day,distance:11.9,club:'7 iron',carry:161,long:9,side:-7.7,water:false,shot:null,retake:null,retake_started:null,created_at:ago(30)}],
   league_comments:[{id:1,score_id:201,league_id:L1,user_id:'u4',body:'Stiff! Nice one',created_at:ago(40)},{id:2,score_id:201,league_id:L1,user_id:'u3',body:'Beat that, everyone',created_at:ago(20)},{id:3,score_id:202,league_id:L1,user_id:'u2',body:'Wind got you there',created_at:ago(10)}],
-  app_config:[{ads_on:false,free_practice:3}], uploads:[]};
+  comments:[{id:4,score_id:11,user_id:'u4',body:'How is that only 2 yards?!',created_at:ago(70)},{id:5,score_id:13,user_id:'u3',body:'Unlucky jess',created_at:ago(50)}],
+  app_config:[{ads_on:false,free_practice:3,open_social:true}], uploads:[]};
  // made-up photos for craig and jess, so the demo shows faces as well as initials
  const face=(bg,skin)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/><circle cx="32" cy="27" r="13" fill="${skin}"/><path d="M8 64c2-14 12-20 24-20s22 6 24 20z" fill="#fff"/><circle cx="27" cy="26" r="1.8"/><circle cx="37" cy="26" r="1.8"/><path d="M26 32q6 5 12 0" stroke="#000" stroke-width="2" fill="none"/></svg>`);
  window.DEMO_AV={u2:face('#3b82c4','#f1c27d'),u4:face('#c4573b','#8d5524')};
@@ -27,6 +28,7 @@
  const embed=(t,row,cols)=>{const r={...row};
   if(/profiles\(/.test(cols))r.profiles=prof(row.user_id);
   if(/league_comments\(count\)/.test(cols))r.league_comments=[{count:DB.league_comments.filter(c=>c.score_id==row.id).length}];
+  if(/(^|[,\s])comments\(count\)/.test(cols))r.comments=[{count:DB.comments.filter(c=>c.score_id==row.id).length}];
   if(/leagues\(/.test(cols))r.leagues=DB.leagues.find(l=>l.id==row.league_id)||null;
   delete r.token;return r};
  function q(t){let cols='*',opts={},op='select',payload=null,single=0;const f=[];let ord=null,lim=null;
@@ -37,11 +39,12 @@
   function run(){const T=DB[t]||(DB[t]=[]);
    if(op=='insert'){const r={id:nextId++,user_id:'u1',created_at:new Date().toISOString(),...payload};
     if(t=='league_comments'){const s=DB.league_scores.find(x=>x.id==r.score_id);if(!s)return{data:null,error:{message:'That shot can\'t be commented on.'}};r.league_id=s.league_id;r.body=String(r.body).trim()}
+    if(t=='comments'){const sc=DB.scores.find(x=>x.id==r.score_id&&x.distance!=null);if(!sc)return{data:null,error:{message:'That shot can\'t be commented on.'}};r.body=String(r.body).trim()}
     T.push(r);return{data:[r],error:null}}
    let m=T.filter(r=>f.every(fn=>fn(r)));
    if(t=='league_scores'||t=='league_comments'||t=='leagues'||t=='league_members'){const mine=new Set(DB.league_members.filter(x=>x.user_id=='u1').map(x=>x.league_id));m=m.filter(r=>mine.has(t=='leagues'?r.id:r.league_id))}
    if(op=='update'){m.forEach(r=>Object.assign(r,payload));return{data:m,error:null}}
-   if(op=='delete'){if(t=='league_comments'){const own=id=>DB.leagues.find(l=>l.id==id)?.owner=='u1';m=m.filter(r=>r.user_id=='u1'||own(r.league_id))}DB[t]=T.filter(r=>!m.includes(r));return{data:m,error:null}}
+   if(op=='delete'){if(t=='comments')m=m.filter(r=>r.user_id=='u1');if(t=='league_comments'){const own=id=>DB.leagues.find(l=>l.id==id)?.owner=='u1';m=m.filter(r=>r.user_id=='u1'||own(r.league_id))}DB[t]=T.filter(r=>!m.includes(r));return{data:m,error:null}}
    if(opts.head)return{count:m.length,data:null,error:null};
    if(ord)m=[...m].sort((a,b)=>(a[ord[0]]>b[ord[0]]?1:-1)*(ord[1]?1:-1));if(lim)m=m.slice(0,lim);
    m=m.map(r=>embed(t,r,cols));

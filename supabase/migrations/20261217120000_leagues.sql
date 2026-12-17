@@ -1,4 +1,5 @@
 -- Leagues: private groups of friends with their own daily shot, comments and profile photos.
+-- Also comments and profile photos on the open daily shot, behind a switch (app_config.open_social, on to start).
 -- Run once in Supabase > SQL Editor (or with the Supabase CLI). It only adds things: the open daily shot
 -- (scores, start_shot, submit_shot, retake_shot) is untouched, and the current game ignores all of this.
 --
@@ -10,6 +11,11 @@
 --   * Only members see a league, its scores, its comments and its members' profile photos.
 --   * The league's owner can remove members, delete any comment in the league, and delete the league.
 --     If the owner leaves or deletes their account, the longest-standing member takes over; an empty league is deleted.
+--   * The open channel: while app_config.open_social is on, signed-in players can comment on anyone's open shot
+--     (and delete their own comments) and everyone signed in can see profile photos. To switch both off for the
+--     open channel, leaving them in leagues:
+--         update public.app_config set open_social = false;
+--     Open comments are then hidden, not deleted; switching it back on brings them back.
 
 /* ---------- tables ---------- */
 create table if not exists public.leagues (
@@ -71,7 +77,26 @@ create index if not exists league_join_tries_idx on public.league_join_tries (us
 alter table public.profiles add column if not exists avatar_v int check (avatar_v is null or avatar_v > 0);
 grant update (avatar_v) on public.profiles to authenticated;
 
+-- comments on open daily shots (scores)
+create table if not exists public.comments (
+  id bigint generated always as identity primary key,
+  score_id bigint not null references public.scores(id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 280),
+  created_at timestamptz not null default now()
+);
+create index if not exists comments_score_idx on public.comments (score_id, created_at);
+create index if not exists comments_user_idx on public.comments (user_id, created_at);
+
+-- the switch for comments and photos in the open channel
+alter table public.app_config add column if not exists open_social boolean not null default true;
+
 /* ---------- helpers (security definer, so policies don't loop through each other) ---------- */
+create or replace function public.open_social()
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select open_social from public.app_config where id = 1), false);
+$$;
+
 create or replace function public.is_league_member(p_league uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.league_members where league_id = p_league and user_id = auth.uid());
@@ -82,10 +107,11 @@ returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.leagues where id = p_league and owner = auth.uid());
 $$;
 
--- true if the photo file (<user id>.jpg) belongs to you or to someone in one of your leagues
+-- true if the photo file (<user id>.jpg) is yours, belongs to someone in one of your leagues, or the open channel shows photos
 create or replace function public.can_see_avatar(p_name text)
 returns boolean language sql stable security definer set search_path = '' as $$
   select p_name = auth.uid()::text || '.jpg'
+      or public.open_social()
       or exists (select 1 from public.league_members a join public.league_members b on b.league_id = a.league_id
                   where a.user_id = auth.uid() and b.user_id::text || '.jpg' = p_name);
 $$;
@@ -93,6 +119,8 @@ $$;
 revoke execute on function public.is_league_member(uuid) from public, anon;
 revoke execute on function public.is_league_owner(uuid) from public, anon;
 revoke execute on function public.can_see_avatar(text) from public, anon;
+revoke execute on function public.open_social() from public, anon;
+grant execute on function public.open_social() to authenticated;
 grant execute on function public.is_league_member(uuid) to authenticated;
 grant execute on function public.is_league_owner(uuid) to authenticated;
 grant execute on function public.can_see_avatar(text) to authenticated;
@@ -103,6 +131,7 @@ alter table public.league_members enable row level security;
 alter table public.league_scores enable row level security;
 alter table public.league_comments enable row level security;
 alter table public.league_join_tries enable row level security;
+alter table public.comments enable row level security;
 
 revoke all on public.leagues, public.league_members, public.league_scores, public.league_comments, public.league_join_tries from anon, authenticated;
 grant select on public.leagues, public.league_members to authenticated;
@@ -110,6 +139,17 @@ grant select on public.leagues, public.league_members to authenticated;
 grant select (id, league_id, user_id, day, distance, club, carry, long, side, water, shot, retake, retake_started, created_at) on public.league_scores to authenticated;
 grant select, delete on public.league_comments to authenticated;
 grant insert (score_id, body) on public.league_comments to authenticated;
+revoke all on public.comments from anon, authenticated;
+grant select, delete on public.comments to authenticated;
+grant insert (score_id, body) on public.comments to authenticated;
+
+-- open comments: signed-in players read and post while the switch is on; you can always delete your own
+drop policy if exists "open comments readable" on public.comments;
+create policy "open comments readable" on public.comments for select to authenticated using (public.open_social());
+drop policy if exists "open comment" on public.comments;
+create policy "open comment" on public.comments for insert to authenticated with check (user_id = auth.uid() and public.open_social());
+drop policy if exists "own open comment delete" on public.comments;
+create policy "own open comment delete" on public.comments for delete to authenticated using (user_id = auth.uid());
 
 drop policy if exists "members see league" on public.leagues;
 create policy "members see league" on public.leagues for select to authenticated using (public.is_league_member(id));
@@ -126,6 +166,13 @@ drop policy if exists "own or owner deletes comment" on public.league_comments;
 create policy "own or owner deletes comment" on public.league_comments for delete to authenticated
   using (user_id = auth.uid() or public.is_league_owner(league_id));
 
+create or replace function public.comments_today(p_user uuid)
+returns bigint language sql stable security definer set search_path = '' as $$
+  select (select count(*) from public.league_comments where user_id = p_user and created_at > now() - interval '1 day')
+       + (select count(*) from public.comments where user_id = p_user and created_at > now() - interval '1 day');
+$$;
+revoke execute on function public.comments_today(uuid) from public, anon, authenticated;
+
 -- a comment belongs to its shot's league; trim it, and at most 50 comments per person per day
 create or replace function public.league_comments_guard()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -133,7 +180,7 @@ begin
   new.user_id := auth.uid();
   select league_id into new.league_id from public.league_scores where id = new.score_id and distance is not null;
   if new.league_id is null then raise exception 'That shot can''t be commented on.' using errcode = 'check_violation'; end if;
-  if (select count(*) from public.league_comments where user_id = new.user_id and created_at > now() - interval '1 day') >= 50 then
+  if public.comments_today(new.user_id) >= 50 then
     raise exception 'That''s a lot of comments today. Try again tomorrow.' using errcode = 'check_violation';
   end if;
   new.body := btrim(new.body);
@@ -141,6 +188,23 @@ begin
 end $$;
 drop trigger if exists league_comments_guard on public.league_comments;
 create trigger league_comments_guard before insert on public.league_comments for each row execute function public.league_comments_guard();
+
+-- an open comment needs a finished shot; the same 50-a-day limit, counted across open and league comments
+create or replace function public.comments_guard()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  new.user_id := auth.uid();
+  if not exists (select 1 from public.scores where id = new.score_id and distance is not null) then
+    raise exception 'That shot can''t be commented on.' using errcode = 'check_violation';
+  end if;
+  if public.comments_today(new.user_id) >= 50 then
+    raise exception 'That''s a lot of comments today. Try again tomorrow.' using errcode = 'check_violation';
+  end if;
+  new.body := btrim(new.body);
+  return new;
+end $$;
+drop trigger if exists comments_guard on public.comments;
+create trigger comments_guard before insert on public.comments for each row execute function public.comments_guard();
 
 -- when someone leaves (or their account goes), hand an owner's league to the longest-standing member; delete it if nobody's left
 create or replace function public.league_members_after_delete()
