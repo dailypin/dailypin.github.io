@@ -478,7 +478,12 @@ async function reminderSheet(intro){document.getElementById('pv')?.remove();cons
   $('roff2').onclick=async()=>{try{localStorage.removeItem('dp_remindon')}catch(e){}try{await sb.rpc('remove_push',{p_endpoint:sub.endpoint});await sub.unsubscribe()}catch(e){}d.remove();bellState()};return}
  show(`<p>${typeof intro=='string'?intro:'Get a nudge each evening if you haven\'t taken your shot yet.'}</p><button class="main" id="ron">Turn on reminders</button><button id="rcl" style="background:none">Not now</button>`);
  $('ron').onclick=async()=>{$('ron').disabled=true;$('ron').textContent='Turning on…';
-  try{if(await Notification.requestPermission()!='granted'){show(`<p>Reminders are off. You can turn them on later in your phone's settings.</p>${close}`);return}
+  try{let pm=await Notification.requestPermission();
+   /* some phones answer before you've chosen, or don't pass your answer back (a small bar instead of a pop-up, or a second question from Android itself).
+      So trust what the phone now says, and give it a few seconds to catch up before calling it a no */
+   for(let i=0;i<16&&pm!='granted'&&Notification.permission!='denied';i++){if(Notification.permission=='granted'){pm='granted';break}$('ron').textContent='Waiting for your phone…';await new Promise(r=>setTimeout(r,500))}
+   if(Notification.permission=='granted')pm='granted';
+   if(pm!='granted'){const why=`<small style="display:block;margin-top:6px;color:var(--dim)">Your phone answered: ${esc(String(pm))}, now ${esc(String(Notification.permission))}</small>`;show(`<p>${Notification.permission=='denied'?'Reminders are off. If you change your mind, allow notifications for Daily pin in your phone\'s settings, then tap the bell.':'Reminders didn\'t turn on. Tap the bell next to your name to try again.'}${why}</p>${close}`);return}
    const reg=await swReady();const s2=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(C.vapidKey)});
    const {error}=await savePush(s2);if(!error)LSset('dp_remindon','1');show(error?`<p>Couldn't turn reminders on: ${esc(error.message)}</p>${close}`:`<p>Reminders are on. If you haven't played by the evening, you'll get a nudge.</p><button class="main" id="rcl">Done</button>`);bellState()}
   catch(e){show(`<p>Couldn't turn reminders on on this phone.</p>${close}`)}}}
@@ -732,7 +737,7 @@ function accountView(){away();P(`${leaguesOK?`<div class="avbig" id="avw"><label
   $('avf').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;busy(true);try{await setPhoto(f);accountView()}catch(err){busy(false);$('ave').textContent='Couldn\'t save that photo. Try another.'}};
   if($('avr'))$('avr').onclick=async()=>{busy(true);try{await removePhoto();accountView()}catch(err){busy(false);$('ave').textContent='Couldn\'t remove it. Try again.'}}}
  $('bk').onclick=home;$('so').onclick=async()=>{try{const sub=await mySub();if(sub)await sb.rpc('remove_push',{p_endpoint:sub.endpoint})}catch(e){}await sb.auth.signOut();user=profile=mine=null;league=null;leagues=[];LM=null;home()};
- mySub().then(sub=>{const el=$('roff');if(!sub||!el)return;el.innerHTML=`<button id="rof">Turn off daily reminders</button>`;$('rof').onclick=async()=>{try{await sb.rpc('remove_push',{p_endpoint:sub.endpoint});await sub.unsubscribe()}catch(e){}el.innerHTML='<p class="note">Reminders are off on this phone.</p>'}}).catch(()=>{});
+ mySub().then(sub=>{const el=$('roff');if(!sub||!el)return;el.innerHTML=`<button id="rof">Turn off daily reminders</button>`;$('rof').onclick=async()=>{try{localStorage.removeItem('dp_remindon')}catch(e){}try{await sb.rpc('remove_push',{p_endpoint:sub.endpoint});await sub.unsubscribe()}catch(e){}el.innerHTML='<p class="note">Reminders are off on this phone.</p>'}}).catch(()=>{});
  }
 function deleteView(){away();P(`<div id="msg">Delete your account?</div><p style="text-align:center">This removes your username, your password and every score you've posted, straight away. It can't be undone.</p><button id="dely" style="background:#7a1d1d;color:#fff">Yes, delete everything</button><button class="main" id="bk">Keep my account</button><p id="st" class="note" style="text-align:center"></p>`);
  $('bk').onclick=accountView;$('dely').onclick=async()=>{$('dely').disabled=$('bk').disabled=true;$('st').textContent='Deleting…';
