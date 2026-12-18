@@ -166,11 +166,12 @@ body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;
 <div id="panel"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script>/* test copies with ?demo use made-up players instead of the real database (demo/mock-supabase.js) */if(/\.workers\.dev$|^localhost$|^127\./.test(location.hostname)&&/[?&]demo\b/.test(location.search))document.write('<script src="demo/mock-supabase.js?v=4"><\/script>')</script>
+<script>/* test copies with ?demo use made-up players instead of the real database (demo/mock-supabase.js) */if(/\.workers\.dev$|^localhost$|^127\./.test(location.hostname)&&!/[?&]nodemo\b/.test(location.search)&&(/[?&]demo\b/.test(location.search)||(()=>{try{return localStorage.getItem('dp_demo')=='1'}catch(e){}})()))document.write('<script src="demo/mock-supabase.js?v=4"><\/script>')</script>
 <script>
 {
 // test copies (Cloudflare previews of branches, a local server) never touch the real leaderboard: no sign-in, nothing saved
-const TESTCOPY=/\.workers\.dev$|^localhost$|^127\./.test(location.hostname),DEMO=TESTCOPY&&/[?&]demo\b/.test(location.search);
+// demo mode sticks on a test copy once opened with ?demo (so an app installed from it stays in the demo); ?nodemo turns it off
+const TESTCOPY=/\.workers\.dev$|^localhost$|^127\./.test(location.hostname),DEMO=TESTCOPY&&(()=>{const q=location.search;try{if(/[?&]nodemo\b/.test(q))localStorage.removeItem('dp_demo');else if(/[?&]demo\b/.test(q))localStorage.setItem('dp_demo','1');return localStorage.getItem('dp_demo')=='1'}catch(e){return /[?&]demo\b/.test(q)}})();
 // test copies only: open with ?reset to start fresh (the practice swing, the Get the app card, the reminder offer, and this phone's reminder)
 if(TESTCOPY&&/[?&]reset\b/.test(location.search)){for(const k of['dp_pswing','dp_appcard','dp_appcard_day','dp_remindask'])try{localStorage.removeItem(k)}catch(e){}
  try{navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.pushManager.getSubscription()).then(x=>x&&x.unsubscribe()).catch(()=>{})}catch(e){}
