@@ -891,7 +891,13 @@ function bounceRoll(P,v,pos,loft,o){const dt=1/30,L=pos.slice(),sp=o.spin||0,dl=
 function rollPath(sb,a,surf){const F=flightOut(sb,a),T=cur.shape||cur.range?[]:solidTrees(),wall=T.length?trunkWall(T):null,hit=treeHit(F,T);
  if(hit){const n=hit.path.length,R=bounceRoll(hit.path,hit.v,hit.pos,0,{surf,wall});return{path:hit.path,nFlight:n,landed:'tree',...R,roll:0,tree:true}}
  const landed=surf(F.pos[0],F.pos[1]);if(landed=='water')return{path:F.P,nFlight:121,water:true,landed,roll:0,bounces:0};
- const R=bounceRoll(F.P,F.v,F.pos,sb.loft||0,{surf,wall,spin:sb.spin||0});return{path:F.P,nFlight:121,landed,...R}}
+ const R=bounceRoll(F.P,F.v,F.pos,sb.loft||0,{surf,wall,spin:sb.spin||0,stop:cupStop()});return{path:F.P,nFlight:121,landed,...R}}
+/* the cup: a ball rolling over it slowly enough drops in. Dead centre it takes up to 6 m/s (the greens are slow, so that is a gentle roll); nearer the edge it has to be slower, or it lips out and carries on */
+const CUP_R=.6,CUP_V=6;
+function cupStop(){if(cur.range)return null;const C=cur.shape?pinXY(cur):[0,cur.pin];
+ return(pos,q)=>{if(Math.min(pos[2],q[2])>.12)return null;const dx=q[0]-pos[0],dy=q[1]-pos[1],L2=dx*dx+dy*dy||1e-9,t=Math.max(0,Math.min(1,((C[0]-pos[0])*dx+(C[1]-pos[1])*dy)/L2)),
+  m=Math.hypot(pos[0]+dx*t-C[0],pos[1]+dy*t-C[1]);if(m>CUP_R)return null;const v=Math.sqrt(L2)*30;
+  return v<=CUP_V*(1-(m/CUP_R)**2)?{rest:[C[0],C[1],0],holed:true}:null}}
 const fwdOf=(c,l)=>c*Math.sqrt(1-Math.min(.5625,(l/(c||1))**2)); // how far down the start line a ball carrying c lands when it ends l to the side
 const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=fwdOf(s.carry,(s.curve||0)+(s.drift||0))*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14)*(s.lh||1);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
 
