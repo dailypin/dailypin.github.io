@@ -473,7 +473,12 @@ async function reminderSheet(intro){document.getElementById('pv')?.remove();cons
   $('roff2').onclick=async()=>{try{localStorage.removeItem('dp_remindon')}catch(e){}try{await sb.rpc('remove_push',{p_endpoint:sub.endpoint});await sub.unsubscribe()}catch(e){}d.remove();bellState()};return}
  show(`<p>${typeof intro=='string'?intro:'Get a nudge each evening if you haven\'t taken your shot yet.'}</p><button class="main" id="ron">Turn on reminders</button><button id="rcl" style="background:none">Not now</button>`);
  $('ron').onclick=async()=>{$('ron').disabled=true;$('ron').textContent='Turning on…';
-  try{const pm=await Notification.requestPermission();if(pm!='granted'){show(`<p>${pm=='denied'?'No problem, reminders are off. If you change your mind, allow notifications for Daily pin in your phone\'s settings, then tap the bell.':'No problem, reminders are off. Tap the bell next to your name any time to turn them on.'}</p>${close}`);return}
+  try{let pm=await Notification.requestPermission();
+   /* some phones answer before you've chosen, or don't pass your answer back (a small bar instead of a pop-up, or a second question from Android itself).
+      So trust what the phone now says, and give it a few seconds to catch up before calling it a no */
+   for(let i=0;i<16&&pm!='granted'&&Notification.permission!='denied';i++){if(Notification.permission=='granted'){pm='granted';break}$('ron').textContent='Waiting for your phone…';await new Promise(r=>setTimeout(r,500))}
+   if(Notification.permission=='granted')pm='granted';
+   if(pm!='granted'){const why=`<small style="display:block;margin-top:6px;color:var(--dim)">Your phone answered: ${esc(String(pm))}, now ${esc(String(Notification.permission))}</small>`;show(`<p>${Notification.permission=='denied'?'Reminders are off. If you change your mind, allow notifications for Daily pin in your phone\'s settings, then tap the bell.':'Reminders didn\'t turn on. Tap the bell next to your name to try again.'}${why}</p>${close}`);return}
    const reg=await swReady();const s2=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(C.vapidKey)});
    const {error}=await savePush(s2);if(!error)LSset('dp_remindon','1');show(error?`<p>Couldn't turn reminders on: ${esc(error.message)}</p>${close}`:`<p>Reminders are on. If you haven't played by the evening, you'll get a nudge.</p><button class="main" id="rcl">Done</button>`);bellState()}
   catch(e){show(`<p>Couldn't turn reminders on on this phone.</p>${close}`)}}}
