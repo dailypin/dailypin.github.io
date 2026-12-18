@@ -420,6 +420,7 @@ const isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigat
 const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent),isAndroid=()=>/Android/.test(navigator.userAgent);
 const canInstall=()=>!isStandalone()&&(!!instEvt||isIOS()||isAndroid());
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEvt=e});
+if(isStandalone())LSset('dp_appcard','done'); // opened as the installed app: the browser on this phone won't offer the app again
 addEventListener('appinstalled',()=>{instEvt=null;LSset('dp_appcard','done');const b=$('rin');if(b)b.remove();document.getElementById('appcard')?.remove()});
 const shareStep=()=>/CriOS/.test(navigator.userAgent)?'Tap the <b style="color:var(--ink)">Share</b> button next to the address bar in Chrome':/FxiOS|EdgiOS/.test(navigator.userAgent)?'Tap the menu, then <b style="color:var(--ink)">Share</b>':'Tap the <b style="color:var(--ink)">Share</b> button in Safari';
 const sheet=(title,h)=>{document.getElementById('pv')?.remove();const d=document.createElement('div');d.id='pv';d.innerHTML=`<div class="bx" role="dialog" aria-label="${esc(title)}" style="text-align:left"><h2>${esc(title)}</h2>${h}</div>`;d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d);const c=$('rcl');if(c)c.onclick=()=>d.remove();return d};
