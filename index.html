@@ -442,7 +442,7 @@ function appCard(){const st=LS('dp_appcard')||'0';if(isStandalone()||!canInstall
  const close=()=>{d.remove();document.getElementById('appcard')?.remove()};
  const no=()=>{LSset('dp_appcard',String(+(LS('dp_appcard')||0)+1));close()};
  $('acno').onclick=no;d.onclick=e=>{if(e.target===d)no()};
- if($('acok'))$('acok').onclick=close;
+ if($('acok'))$('acok').onclick=()=>{LSset('dp_appcard','done');close()}; // they've seen the steps: don't show them again
  if($('acgo'))$('acgo').onclick=async()=>{const e=instEvt;instEvt=null;close();if(!e)return;try{await e.prompt();const c=await e.userChoice;if(c&&c.outcome=='accepted'){LSset('dp_appcard','done');remindAsk("Installed! Want a reminder each evening if you haven't taken your shot?")}}catch(_){}}}
 const bellSVG=on=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10z"/><path d="M10 19.5a2 2 0 0 0 4 0" fill="none"/></svg>`;
 const iPhoneTab=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone;
