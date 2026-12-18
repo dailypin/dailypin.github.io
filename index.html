@@ -242,6 +242,10 @@ const inWater=(c,side,long)=>{const w=c&&c.water;if(!w)return false;const x=(sid
 const pondEdge=w=>Array.from({length:72},(_,i)=>{const a=i/72*6.2832,k=pondS(w,a);return[w.x+Math.cos(a)*w.rx*k,w.y+Math.sin(a)*w.ry*k]});
 const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-time averages
 const TODAY=DAY>='2026-12-15'?dress(course('pin-'+DAY),DAY):course('pin-'+DAY);
+/* hand-picked days: change a day's bend (-1 sharp left to 1 sharp right) or wind ([helping +/into you -, left to right +/right to left -] in m/s).
+   Keep the pin as it is: the evening reminder works out the yardage on its own */
+const HOLE_EDITS={'2026-12-19':{bend:.6,wind:[1.5,-5.5]}};
+if(HOLE_EDITS[DAY])Object.assign(TODAY,HOLE_EDITS[DAY]);
 $('date').textContent=new Date(DAY+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short'});
 /* state */
 let YD=(()=>{try{return localStorage.getItem('dp_units')!='m'}catch(e){return true}})(),tab='today';
