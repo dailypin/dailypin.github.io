@@ -171,6 +171,10 @@ body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;
 {
 // test copies (Cloudflare previews of branches, a local server) never touch the real leaderboard: no sign-in, nothing saved
 const TESTCOPY=/\.workers\.dev$|^localhost$|^127\./.test(location.hostname),DEMO=TESTCOPY&&/[?&]demo\b/.test(location.search);
+// test copies only: open with ?reset to start fresh (the practice swing, the Get the app card, the reminder offer, and this phone's reminder)
+if(TESTCOPY&&/[?&]reset\b/.test(location.search)){for(const k of['dp_pswing','dp_appcard','dp_appcard_day','dp_remindask'])try{localStorage.removeItem(k)}catch(e){}
+ try{navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.pushManager.getSubscription()).then(x=>x&&x.unsubscribe()).catch(()=>{})}catch(e){}
+ history.replaceState(null,'',location.pathname+location.search.replace(/[?&]reset\b/,'').replace(/^&/,'?'))}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // The 9-club bag the new tester modes use (yards, stored in metres)
