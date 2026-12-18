@@ -173,7 +173,7 @@ body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;
 // demo mode sticks on a test copy once opened with ?demo (so an app installed from it stays in the demo); ?nodemo turns it off
 const TESTCOPY=/\.workers\.dev$|^localhost$|^127\./.test(location.hostname),DEMO=TESTCOPY&&(()=>{const q=location.search;try{if(/[?&]nodemo\b/.test(q))localStorage.removeItem('dp_demo');else if(/[?&]demo\b/.test(q))localStorage.setItem('dp_demo','1');return localStorage.getItem('dp_demo')=='1'}catch(e){return /[?&]demo\b/.test(q)}})();
 // test copies only: open with ?reset to start fresh (the practice swing, the Get the app card, the reminder offer, and this phone's reminder)
-if(TESTCOPY&&/[?&]reset\b/.test(location.search)){for(const k of['dp_pswing','dp_appcard','dp_appcard_day','dp_remindask','dp_signask','dp_remindon'])try{localStorage.removeItem(k)}catch(e){}
+if(TESTCOPY&&/[?&]reset\b/.test(location.search)){for(const k of['dp_pswing','dp_appcard','dp_appcard_day','dp_remindask','dp_remindon'])try{localStorage.removeItem(k)}catch(e){}
  try{navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.pushManager.getSubscription()).then(x=>x&&x.unsubscribe()).catch(()=>{})}catch(e){}
  history.replaceState(null,'',location.pathname+location.search.replace(/[?&]reset\b/,'').replace(/^&/,'?'))}
 const $=id=>document.getElementById(id);
@@ -448,17 +448,13 @@ const bellSVG=on=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="
 const iPhoneTab=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone;
 // the bell in the top bar: gold and filled when reminders are on
 async function bellState(){const b=$('bell');if(!b)return;b.hidden=!(online&&user);
- if(b.hidden){if(online&&!user&&isStandalone())setTimeout(signAsk,1500);return}
+ if(b.hidden)return;
  let sub=null;try{sub=pushOK()&&Notification.permission=='granted'?await mySub():null}catch(e){}
  // the phone can renew its reminder in the background, and the old one stops working. If they had reminders on and the phone still allows them, quietly sign up again
  if(!sub&&LS('dp_remindon')=='1'&&pushOK()&&Notification.permission=='granted')try{const reg=await swReady();if(reg){sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(C.vapidKey)})}}catch(e){sub=null}
  b.classList.toggle('on',!!sub);b.innerHTML=bellSVG(!!sub);b.onclick=reminderSheet;
  if(sub){LSset('dp_remindon','1');savePush(sub)} // keep this phone linked to whoever is signed in
  else if(isStandalone())setTimeout(()=>remindAsk("You're all set up. Want a reminder each evening if you haven't taken your shot?"),1500)}
-// the installed app opened signed out (on iPhone it doesn't share Safari's sign-in): once, point them at signing in for reminders
-function signAsk(){if(LS('dp_signask')=='1'||LS('dp_remindask')=='1'||user||!pushOK()||Notification.permission=='denied'||document.getElementById('pv'))return;
- LSset('dp_signask','1');const d=sheet('Daily reminders',`<p>Sign in to get a reminder each evening if you haven't taken your shot.</p><button class="main" id="sgo">Sign in</button><button id="sno" style="background:none;color:var(--dim)">Not now</button>`);
- d.id='pv';$('sno').onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove()};$('sgo').onclick=()=>{d.remove();signInView()}}
 // once, on opening the app signed in: offer the evening reminder
 async function remindAsk(intro){if(LS('dp_remindask')=='1'||!(online&&user)||!pushOK()||Notification.permission=='denied'||document.getElementById('pv'))return;
  try{if(await mySub())return}catch(e){}
