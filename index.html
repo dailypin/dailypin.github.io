@@ -745,20 +745,22 @@ async function shoot(){phase='result';
  // new swing: start line and curve from your path and face at impact. If the swing couldn't be followed, the old twist reading
  const S=NEW?SwingLab.shot(SA,cd,SWING_TUNE):null,start=NEW?S.start:0,dir=aimDeg+start,
   face=NEW?S.faceToPath:Math.max(-5,Math.min(5,sw.atPk[2]*.045+(Math.random()*2-1)*(1+over*5))),
-  curve=NEW?S.curve*carry/(S.carry||carry):Math.sin(face*Math.PI/180)*carry,drift=w[1]*carry/40*wm;
+  curve0=NEW?S.curve*carry/(S.carry||carry):Math.sin(face*Math.PI/180)*carry,drift0=w[1]*carry/40*wm,
+  // a ball can only bend so far: at most 3/4 of its carry sideways
+  lk=Math.min(1,.75*carry/(Math.abs(curve0+drift0)||1)),curve=curve0*lk,drift=drift0*lk;
  const view=NEW?{rec:SA.rec,club:cn,tune:SWING_TUNE,hand:SA.rec.hand}:null;
  const side=curve+drift,long=carry-cur.pin;let d=Math.hypot(long,side);const s={distance:d,club:cn,carry,long,side,curve,drift,face,water:false,spin:spinLv};if(L)Object.assign(s,{loft:L,lh:hm});
  if(NEW)Object.assign(s,{shapeTxt:labShape(S,SA.rec.hand),start});
  // the shot flies along your aim plus its start line, measured to the pin straight ahead (the range too)
- if(!cur.shape){const a=rad(dir),X=carry*Math.sin(a)+side*Math.cos(a),Y=carry*Math.cos(a)-side*Math.sin(a);
+ if(!cur.shape){const a=rad(dir),F=fwdOf(carry,side),X=F*Math.sin(a)+side*Math.cos(a),Y=F*Math.cos(a)-side*Math.sin(a);
   Object.assign(s,{side:X,long:Y-cur.pin,distance:Math.hypot(X,Y-cur.pin),aim:aimDeg,dir,ce:carry,X,Y,water:!cur.range&&inWater(cur,X,Y-cur.pin)});
   // then it bounces and rolls out
   if(!s.water){const R2=rollPath(s,a,holeSurf),[fx,fy]=R2.path[R2.path.length-1];Object.assign(s,{path:R2.path,nFlight:R2.nFlight,roll:R2.roll,landed:R2.landed,X:fx,Y:fy,side:fx,long:fy-cur.pin,distance:Math.hypot(fx,fy-cur.pin),water:R2.water});
    // off a tree: the carry is how far down your line it ended up, so a replay from the leaderboard finishes in the right place
-   if(R2.tree){const c=Math.max(1,fx*Math.sin(a)+fy*Math.cos(a)),df=drift*(R2.nFlight/121)**2;Object.assign(s,{tree:true,carry:c,ce:c,drift:df,curve:fx*Math.cos(a)-fy*Math.sin(a)-df})}}
+   if(R2.tree){const c=Math.max(1,fx*Math.sin(a)+fy*Math.cos(a)),df=drift*(R2.nFlight/121)**2,cv=fx*Math.cos(a)-fy*Math.sin(a)-df,c2=Math.hypot(c,cv+df);Object.assign(s,{tree:true,carry:c2,ce:c2,drift:df,curve:cv})}}
   d=s.distance}
  // shaped hole: the shot flies along your aim, lands short on an uphill green (long downhill), measured to the angled pin
- if(cur.shape){const el=cur.shape.el,ce=Math.max(1,carry-el),a=rad(dir);let X=ce*Math.sin(a)+side*Math.cos(a),Y=ce*Math.cos(a)-side*Math.sin(a);
+ if(cur.shape){const el=cur.shape.el,ce=Math.max(1,carry-el),a=rad(dir),F=fwdOf(ce,side);let X=F*Math.sin(a)+side*Math.cos(a),Y=F*Math.cos(a)-side*Math.sin(a);
   // follow the flight: does it clip a tree on the way?
   const sb={...s,carry:ce,xm:1};let hit=null;
   for(let i=1;i<=120&&!hit;i++){const u=i/120,[lx,ly,lz]=ball3(sb,u),wx=ly*Math.sin(a)+lx*Math.cos(a),wy=ly*Math.cos(a)-lx*Math.sin(a),wz=lz+el*u;
@@ -867,7 +869,9 @@ function shapeSurf(x,y){const c=cur;if(inPond(c.pond,x,y))return'water';const[px
  for(let u=0;u<=1;u+=.02){const f=fairAt(c,u);if(Math.hypot(x-f.x,y-f.y)<f.w)return'fairway'}return'rough'}
 // the flight as points in metres [x, y, height], and the ball's speed as it lands (m/s)
 function flightOut(sb,a){const T=3.2+sb.carry/90,du=1/120,P=[];for(let i=0;i<=120;i++){const[lx,ly,lz]=ball3(sb,i*du);P.push([...rot(lx,ly,a),lz])}
- const p1=P[120],p0=P[119];return{P,T,v:[(p1[0]-p0[0])/(du*T),(p1[1]-p0[1])/(du*T),(p1[2]-p0[2])/(du*T)],pos:[p1[0],p1[1],0]}}
+ const p1=P[120],p0=P[119],v=[(p1[0]-p0[0])/(du*T),(p1[1]-p0[1])/(du*T),(p1[2]-p0[2])/(du*T)],hv=Math.hypot(v[0],v[1]),cap=.85*sb.carry/T;
+ if(hv>cap){v[0]*=cap/hv;v[1]*=cap/hv} // curve changes the ball's direction, not how fast it's going
+ return{P,T,v,pos:[p1[0],p1[1],0]}}
 /* the bounce and roll itself. P is the path so far (it's added to), v the ball's velocity, pos where it is, loft the flight height setting (-1 to 1).
    o.surf(x,y) names the surface under the ball. Optional: o.wall(pos,q,v) bounces it off something solid and returns true; o.stop(pos,q,P) ends it there. */
 function bounceRoll(P,v,pos,loft,o){const dt=1/30,L=pos.slice(),sp=o.spin||0,dl=Math.hypot(v[0],v[1])||1,D=[v[0]/dl,v[1]/dl],
@@ -888,7 +892,8 @@ function rollPath(sb,a,surf){const F=flightOut(sb,a),T=cur.shape||cur.range?[]:s
  if(hit){const n=hit.path.length,R=bounceRoll(hit.path,hit.v,hit.pos,0,{surf,wall});return{path:hit.path,nFlight:n,landed:'tree',...R,roll:0,tree:true}}
  const landed=surf(F.pos[0],F.pos[1]);if(landed=='water')return{path:F.P,nFlight:121,water:true,landed,roll:0,bounces:0};
  const R=bounceRoll(F.P,F.v,F.pos,sb.loft||0,{surf,wall,spin:sb.spin||0});return{path:F.P,nFlight:121,landed,...R}}
-const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=s.carry*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14)*(s.lh||1);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
+const fwdOf=(c,l)=>c*Math.sqrt(1-Math.min(.5625,(l/(c||1))**2)); // how far down the start line a ball carrying c lands when it ends l to the side
+const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=fwdOf(s.carry,(s.curve||0)+(s.drift||0))*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14)*(s.lh||1);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
 
 /* ---- small upgrades to the current hole ---- */
 let TREES=0,D3=false;
