@@ -173,7 +173,7 @@ body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;
 // demo mode sticks on a test copy once opened with ?demo (so an app installed from it stays in the demo); ?nodemo turns it off
 const TESTCOPY=/\.workers\.dev$|^localhost$|^127\./.test(location.hostname),DEMO=TESTCOPY&&(()=>{const q=location.search;try{if(/[?&]nodemo\b/.test(q))localStorage.removeItem('dp_demo');else if(/[?&]demo\b/.test(q))localStorage.setItem('dp_demo','1');return localStorage.getItem('dp_demo')=='1'}catch(e){return /[?&]demo\b/.test(q)}})();
 // test copies only: open with ?reset to start fresh (the practice swing, the Get the app card, the reminder offer, and this phone's reminder)
-if(TESTCOPY&&/[?&]reset\b/.test(location.search)){for(const k of['dp_pswing','dp_appcard','dp_appcard_day','dp_remindask'])try{localStorage.removeItem(k)}catch(e){}
+if(TESTCOPY&&/[?&]reset\b/.test(location.search)){for(const k of['dp_pswing','dp_appcard','dp_appcard_day','dp_remindask','dp_signask','dp_remindon'])try{localStorage.removeItem(k)}catch(e){}
  try{navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.pushManager.getSubscription()).then(x=>x&&x.unsubscribe()).catch(()=>{})}catch(e){}
  history.replaceState(null,'',location.pathname+location.search.replace(/[?&]reset\b/,'').replace(/^&/,'?'))}
 const $=id=>document.getElementById(id);
@@ -447,12 +447,19 @@ function appCard(){const st=LS('dp_appcard')||'0';if(isStandalone()||!canInstall
 const bellSVG=on=>`<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10z"/><path d="M10 19.5a2 2 0 0 0 4 0" fill="none"/></svg>`;
 const iPhoneTab=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone;
 // the bell in the top bar: gold and filled when reminders are on
-async function bellState(){const b=$('bell');if(!b)return;b.hidden=!(online&&user);if(b.hidden)return;
+async function bellState(){const b=$('bell');if(!b)return;b.hidden=!(online&&user);
+ if(b.hidden){if(online&&!user&&isStandalone())setTimeout(signAsk,1500);return}
  let sub=null;try{sub=pushOK()&&Notification.permission=='granted'?await mySub():null}catch(e){}
+ // the phone can renew its reminder in the background, and the old one stops working. If they had reminders on and the phone still allows them, quietly sign up again
+ if(!sub&&LS('dp_remindon')=='1'&&pushOK()&&Notification.permission=='granted')try{const reg=await swReady();if(reg){sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(C.vapidKey)})}}catch(e){sub=null}
  b.classList.toggle('on',!!sub);b.innerHTML=bellSVG(!!sub);b.onclick=reminderSheet;
- if(sub)savePush(sub); // keep this phone linked to whoever is signed in
+ if(sub){LSset('dp_remindon','1');savePush(sub)} // keep this phone linked to whoever is signed in
  else if(isStandalone())setTimeout(()=>remindAsk("You're all set up. Want a reminder each evening if you haven't taken your shot?"),1500)}
-// once, right after installing (Android) or on opening from the Home Screen: offer the evening reminder
+// the installed app opened signed out (on iPhone it doesn't share Safari's sign-in): once, point them at signing in for reminders
+function signAsk(){if(LS('dp_signask')=='1'||LS('dp_remindask')=='1'||user||!pushOK()||Notification.permission=='denied'||document.getElementById('pv'))return;
+ LSset('dp_signask','1');const d=sheet('Daily reminders',`<p>Sign in to get a reminder each evening if you haven't taken your shot.</p><button class="main" id="sgo">Sign in</button><button id="sno" style="background:none;color:var(--dim)">Not now</button>`);
+ d.id='pv';$('sno').onclick=()=>d.remove();d.onclick=e=>{if(e.target===d)d.remove()};$('sgo').onclick=()=>{d.remove();signInView()}}
+// once, on opening the app signed in: offer the evening reminder
 async function remindAsk(intro){if(LS('dp_remindask')=='1'||!(online&&user)||!pushOK()||Notification.permission=='denied'||document.getElementById('pv'))return;
  try{if(await mySub())return}catch(e){}
  LSset('dp_remindask','1');reminderSheet(intro)}
@@ -467,12 +474,12 @@ async function reminderSheet(intro){document.getElementById('pv')?.remove();cons
  if(Notification.permission=='denied')return show(`<p>Notifications are blocked for Daily pin. Turn them on in your phone's settings, then come back and tap the bell.</p>${close}`);
  let sub=null;try{sub=await mySub()}catch(e){}
  if(sub&&Notification.permission=='granted'){show(`<p>Reminders are on. If you haven't played by the evening, you'll get a nudge.</p><button id="roff2">Turn off reminders</button>${close}`);
-  $('roff2').onclick=async()=>{try{await sb.rpc('remove_push',{p_endpoint:sub.endpoint});await sub.unsubscribe()}catch(e){}d.remove();bellState()};return}
+  $('roff2').onclick=async()=>{try{localStorage.removeItem('dp_remindon')}catch(e){}try{await sb.rpc('remove_push',{p_endpoint:sub.endpoint});await sub.unsubscribe()}catch(e){}d.remove();bellState()};return}
  show(`<p>${typeof intro=='string'?intro:'Get a nudge each evening if you haven\'t taken your shot yet.'}</p><button class="main" id="ron">Turn on reminders</button><button id="rcl" style="background:none">Not now</button>`);
  $('ron').onclick=async()=>{$('ron').disabled=true;$('ron').textContent='Turning on…';
   try{if(await Notification.requestPermission()!='granted'){show(`<p>Reminders are off. You can turn them on later in your phone's settings.</p>${close}`);return}
    const reg=await swReady();const s2=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(C.vapidKey)});
-   const {error}=await savePush(s2);show(error?`<p>Couldn't turn reminders on: ${esc(error.message)}</p>${close}`:`<p>Reminders are on. If you haven't played by the evening, you'll get a nudge.</p><button class="main" id="rcl">Done</button>`);bellState()}
+   const {error}=await savePush(s2);if(!error)LSset('dp_remindon','1');show(error?`<p>Couldn't turn reminders on: ${esc(error.message)}</p>${close}`:`<p>Reminders are on. If you haven't played by the evening, you'll get a nudge.</p><button class="main" id="rcl">Done</button>`);bellState()}
   catch(e){show(`<p>Couldn't turn reminders on on this phone.</p>${close}`)}}}
 /* sensors */
 let lin=0,motOK=false,grav=null;
