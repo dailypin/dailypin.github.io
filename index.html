@@ -43,6 +43,7 @@ img.av,span.av{display:inline-flex;align-items:center;justify-content:center;fle
 #pcx{flex:none;width:44px;min-height:44px;padding:0;margin:0;background:none;color:var(--ink);display:flex;align-items:center;justify-content:center}
 #pcx svg{width:22px;height:22px}.cms{display:flex;flex-direction:column;gap:10px;margin:4px 0}.cmt{display:flex;gap:10px;align-items:flex-start}.cmt div{flex:1}.cmt b{font-weight:800}.cmt small{color:var(--dim);margin-left:6px}.cmt p{margin:2px 0 0;overflow-wrap:anywhere}.cmt button{background:none;min-height:32px;padding:0 4px;color:var(--dim);font-size:13px;font-weight:600;width:auto}.cmf{display:flex;gap:8px}.cmf textarea{flex:1;font:16px Archivo,sans-serif;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;resize:none;min-height:48px}.cmf button{width:auto;padding:0 16px}
 .avbig{display:flex;align-items:center;gap:14px;margin:6px 0 10px;text-align:left}.avp{position:relative;display:inline-flex;cursor:pointer;border-radius:50%}.avp .pen{position:absolute;right:-2px;bottom:-2px;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#10261b;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px var(--bg)}.avbig.busy .av{opacity:.5}.lnk{display:inline;background:none;width:auto;min-height:0;padding:0;color:inherit;text-decoration:underline;font:inherit}
+button.dday{display:inline;width:auto;min-height:0;margin:0;padding:2px 4px;background:none;border:0;color:inherit;font:inherit;font-weight:800;box-shadow:none}
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="google-adsense-account" content="ca-pub-4705660230327512">
@@ -186,7 +187,9 @@ const CLUBS=new Date().toISOString().slice(0,10)>='2026-12-15'?[['Driver',250],[
 const C=window.DAILY_CONFIG||{},online=C.url&&!/PASTE/.test(C.url)&&window.supabase&&(!TESTCOPY||DEMO);
 const sb=online?supabase.createClient(C.url,C.anonKey):null;
 /* today's course: same for everyone, from the UTC date */
-const DAY=new Date().toISOString().slice(0,10);
+/* test copies only: ?day=2027-01-31 plays that day's hole, and the arrows by the date step through the days. The live site always plays today */
+const DEVDAY=TESTCOPY&&(location.search.match(/[?&]day=(\d{4}-\d\d-\d\d)\b/)||[])[1]||null;
+const DAY=DEVDAY||new Date().toISOString().slice(0,10);
 const rngFrom=str=>{let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}};
 function course(seed){const r=rngFrom(seed);return{pin:Math.round(55+r()*165),wind:[(r()*2-1)*6,(r()*2-1)*6]}}
 /* tester modes. 'odd' = Odd bag: 3 random clubs, none close to what the hole needs.
@@ -301,6 +304,10 @@ const TODAY=DAY>='2026-12-15'?dress(course('pin-'+DAY),DAY):course('pin-'+DAY);
 const HOLE_EDITS={'2026-12-20':DOGLEG(),'2026-12-19':{bend:.95,wind:[-1.5,-2.8],water:{x:0,y:0,rx:33,ry:32,isl:17.5,where:'all round the green: it\'s an island green!'}}};
 if(HOLE_EDITS[DAY])Object.assign(TODAY,HOLE_EDITS[DAY]);
 $('date').textContent=new Date(DAY+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short'});
+if(TESTCOPY){const go=d=>{const u=new URL(location.href);if(d)u.searchParams.set('day',d);else u.searchParams.delete('day');location.href=u.href},
+ step=n=>new Date(Date.parse(DAY+'T12:00:00Z')+n*864e5).toISOString().slice(0,10),el=$('date'),
+ mk=(t,f,l)=>{const b=document.createElement('button');b.className='dday';b.textContent=t;b.setAttribute('aria-label',l);b.onclick=f;return b};
+ el.before(mk('‹',()=>go(step(-1)),'Day before'));el.after(mk('›',()=>go(step(1)),'Next day'));if(DEVDAY){el.style.cssText='text-decoration:underline dotted;cursor:pointer';el.setAttribute('role','button');el.setAttribute('aria-label','Back to today');el.onclick=()=>go(null)}}
 /* state */
 let YD=(()=>{try{return localStorage.getItem('dp_units')!='m'}catch(e){return true}})(),tab='today';
 const U=(m,dp=0)=>`${(YD?m*1.0936:m).toFixed(dp)} ${YD?'yd':'m'}`,US=()=>YD?'yd':'m';
