@@ -267,7 +267,7 @@ const GEN={ // chances, in order. Change a number here to make a feature rarer o
  water:[['island',.04],['peninsula',.05],['twin',.12],['creek',.12],['pond',.40]], // the rest (27%) have no water
  bunkers:[[0,.05],[1,.12],[2,.33],[3,.50]],
  trees:.15, // a tree-lined fairway
- angled:.35, // of holes that bend: the tee faces off to the side, so the green really is round the corner
+ angled:.35, // of shorter holes that bend: the tee faces off to the side, so the green really is round the corner. Holes over 200 yd that bend always are
  full:.08, // of holes 120 m or more: a full dogleg, straight out to a corner, then a hard turn to the green (always angled)
  cornerPond:.6, // of full doglegs: a second pond inside the corner, under the straight line to the flag
  // the flag sits anywhere on the green on every generated hole (up to 8 m from the middle)
@@ -293,7 +293,7 @@ function genHole(c,seed){const r=rngFrom('hole-'+seed),P=c.pin;
  if(full){const sd=bend<0?-1:1;bend=sd;leg=+lg.toFixed(2);off=sd*Math.round(ofs);
   if(cp&&!(water&&water.feat=='creek')){const s0=Math.min(13,P*.18),pond={x:2*sd,y:s0+leg*(P-s0)-P-10,rx:12,ry:9,ph:ph+1,where:'inside the corner'};
    if(!water)water=pond;else{water2=pond;water.where+=' and inside the corner'}}}
- else if(ang&&Math.abs(bend)>.25)off=(bend<0?-1:1)*(4+Math.round(Math.abs(bend)*16));
+ else if(Math.abs(bend)>=.12&&(P>=183||ang&&Math.abs(bend)>.25))off=(bend<0?-1:1)*(4+Math.round(Math.abs(bend)*16));
  // difficulty: if one hole has too much, calm the wind, then soften the bend, then drop the trees
  const cost=()=>({island:3,peninsula:2.5,twin:2,creek:1.5}[water&&water.feat]||(water?1:0))+(water2?1:0)+(leg?1.5:Math.abs(bend)>.75?1:0)+(off&&!leg?.5:0)+(sp2>9?1.5:sp2>6?.5:0)+(corr?1:0);
  let sp2=sp,corr=trees;
