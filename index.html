@@ -242,7 +242,7 @@ function addBend(c,seed){if(seed.length!=10||seed>='2026-12-17')c.bend=rngFrom('
    and where your aim starts are turned. aimDeg is measured from the line to the pin too, so shots and replays are stored as before.
    Daily holes join in from ANGLE_FROM (empty = not yet); practice and tester holes all have it */
 const ANGLE_FROM='';
-function addAngle(c,seed){if(c.bend!=null&&!c.leg&&(seed.length!=10||ANGLE_FROM&&seed>=ANGLE_FROM))c.off=(c.bend<0?-1:1)*(4+Math.round(Math.abs(c.bend)*16));return c}
+function addAngle(c,seed){if(c.bend!=null&&!c.leg&&(seed.length!=10||ANGLE_FROM&&seed>=ANGLE_FROM||seed>=GEN_FROM&&!HOLE_EDITS[seed]))c.off=(c.bend<0?-1:1)*(4+Math.round(Math.abs(c.bend)*16));return c}
 /* a full dogleg left: straight out from the tee to the corner, then a hard turn to the green. leg = how far down the hole the corner is (0 to 1).
    Two ponds: one on the inside of the corner, under the straight line to the flag, and one beside the green */
 const DOGLEG=()=>moveGreen({pin:150,wind:[-1.2,2.2],bend:-1,off:-20,leg:.62,water:{x:-2,y:-62,rx:12,ry:9,ph:1.1,where:'inside the corner and left of the green'},water2:{x:-24,y:-3,rx:7,ry:12,ph:4}},6,4);
@@ -267,7 +267,6 @@ const GEN={ // chances, in order. Change a number here to make a feature rarer o
  water:[['island',.04],['peninsula',.05],['twin',.12],['creek',.12],['pond',.40]], // the rest (27%) have no water
  bunkers:[[0,.05],[1,.12],[2,.33],[3,.50]],
  trees:.15, // a tree-lined fairway
- angled:.35, // of shorter holes that bend: the tee faces off to the side, so the green really is round the corner. Holes over 200 yd that bend always are
  full:.08, // of holes 120 m or more: a full dogleg, straight out to a corner, then a hard turn to the green (always angled)
  cornerPond:.6, // of full doglegs: a second pond inside the corner, under the straight line to the flag
  // the flag sits anywhere on the green on every generated hole (up to 8 m from the middle)
@@ -288,14 +287,14 @@ function genHole(c,seed){const r=rngFrom('hole-'+seed),P=c.pin;
  else if(w=='pond'){const[x,y,rx,ry,where]=PONDS[Math.floor(r()*PONDS.length)];water={x,y,rx,ry,where};if(lumpy)water.ph=ph}
  const nb=pick(r,GEN.bunkers)??3,trees=r()<GEN.trees;
  // angled greens and full doglegs (drawn after everything above, so adding them changed no other feature)
- const ang=r()<GEN.angled,full=P>=120&&r()<GEN.full,cp=r()<GEN.cornerPond,lg=.55+r()*.15,ofs=14+r()*8;
+ r(); // (was the angled-green chance: every hole that bends is angled now, by Craig's rule in addAngle. Kept so the draws after it don't change)
+ const full=P>=120&&r()<GEN.full,cp=r()<GEN.cornerPond,lg=.55+r()*.15,ofs=14+r()*8;
  let off=0,leg=0,water2=null;
  if(full){const sd=bend<0?-1:1;bend=sd;leg=+lg.toFixed(2);off=sd*Math.round(ofs);
   if(cp&&!(water&&water.feat=='creek')){const s0=Math.min(13,P*.18),pond={x:2*sd,y:s0+leg*(P-s0)-P-10,rx:12,ry:9,ph:ph+1,where:'inside the corner'};
    if(!water)water=pond;else{water2=pond;water.where+=' and inside the corner'}}}
- else if(Math.abs(bend)>=.12&&(P>=183||ang&&Math.abs(bend)>.25))off=(bend<0?-1:1)*(4+Math.round(Math.abs(bend)*16));
  // difficulty: if one hole has too much, calm the wind, then soften the bend, then drop the trees
- const cost=()=>({island:3,peninsula:2.5,twin:2,creek:1.5}[water&&water.feat]||(water?1:0))+(water2?1:0)+(leg?1.5:Math.abs(bend)>.75?1:0)+(off&&!leg?.5:0)+(sp2>9?1.5:sp2>6?.5:0)+(corr?1:0);
+ const cost=()=>({island:3,peninsula:2.5,twin:2,creek:1.5}[water&&water.feat]||(water?1:0))+(water2?1:0)+(leg?1.5:Math.abs(bend)>.75?1:0)+(sp2>9?1.5:sp2>6?.5:0)+(corr?1:0);
  let sp2=sp,corr=trees;
  if(cost()>GEN.cap)sp2=Math.min(sp2,5.5);if(cost()>GEN.cap&&!leg)bend*=.6;if(cost()>GEN.cap)corr=false;
  if(cost()>GEN.cap&&water2){water2=null;water.where=water.where.replace(' and inside the corner','')}
