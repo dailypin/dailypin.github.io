@@ -43,6 +43,7 @@ img.av,span.av{display:inline-flex;align-items:center;justify-content:center;fle
 #pcx{flex:none;width:44px;min-height:44px;padding:0;margin:0;background:none;color:var(--ink);display:flex;align-items:center;justify-content:center}
 #pcx svg{width:22px;height:22px}.cms{display:flex;flex-direction:column;gap:10px;margin:4px 0}.cmt{display:flex;gap:10px;align-items:flex-start}.cmt div{flex:1}.cmt b{font-weight:800}.cmt small{color:var(--dim);margin-left:6px}.cmt p{margin:2px 0 0;overflow-wrap:anywhere}.cmt button{background:none;min-height:32px;padding:0 4px;color:var(--dim);font-size:13px;font-weight:600;width:auto}.cmf{display:flex;gap:8px}.cmf textarea{flex:1;font:16px Archivo,sans-serif;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;resize:none;min-height:48px}.cmf button{width:auto;padding:0 16px}
 .avbig{display:flex;align-items:center;gap:14px;margin:6px 0 10px;text-align:left}.avp{position:relative;display:inline-flex;cursor:pointer;border-radius:50%}.avp .pen{position:absolute;right:-2px;bottom:-2px;width:30px;height:30px;border-radius:50%;background:var(--gold);color:#10261b;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 3px var(--bg)}.avbig.busy .av{opacity:.5}.lnk{display:inline;background:none;width:auto;min-height:0;padding:0;color:inherit;text-decoration:underline;font:inherit}
+button.dday{display:inline;width:auto;min-height:0;margin:0;padding:2px 4px;background:none;border:0;color:inherit;font:inherit;font-weight:800;box-shadow:none}
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="google-adsense-account" content="ca-pub-4705660230327512">
@@ -186,7 +187,9 @@ const CLUBS=new Date().toISOString().slice(0,10)>='2026-12-15'?[['Driver',250],[
 const C=window.DAILY_CONFIG||{},online=C.url&&!/PASTE/.test(C.url)&&window.supabase&&(!TESTCOPY||DEMO);
 const sb=online?supabase.createClient(C.url,C.anonKey):null;
 /* today's course: same for everyone, from the UTC date */
-const DAY=new Date().toISOString().slice(0,10);
+/* test copies only: ?day=2027-01-31 plays that day's hole, and the arrows by the date step through the days. The live site always plays today */
+const DEVDAY=TESTCOPY&&(location.search.match(/[?&]day=(\d{4}-\d\d-\d\d)\b/)||[])[1]||null;
+const DAY=DEVDAY||new Date().toISOString().slice(0,10);
 const rngFrom=str=>{let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}};
 function course(seed){const r=rngFrom(seed);return{pin:Math.round(55+r()*165),wind:[(r()*2-1)*6,(r()*2-1)*6]}}
 /* tester modes. 'odd' = Odd bag: 3 random clubs, none close to what the hole needs.
@@ -255,7 +258,37 @@ const offOf=()=>cur&&cur.off||0,aimRel=()=>Math.round(aimDeg+offOf()),clampAim=(
 // yaw: how far the view is turned now, in radians. vw turns a point on the land into the view; teeXY turns a point on the tee into the land
 let yaw=0;
 const vw=(x,y,t=yaw)=>t?[x*Math.cos(t)+y*Math.sin(t),y*Math.cos(t)-x*Math.sin(t)]:[x,y],teeXY=(x,y)=>vw(x,y,-rad(offOf()));
-const dress=(c,seed)=>addFlag(addAngle(addBend(addWater(c,seed),seed),seed),seed);
+/* the hole generator, from 20 Dec 2026: every feature has its own chance, sizes come from curves, and a few rules stop clashes.
+   The pin is never changed (the evening reminder works it out on its own). Earlier days keep the older rules above.
+   Water is always one shape (c.water), so the drawing, the splash rule and the pictures agree: an island green, a peninsula and
+   twin ponds are all one pond with a dry island cut out round the pin (isl), and a creek is a long thin pond across the fairway */
+const GEN_FROM='2026-12-20'; // hand-picked days (HOLE_EDITS) keep the older rules, so they come out exactly as set
+const GEN={ // chances, in order. Change a number here to make a feature rarer or more common
+ water:[['island',.04],['peninsula',.05],['twin',.12],['creek',.12],['pond',.40]], // the rest (27%) have no water
+ bunkers:[[0,.05],[1,.12],[2,.33],[3,.50]],
+ trees:.15, // a tree-lined fairway
+ bendSD:.45, // how bendy: about 20% straight, 40% gentle, 30% dogleg, 10% sharp
+ cap:3.5}; // the most difficulty one hole can have (see cost below)
+const pick=(r,L)=>{let u=r();for(const[k,p]of L){if(u<p)return k;u-=p}return null};
+function genHole(c,seed){const r=rngFrom('hole-'+seed),P=c.pin;
+ // wind: any direction. Mostly 3 to 13 mph, often 13 to 20, sometimes a 20 to 30 mph gale
+ const a=r()*6.2832,u=r(),sp=u<.08?9+r()*4.5:u<.38?6+r()*3:1.5+r()*4.5;
+ // bend: a bell curve, so gentle is common and sharp is rare
+ const n=(r()+r()+r()-1.5)*2;let bend=Math.max(-1,Math.min(1,n*GEN.bendSD));
+ let w=pick(r,GEN.water),water=null;if(w=='creek'&&P<80)w='pond'; // a short hole has no room for a creek
+ const ph=r()*6.28,lumpy=r()<.5,j=r()*2-1;
+ if(w=='island')water={x:0,y:0,rx:33+j*2,ry:32-j*2,isl:17.5,where:'all round the green: an island green!',feat:'island'};
+ else if(w=='peninsula')water={x:j*3,y:12,rx:32,ry:27,isl:17.5,where:'round three sides of the green: a peninsula green',feat:'peninsula'};
+ else if(w=='twin')water={x:0,y:j*3,rx:36,ry:12,ph,isl:17.5,where:'both sides of the green',feat:'twin'};
+ else if(w=='creek')water={x:0,y:-Math.max(30,Math.min(P-40,P*.42)),rx:75,ry:4.2,ph,where:'across the fairway: a creek to carry',feat:'creek'};
+ else if(w=='pond'){const[x,y,rx,ry,where]=PONDS[Math.floor(r()*PONDS.length)];water={x,y,rx,ry,where};if(lumpy)water.ph=ph}
+ const nb=pick(r,GEN.bunkers)??3,trees=r()<GEN.trees;
+ // difficulty: if one hole has too much, calm the wind, then soften the bend, then drop the trees
+ const cost=()=>({island:3,peninsula:2.5,twin:2,creek:1.5}[water&&water.feat]||(water?1:0))+(Math.abs(bend)>.75?1:0)+(sp2>9?1.5:sp2>6?.5:0)+(corr?1:0);
+ let sp2=sp,corr=trees;
+ if(cost()>GEN.cap)sp2=Math.min(sp2,5.5);if(cost()>GEN.cap)bend*=.6;if(cost()>GEN.cap)corr=false;
+ return Object.assign(c,{wind:[sp2*Math.cos(a),sp2*Math.sin(a)],bend,water,nb,corr})}
+const dress=(c,seed)=>addFlag(addAngle((seed.length!=10||seed>=GEN_FROM)&&!HOLE_EDITS[seed]?genHole(c,seed):addBend(addWater(c,seed),seed),seed),seed);
 const bendTxt=c=>{if(c.bend==null)return'';const a=Math.abs(c.bend),d=c.bend>0?'right':'left';return a<.12?'Straight hole':a<.4?`Gentle dogleg ${d}`:a<.75?`Dogleg ${d}`:`Sharp dogleg ${d}`};
 // the pond's edge is an oval, or lumpy like the bunkers when w.ph is set. The land shader's pondS draws this same edge, so keep the two in step
 const pondS=(w,a)=>w.ph==null?1:1+.09*Math.sin(2*a+w.ph)+.075*Math.sin(3*a+2*w.ph);
@@ -263,14 +296,19 @@ const inWater=(c,side,long)=>ponds(c).some(w=>inPool(w,side,long));
 const inPool=(w,side,long)=>{if(w.isl&&Math.hypot(side-(cur&&cur.gx||0),long-(cur&&cur.gy||0))<w.isl)return false;const x=(side-w.x)/w.rx,y=(long-w.y)/w.ry;return Math.hypot(x,y)<pondS(w,Math.atan2(y,x))};
 const pondEdge=w=>Array.from({length:72},(_,i)=>{const a=i/72*6.2832,k=pondS(w,a);return[w.x+Math.cos(a)*w.rx*k,w.y+Math.sin(a)*w.ry*k]});
 const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-time averages
-const TODAY=DAY>='2026-12-15'?dress(course('pin-'+DAY),DAY):course('pin-'+DAY);
 /* hand-picked days: change a day's bend (-1 sharp left to 1 sharp right) or wind ([helping +/into you -, left to right +/right to left -] in m/s).
    If you change the pin, add the same day to PINS in supabase/functions/daily-reminder too: the evening reminder works out the yardage on its own */
 /* 19 Dec: an island green. Water all round the green (isl = the island's radius from the pin, in metres), a sharp dogleg right and a light breeze */
 /* 20 Dec: the full dogleg left with two ponds, and the flag at the front left */
 const HOLE_EDITS={'2026-12-20':DOGLEG(),'2026-12-19':{bend:.95,wind:[-1.5,-2.8],water:{x:0,y:0,rx:33,ry:32,isl:17.5,where:'all round the green: it\'s an island green!'}}};
+const TODAY=DAY>='2026-12-15'?dress(course('pin-'+DAY),DAY):course('pin-'+DAY);
+
 if(HOLE_EDITS[DAY])Object.assign(TODAY,HOLE_EDITS[DAY]);
 $('date').textContent=new Date(DAY+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short'});
+if(TESTCOPY){const go=d=>{const u=new URL(location.href);if(d)u.searchParams.set('day',d);else u.searchParams.delete('day');location.href=u.href},
+ step=n=>new Date(Date.parse(DAY+'T12:00:00Z')+n*864e5).toISOString().slice(0,10),el=$('date'),
+ mk=(t,f,l)=>{const b=document.createElement('button');b.className='dday';b.textContent=t;b.setAttribute('aria-label',l);b.onclick=f;return b};
+ el.before(mk('‹',()=>go(step(-1)),'Day before'));el.after(mk('›',()=>go(step(1)),'Next day'));if(DEVDAY){el.style.cssText='text-decoration:underline dotted;cursor:pointer';el.setAttribute('role','button');el.setAttribute('aria-label','Back to today');el.onclick=()=>go(null)}}
 /* state */
 let YD=(()=>{try{return localStorage.getItem('dp_units')!='m'}catch(e){return true}})(),tab='today';
 const U=(m,dp=0)=>`${(YD?m*1.0936:m).toFixed(dp)} ${YD?'yd':'m'}`,US=()=>YD?'yd':'m';
@@ -530,7 +568,7 @@ const windTxt=w=>{const[h,c]=w,s=Math.hypot(h,c);if(s<.5)return'No wind';const d
 const suggest=c=>{const L=c.bag||CLUBS,need=playsLike(c);let b=0,bd=1e9;L.forEach(([,d],i)=>{const x=Math.abs(d*(1+c.wind[0]*.012)-need);if(x<bd){bd=x;b=i}});return L[b][0]};
 let viewTag='',view='';
 const P=h=>{setFull(fsNext);fsNext=false;view=viewTag;viewTag='';if(flash){h=flash+h;flash=''}$('panel').innerHTML=h+(phase=='idle'&&!token&&!calib?`<button id="un" style="background:none;min-height:40px;color:var(--dim);font-weight:600;font-size:14px">Units: ${YD?'yards':'metres'} (tap to switch)</button><p class="note" style="text-align:center"><a href="how-to-play.html" style="color:var(--dim)">How to play</a> · <a href="https://movement-games.github.io" style="color:var(--dim)">More games</a> · <a href="privacy.html" style="color:var(--dim)">Privacy</a></p>`:'');const cb=$('cal');if(cb)cb.onclick=calibrate;const u=$('un');if(u)u.onclick=()=>{YD=!YD;try{localStorage.setItem('dp_units',YD?'yd':'m')}catch(e){}home()};drawStill();bindRetake();{const a=$('m1'),b=$('m2'),g=$('m3');if(g)g.onclick=()=>{dogNext=true;startMode('angle')};if(a)a.onclick=()=>startMode('odd');if(b)b.onclick=()=>startMode('shape')}};
-function header(){document.body.classList.toggle('v3',look3D());document.body.classList.toggle('pswm',!!(cur&&cur.ghost));$('big').innerHTML=`<span class="hd"><span>${cur.range&&cur.noFlag?'Range':`${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small>`}</span>${cur.ghost?'<span class="wind pw" aria-label="Practice swing: no wind"><span><b>No wind</b>practice</span></span>':windHTML(cur.wind)}</span>`;fitHeader();$('sub').textContent=cur.ghost?'Practice swing · wind switched off · not saved':cur.range?(cur.noFlag?'Driving range · targets every 50 · no wind':'Driving range · the flag is at this club\'s full distance'):cur.shape?`${holeDesc(cur)} · Caddie: ${suggest(cur)}`:'Caddie suggests: '+suggest(cur)+(cur.bend!=null?` · ${bendTxt(cur)}`:'')+(cur.gx!=null?` · ${flagTxt(cur)}`:'')+(cur.water?` · Water ${cur.water.where}`:'')
+function header(){document.body.classList.toggle('v3',look3D());document.body.classList.toggle('pswm',!!(cur&&cur.ghost));$('big').innerHTML=`<span class="hd"><span>${cur.range&&cur.noFlag?'Range':`${(YD?cur.pin*1.0936:cur.pin).toFixed(0)}<small>${US()}</small>`}</span>${cur.ghost?'<span class="wind pw" aria-label="Practice swing: no wind"><span><b>No wind</b>practice</span></span>':windHTML(cur.wind)}</span>`;fitHeader();$('sub').textContent=cur.ghost?'Practice swing · wind switched off · not saved':cur.range?(cur.noFlag?'Driving range · targets every 50 · no wind':'Driving range · the flag is at this club\'s full distance'):cur.shape?`${holeDesc(cur)} · Caddie: ${suggest(cur)}`:'Caddie suggests: '+suggest(cur)+(cur.bend!=null?` · ${bendTxt(cur)}`:'')+(cur.gx!=null?` · ${flagTxt(cur)}`:'')+(cur.corr?' · Tree-lined':'')+(cur.water?` · Water ${cur.water.where}`:'')
  $('acct').textContent=user?(profile?profile.name:'Account'):(online?'Sign in':'');$('acct').onclick=()=>user?accountView():signInView();bellState()}
 const lrls=s=>[Math.abs(s.long)<1?'pin high':`${U(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<1?'straight':`${U(Math.abs(s.side))} ${s.side>0?'right':'left'}`].join(', ');
 function green(shots,hl){if(look3D())return green3(shots,hl);const sc=v=>Math.max(-28,Math.min(28,v)),w=cur&&cur.water;return`<svg class="green" viewBox="-30 -30 60 60">${ponds(cur).map(w=>`<polygon points="${pondEdge(w).map(([x,y])=>x.toFixed(2)+','+(-y).toFixed(2)).join(' ')}" fill="#2f78a8"/><ellipse cx="${w.x-w.rx*.25}" cy="${-w.y-w.ry*.3}" rx="${w.rx*.45}" ry="${w.ry*.2}" fill="#5fa3cf" opacity=".6"/>`).join('')}${w&&w.isl?`<circle r="${w.isl}" fill="#3f8a4a"/>`:''}<circle cx="${greenMid()[0]}" cy="${-greenMid()[1]}" r="14" fill="#2f9a52"/><circle r="22" fill="none" stroke="#1d5c35" stroke-width=".5"/><circle r=".9" fill="#111"/><line x1="0" y1="0" x2="0" y2="-7" stroke="#fff" stroke-width=".4"/><path d="M0 -7 L4 -6 L0 -5Z" fill="#ff4250"/>${shots.map(s=>`<circle cx="${sc(+s.side||0).toFixed(1)}" cy="${sc(-(+s.long||0)).toFixed(1)}" r="${s===hl?1.5:.9}" fill="${s===hl?'#ffd23f':'#ffffff77'}"/>`).join('')}</svg>`}
@@ -1124,7 +1162,7 @@ function farDetail(c,W,hz){const dp=Math.min(3,devicePixelRatio||1),k=[W,dp,TREE
   q.globalCompositeOperation='source-atop';q.fillStyle='rgba(112,150,158,.26)';q.fillRect(0,0,W,50);q.globalCompositeOperation='source-over';}
  c.drawImage(farPic,W*1.25*Math.tan(yaw),hz-44,W,50)}
 // bunkers: [x, y, size, angle]. Always clear of the pond. They're scenery: landing in one changes nothing but the distance you see
-function bunkers(){const P=cur.pin,r=rngFrom('sand'+P),o=[];const[gx,gy]=greenMid();for(const[x0,y1,s]of[[21+r()*2,-5+r()*8,3.6],[-21-r()*2,2+r()*8,3.3],[(r()<.5?-1:1)*(18+r()*3),-30-r()*10,3.8],[23,12,3.2],[-22,-9,3.3]]){if(o.length>2)break;const y=y1+gy;if(P+y<25)continue;const x=cur.bend!=null&&y1<-12?x0+fairwayShape().at(P+y)[0]:x0+gx;if(ponds(cur).some(wt=>Math.hypot((x-wt.x)/(wt.rx+6.5),(y-wt.y)/(wt.ry+6.5))<1))continue;if(o.some(b=>Math.hypot(b[0]-x,b[1]-P-y)<11))continue;o.push([x,P+y,s,(r()-.5)*.9])}while(o.length<3)o.push([0,0,0,0]);return o}
+function bunkers(){const P=cur.pin,r=rngFrom('sand'+P),o=[];const[gx,gy]=greenMid();for(const[x0,y1,s]of[[21+r()*2,-5+r()*8,3.6],[-21-r()*2,2+r()*8,3.3],[(r()<.5?-1:1)*(18+r()*3),-30-r()*10,3.8],[23,12,3.2],[-22,-9,3.3]]){if(o.length>Math.min(2,(cur.nb??3)-1))break;const y=y1+gy;if(P+y<25)continue;const x=cur.bend!=null&&y1<-12?x0+fairwayShape().at(P+y)[0]:x0+gx;if(ponds(cur).some(wt=>Math.hypot((x-wt.x)/(wt.rx+6.5),(y-wt.y)/(wt.ry+6.5))<1))continue;if(o.some(b=>Math.hypot(b[0]-x,b[1]-P-y)<11))continue;o.push([x,P+y,s,(r()-.5)*.9])}while(o.length<3)o.push([0,0,0,0]);return o}
 // a fairway with a gentle bend and changing width, the same for everyone on the same hole
 // on a dogleg it runs out to the corner, then turns in to the green (dogleg right: out to the left, then right)
 let fwKey='',fwNow=null;
@@ -1164,10 +1202,15 @@ function moundAt(x,y){if(!D3||cur.shape)return 0;const S=(a,b,v)=>{v=Math.max(0,
 function treeSpots(){const P=cur.pin,r=rngFrom('side'+P),O=[],wet=(x,y)=>ponds(cur).some(wt=>Math.hypot((x-wt.x)/(wt.rx+5),(y-P-wt.y)/(wt.ry+8))<1);
  for(const sd of[-1,1])for(const[u,x]of D3||cur.bend!=null?[[.34+r()*.14,33+r()*7],[.97+r()*.2,31+r()*10]]:[[.5+r()*.12,36+r()*8],[.95+r()*.2,31+r()*10]]){const y=Math.max(P*u,48),X=sd*(cur.bend!=null&&y<P?Math.max(x,...[-12,-6,0,6,12].map(d=>{const f=fairwayShape().at(y+d);return sd*f[0]+f[1]+14})):x);if(!wet(X,y))O.push([X,y,10+r()*4,Math.floor(r()*3),(D3||cur.bend!=null)&&u>.7]);}
  if(cur.bend!=null)cornerTrees(O,wet);
+ if(cur.corr)lineTrees(O,wet);
  if(!cur.off)return O;
  // an angled green: nothing stands between the camera behind the tee and the flag
  const[cx,cy]=teeXY(0,-40),dx=-cx,dy=P-cy,l=Math.hypot(dx,dy);
  return O.filter(t=>{const u=((t[0]-cx)*dx+(t[1]-cy)*dy)/l,d=Math.abs((t[0]-cx)*dy-(t[1]-cy)*dx)/l;return u<0||u>l||d>treeSize(t).R+2.5})}
+/* a tree-lined fairway: trees just off both edges, from the tee to near the green, never on the straight line to the flag */
+function lineTrees(O,wet){const P=cur.pin,F=fairwayShape(),r=rngFrom('line'+P+cur.bend.toFixed(3)),B=bunkers();
+ for(let y=36;y<P-26;y+=13+r()*5)for(const sd of[-1,1]){const h=8+r()*4,v=Math.floor(r()*3),R=treeSize([0,0,h,v,false]).R,[c,w]=F.at(y),x=c+sd*(w+R+2+r()*3);
+  if(Math.abs(x)<R+4||wet(x,y)||B.some(b=>b[2]>0&&Math.hypot(b[0]-x,b[1]-y)<b[2]*1.3+3)||O.some(t=>Math.hypot(t[0]-x,t[1]-y)<R*1.2))continue;O.push([x,y,h,v,false])}}
 /* the corner: trees on the inside of the bend, either side of the straight line to the flag but never on it, so you can always see the pin.
    They stand just under the height a full shot to the green flies: a good one clears them, a low one doesn't */
 function cornerTrees(O,wet){if(Math.abs(cur.bend)<.12)return;const P=cur.pin,F=fairwayShape(),m=cur.bend<0?1:-1,r=rngFrom('corner'+P+cur.bend.toFixed(3)),top=Math.min(34,6+P*.14),B=bunkers();
