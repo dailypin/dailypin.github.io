@@ -258,21 +258,21 @@ const offOf=()=>cur&&cur.off||0,aimRel=()=>Math.round(aimDeg+offOf()),clampAim=(
 // yaw: how far the view is turned now, in radians. vw turns a point on the land into the view; teeXY turns a point on the tee into the land
 let yaw=0;
 const vw=(x,y,t=yaw)=>t?[x*Math.cos(t)+y*Math.sin(t),y*Math.cos(t)-x*Math.sin(t)]:[x,y],teeXY=(x,y)=>vw(x,y,-rad(offOf()));
-/* the hole generator, from 27 Dec 2026: every feature has its own chance, sizes come from curves, and a few rules stop clashes.
+/* the hole generator, from 20 Dec 2026: every feature has its own chance, sizes come from curves, and a few rules stop clashes.
    The pin is never changed (the evening reminder works it out on its own). Earlier days keep the older rules above.
    Water is always one shape (c.water), so the drawing, the splash rule and the pictures agree: an island green, a peninsula and
    twin ponds are all one pond with a dry island cut out round the pin (isl), and a creek is a long thin pond across the fairway */
-const GEN_FROM='2026-12-27';
+const GEN_FROM='2026-12-20'; // hand-picked days (HOLE_EDITS) keep the older rules, so they come out exactly as set
 const GEN={ // chances, in order. Change a number here to make a feature rarer or more common
- water:[['island',.02],['peninsula',.03],['twin',.08],['creek',.08],['pond',.47]], // the rest (32%) have no water
+ water:[['island',.04],['peninsula',.05],['twin',.12],['creek',.12],['pond',.40]], // the rest (27%) have no water
  bunkers:[[0,.05],[1,.12],[2,.33],[3,.50]],
- trees:.10, // a tree-lined fairway
+ trees:.15, // a tree-lined fairway
  bendSD:.45, // how bendy: about 20% straight, 40% gentle, 30% dogleg, 10% sharp
  cap:3.5}; // the most difficulty one hole can have (see cost below)
 const pick=(r,L)=>{let u=r();for(const[k,p]of L){if(u<p)return k;u-=p}return null};
 function genHole(c,seed){const r=rngFrom('hole-'+seed),P=c.pin;
- // wind: any direction. Mostly 2 to 13 mph, sometimes 13 to 20, rarely a 20 to 30 mph gale
- const a=r()*6.2832,u=r(),sp=u<.05?9+r()*4.5:u<.25?6+r()*3:1+r()*5;
+ // wind: any direction. Mostly 3 to 13 mph, often 13 to 20, sometimes a 20 to 30 mph gale
+ const a=r()*6.2832,u=r(),sp=u<.08?9+r()*4.5:u<.38?6+r()*3:1.5+r()*4.5;
  // bend: a bell curve, so gentle is common and sharp is rare
  const n=(r()+r()+r()-1.5)*2;let bend=Math.max(-1,Math.min(1,n*GEN.bendSD));
  let w=pick(r,GEN.water),water=null;if(w=='creek'&&P<80)w='pond'; // a short hole has no room for a creek
@@ -288,7 +288,7 @@ function genHole(c,seed){const r=rngFrom('hole-'+seed),P=c.pin;
  let sp2=sp,corr=trees;
  if(cost()>GEN.cap)sp2=Math.min(sp2,5.5);if(cost()>GEN.cap)bend*=.6;if(cost()>GEN.cap)corr=false;
  return Object.assign(c,{wind:[sp2*Math.cos(a),sp2*Math.sin(a)],bend,water,nb,corr})}
-const dress=(c,seed)=>addFlag(addAngle(seed.length!=10||seed>=GEN_FROM?genHole(c,seed):addBend(addWater(c,seed),seed),seed),seed);
+const dress=(c,seed)=>addFlag(addAngle((seed.length!=10||seed>=GEN_FROM)&&!HOLE_EDITS[seed]?genHole(c,seed):addBend(addWater(c,seed),seed),seed),seed);
 const bendTxt=c=>{if(c.bend==null)return'';const a=Math.abs(c.bend),d=c.bend>0?'right':'left';return a<.12?'Straight hole':a<.4?`Gentle dogleg ${d}`:a<.75?`Dogleg ${d}`:`Sharp dogleg ${d}`};
 // the pond's edge is an oval, or lumpy like the bunkers when w.ph is set. The land shader's pondS draws this same edge, so keep the two in step
 const pondS=(w,a)=>w.ph==null?1:1+.09*Math.sin(2*a+w.ph)+.075*Math.sin(3*a+2*w.ph);
@@ -296,12 +296,13 @@ const inWater=(c,side,long)=>ponds(c).some(w=>inPool(w,side,long));
 const inPool=(w,side,long)=>{if(w.isl&&Math.hypot(side-(cur&&cur.gx||0),long-(cur&&cur.gy||0))<w.isl)return false;const x=(side-w.x)/w.rx,y=(long-w.y)/w.ry;return Math.hypot(x,y)<pondS(w,Math.atan2(y,x))};
 const pondEdge=w=>Array.from({length:72},(_,i)=>{const a=i/72*6.2832,k=pondS(w,a);return[w.x+Math.cos(a)*w.rx*k,w.y+Math.sin(a)*w.ry*k]});
 const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-time averages
-const TODAY=DAY>='2026-12-15'?dress(course('pin-'+DAY),DAY):course('pin-'+DAY);
 /* hand-picked days: change a day's bend (-1 sharp left to 1 sharp right) or wind ([helping +/into you -, left to right +/right to left -] in m/s).
    If you change the pin, add the same day to PINS in supabase/functions/daily-reminder too: the evening reminder works out the yardage on its own */
 /* 19 Dec: an island green. Water all round the green (isl = the island's radius from the pin, in metres), a sharp dogleg right and a light breeze */
 /* 20 Dec: the full dogleg left with two ponds, and the flag at the front left */
 const HOLE_EDITS={'2026-12-20':DOGLEG(),'2026-12-19':{bend:.95,wind:[-1.5,-2.8],water:{x:0,y:0,rx:33,ry:32,isl:17.5,where:'all round the green: it\'s an island green!'}}};
+const TODAY=DAY>='2026-12-15'?dress(course('pin-'+DAY),DAY):course('pin-'+DAY);
+
 if(HOLE_EDITS[DAY])Object.assign(TODAY,HOLE_EDITS[DAY]);
 $('date').textContent=new Date(DAY+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short'});
 if(TESTCOPY){const go=d=>{const u=new URL(location.href);if(d)u.searchParams.set('day',d);else u.searchParams.delete('day');location.href=u.href},
