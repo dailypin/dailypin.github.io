@@ -1,4 +1,4 @@
--- Also catch dick, cock and prick run together with other words (morganbigdick),
+-- Also catch dick, cock and prick run together with other words,
 -- while letting real names and words through (Dickens, Hitchcock, cocktail).
 create or replace function public.name_problem(p_name text)
 returns text language plpgsql immutable set search_path = '' as $$
