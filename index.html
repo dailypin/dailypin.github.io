@@ -179,11 +179,10 @@ if(TESTCOPY&&/[?&]reset\b/.test(location.search)){for(const k of['dp_pswing','dp
  history.replaceState(null,'',location.pathname+location.search.replace(/[?&]reset\b/,'').replace(/^&/,'?'))}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// The 9-club bag the new tester modes use (yards, stored in metres)
+// The 9-club bag (yards, stored in metres)
 const BAG9=[['Driver',250],['3 wood',225],['Hybrid',205],['5 iron',185],['7 iron',165],['9 iron',140],['PW',115],['SW',90],['LW',65]].map(([n,y])=>[n,y*.9144]);
-// Clubs are set in yards (stored in metres for the ball physics). The 9-club set starts with the 15 Dec 2026 pin.
-const CLUBS=new Date().toISOString().slice(0,10)>='2026-12-15'?[['Driver',250],['3 wood',225],['Hybrid',205],['5 iron',185],['7 iron',165],['9 iron',140],['PW',115],['SW',90],['LW',65]].map(([n,y])=>[n,y*.9144])
-  :[['Driver',210],['3 wood',190],['5 iron',160],['6 iron',150],['7 iron',140],['8 iron',130],['9 iron',120],['PW',105],['GW',90],['SW',75],['LW',55]];
+// Clubs are set in yards (stored in metres for the ball physics)
+const CLUBS=BAG9;
 const C=window.DAILY_CONFIG||{},online=C.url&&!/PASTE/.test(C.url)&&window.supabase&&(!TESTCOPY||DEMO);
 const sb=online?supabase.createClient(C.url,C.anonKey):null;
 /* today's course: same for everyone, from the UTC date */
@@ -233,10 +232,10 @@ const testerHTML=()=>isTester()&&online?`<h2 style="margin-top:22px">Tester mode
 function startMode(m){mode=m;psw=false;begin(true)}
 /* water: a pond somewhere around the green. x = metres right of the pin, y = metres past it */
 const PONDS=[[-12,-23,12,6,'front left of the green'],[12,-23,12,6,'front right of the green'],[-25,0,7,11,'left of the green'],[25,0,7,11,'right of the green'],[-12,24,12,6,'back left of the green'],[12,24,12,6,'back right of the green']];
-function addWater(c,seed){const r=rngFrom('water-'+seed),[x,y,rx,ry,where]=PONDS[Math.floor(r()*PONDS.length)];c.water={x,y,rx,ry,where};if((seed.length!=10||seed>='2026-12-16')&&r()<.5)c.water.ph=r()*6.28;return c} // ph set = the uneven pond, not set = the oval one; each hole from 16 Dec 2026 gets one or the other
+function addWater(c,seed){const r=rngFrom('water-'+seed),[x,y,rx,ry,where]=PONDS[Math.floor(r()*PONDS.length)];c.water={x,y,rx,ry,where};if(r()<.5)c.water.ph=r()*6.28;return c} // ph set = the uneven pond, not set = the oval one
 /* doglegs: every hole from 17 Dec 2026 bends by its own amount, anywhere from -1 (sharp left) through 0 (straight) to 1 (sharp right).
    The pin stays straight ahead of the tee: the fairway swings out to one side and turns back to the green, so distances and scores work as before */
-function addBend(c,seed){if(seed.length!=10||seed>='2026-12-17')c.bend=rngFrom('turn-'+seed)()*2-1;return c}
+function addBend(c,seed){c.bend=rngFrom('turn-'+seed)()*2-1;return c}
 /* angled greens: the tee faces off to one side, so the green sits off = degrees right (+) or left (-) of straight ahead, the way the hole bends.
    The land, the water and the scores are still measured from the line to the pin (x = right of it, y = along it): only the tee, the camera
    and where your aim starts are turned. aimDeg is measured from the line to the pin too, so shots and replays are stored as before.
@@ -309,10 +308,9 @@ const pondEdge=w=>Array.from({length:72},(_,i)=>{const a=i/72*6.2832,k=pondS(w,a
 const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-time averages
 /* hand-picked days: change a day's bend (-1 sharp left to 1 sharp right) or wind ([helping +/into you -, left to right +/right to left -] in m/s).
    If you change the pin, add the same day to PINS in supabase/functions/daily-reminder too: the evening reminder works out the yardage on its own */
-/* 19 Dec: an island green. Water all round the green (isl = the island's radius from the pin, in metres), a sharp dogleg right and a light breeze */
 /* 20 Dec: the full dogleg left with two ponds, and the flag at the front left */
-const HOLE_EDITS={'2026-12-20':DOGLEG(),'2026-12-19':{bend:.95,wind:[-1.5,-2.8],water:{x:0,y:0,rx:33,ry:32,isl:17.5,where:'all round the green: it\'s an island green!'}}};
-const TODAY=DAY>='2026-12-15'?dress(course('pin-'+DAY),DAY):course('pin-'+DAY);
+const HOLE_EDITS={'2026-12-20':DOGLEG()};
+const TODAY=dress(course('pin-'+DAY),DAY);
 
 if(HOLE_EDITS[DAY])Object.assign(TODAY,HOLE_EDITS[DAY]);
 $('date').textContent=new Date(DAY+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short'});
@@ -1189,18 +1187,9 @@ function fairwayShape(){const P=cur.pin,B=cur.bend,key=[P,cur.wind[0],B,greenMid
   w=y=>width(y)*Math.hypot(1,amp/(P-s0)*(1/cn+(1/(1-cn)-1/cn)*ease2(((y-s0)/(P-s0)-cn)/.3+.5)))}
  fwKey=key;return fwNow={y0,cy,at:y=>[mid(y),w(y)]}}
 const ease2=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
-// a bushy tree: boughs with leafy edges, light from the top left
-const bushArt={};
-function bushPic(v,far){const key=v+'|'+far;if(bushArt[key])return bushArt[key];const cv=document.createElement('canvas');cv.width=cv.height=240;const c=cv.getContext('2d'),r=rngFrom('bushy'+v),g=()=>(r()+r()+r()-1.5)/1.5,C=[[17,56,34],[33,98,56],[78,146,78]],tone=t=>{t=Math.max(0,Math.min(1.999,t*2));const i=Math.floor(t),q=t-i;return`rgb(${C[i].map((x,n)=>x+(C[i+1][n]-x)*q|0)})`};
- const leafy=(x,y,a,b,col)=>{const n=Math.max(8,Math.round((a+b)/6.5)),P=[];for(let i=0;i<n;i++){const t=(i+g()*.3)/n*6.283,q=1+g()*.13;P.push([x+Math.cos(t)*a*q,y+Math.sin(t)*b*q*(Math.sin(t)>0?.72:1)])}c.fillStyle=col;c.beginPath();c.moveTo(...P[0]);for(let i=0;i<n;i++){const p=P[i],q=P[(i+1)%n],mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2,l=Math.hypot(mx-x,my-y)||1,o=Math.hypot(q[0]-p[0],q[1]-p[1])*.6;c.quadraticCurveTo(mx+(mx-x)/l*o,my+(my-y)/l*o,...q)}c.fill()};
- c.fillStyle='#4a3424';c.beginPath();c.moveTo(108,240);c.lineTo(113,170);c.lineTo(129,170);c.lineTo(134,240);c.fill();c.fillStyle='#35251a';c.fillRect(122,180,9,60);
- const cx=120,cy=112,RX=96,RY=90,B=[[cx,cy+6,74,66]];for(let i=0;i<12;i++){const t=i/12*6.283+g()*.3,q=.68+g()*.12;B.push([cx+Math.cos(t)*RX*q,cy+Math.sin(t)*RY*q*(Math.sin(t)>0?.75:1),28+r()*12,24+r()*9])}for(let i=0;i<9;i++){const t=r()*6.283,q=Math.sqrt(r())*.5;B.push([cx+Math.cos(t)*RX*q-5,cy+Math.sin(t)*RY*q-6,23+r()*10,18+r()*8])}
- for(const[x,y,a,b]of B)leafy(x,y,a,b,tone(.02));B.slice(1).sort((p,q)=>q[1]-p[1]).forEach(([x,y,a,b])=>{const l=.48-(x-cx)/RX*.22-(y-cy)/RY*.42;leafy(x,y+b*.1,a,b,tone(l*.5));leafy(x-a*.1,y-b*.14,a*.8,b*.7,tone(l*.7+.14));if(l>.36)leafy(x-a*.24,y-b*.36,a*.48,b*.36,tone(l*.75+.3))});
- c.globalCompositeOperation='source-atop';if(far){c.fillStyle=`rgba(96,140,150,${far*.17})`;c.fillRect(0,0,240,240)}return bushArt[key]=cv}
 let packed=null;
 const pack=k=>{if(!packed)packed=Object.fromEntries(Object.entries({'egg': 'tall', 'block': 'small', 'eggT': 'tall-top', 'blockT': 'small-top'}).map(([k,f])=>[k,[1,2,3].map(n=>{const i=new Image();i.src=`trees/${f}-${n}.webp`;return i})]));return packed[k]};
 const treePick=(v,small)=>pack(small?'block':'egg')[v%3];
-const putTree=(c,v,far,x,y,h)=>{const i=treePick(v,far),w=h*i.width/i.height;c.drawImage(i,x-w/2,y-h,w,h)};
 // the skyline: overlapping rows, the back one hazier. Static, so it's drawn once and kept
 let lineKey='',linePic=null;
 function bushLine(c,W,y){const dp=Math.min(3,devicePixelRatio||1),k=W+'|'+dp+D3+TREES+[0,1,2].every(i=>treePick(i).complete);if(k!==lineKey){lineKey=k;linePic=document.createElement('canvas');linePic.width=Math.ceil(W*dp);linePic.height=60*dp;const q=linePic.getContext('2d');q.scale(dp,dp);q.imageSmoothingQuality='high';const r=rngFrom('skyline');
