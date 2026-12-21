@@ -550,7 +550,15 @@ const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-ti
 const HOLE_EDITS={};
 /* urban days: the daily hole is played round a city's streets. It keeps the day's pin and wind */
 const URBAN_DAYS={'2026-12-22':{city:'London',pin:146}} // pin in metres: keep in step with PINS in the evening reminder;
-const TODAY=URBAN_DAYS[DAY]?urbanCourse('pin-'+DAY,URBAN_DAYS[DAY].city,URBAN_DAYS[DAY].pin):dress(course('pin-'+DAY),DAY);
+/* urban days from the generator: from URBAN_FROM, about 1 day in 10 is played round a city. Only days whose pin is 120 m or more
+   (a street needs room), and the day keeps its own pin, so the evening reminder's yardage is right with nothing to add.
+   The city goes round all six in turn, and a city day never follows another */
+const URBAN_FROM='2026-12-23',URBAN_P=.16;
+const urbanPick=d=>!!URBAN_DAYS[d]||d>=URBAN_FROM&&!HOLE_EDITS[d]&&course('pin-'+d).pin>=120&&rngFrom('urban-day-'+d)()<URBAN_P,
+ prevDay=d=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)},
+ isUrbanDay=d=>!URBAN_DAYS[d]&&urbanPick(d)&&!urbanPick(prevDay(d)); // never two city days running
+function urbanCity(d){let n=0;for(let t=new Date(URBAN_FROM+'T12:00:00Z');;t.setUTCDate(t.getUTCDate()+1)){const k=t.toISOString().slice(0,10);if(k>=d)break;if(isUrbanDay(k))n++}return CITIES[(n+3)%CITIES.length].n}
+const TODAY=URBAN_DAYS[DAY]?urbanCourse('pin-'+DAY,URBAN_DAYS[DAY].city,URBAN_DAYS[DAY].pin):isUrbanDay(DAY)?urbanCourse('pin-'+DAY,urbanCity(DAY),true):dress(course('pin-'+DAY),DAY);
 
 if(HOLE_EDITS[DAY])Object.assign(TODAY,HOLE_EDITS[DAY]);
 $('date').textContent=new Date(DAY+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short'});
