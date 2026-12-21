@@ -247,7 +247,8 @@ function urbanCourse(seed,cityName,keepPin){const c=course(seed),r=rngFrom('urba
  if(city.water=='thames')c.wat={x:px+dir[0]*95,y:py+dir[1]*95,nx:dir[0],ny:dir[1],hw:35,deck:0,far:1};
  const wetBy=(x,y)=>{const w=c.wat;return w?Math.abs((x-w.x)*w.nx+(y-w.y)*w.ny)-w.hw:99};
  // does a block stand in the way of the view from the tee to the green? Those are left out, so the line to the flag is always clear
- const blocks=b=>{const ax=0,ay=-6,dx=px-ax,dy=py-ay,L2=dx*dx+dy*dy,t=Math.max(0,Math.min(1,((b.x-ax)*dx+(b.y-ay)*dy)/L2));return Math.hypot(b.x-ax-dx*t,b.y-ay-dy*t)<Math.hypot(b.hw,b.hd)*(b.sc||1)+5};
+ // the sightline runs from the camera (behind the tee, 14 m up) down to the flag, so a block only gets in the way if it's tall enough where it meets the line
+ const blocks=b=>{const ax=0,ay=-40,dx=px-ax,dy=py-ay,r=Math.hypot(b.hw,b.hd)*(b.sc||1)+3,bh=(b.lm?LMK[b.lm].h*(b.sc||1):(b.h||1))+3.5;for(let i=0;i<=40;i++){const t=i/40;if(Math.hypot(b.x-ax-dx*t,b.y-ay-dy*t)<r&&bh>14*(1-t))return true}return false};
  const sl=city.slim||1,add=(u,side,hw,hd,h,lm)=>{if(!lm){hw*=sl;hd*=sl}const f=fairAt(c,u),o=f.w+4+hw,b={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw,hd,h,col:city.cols[Math.floor(r()*city.cols.length)]};
   if(lm)Object.assign(b,{lm,name:LMK[lm].name,sc:LMK[lm].sc||1});else b.extra=bldExtra(city.style,b,side,r);if(lm&&blocks(b)){const q=fairAt(c,u);b.x=q.x-q.nx*side*o;b.y=q.y-q.ny*side*o}if(!blocks(b)&&Math.hypot(b.x-px,b.y-py)>hw+hd+16&&bldCorners(b).every(([x,y])=>wetBy(x,y)>3))c.blds.push(b)};
  // the city's landmarks take the place of buildings: the first on the inside of the bend, further up the street,
@@ -264,13 +265,13 @@ function urbanCourse(seed,cityName,keepPin){const c=course(seed),r=rngFrom('urba
   haze=(hex,t)=>{const n=parseInt(hex.slice(1),16),H=[176,191,204];return'#'+[n>>16,n>>8&255,n&255].map((v,i)=>Math.round(v*(1-t)+H[i]*t).toString(16).padStart(2,'0')).join('')};
  const put=(u,side,back,hw,hd,h)=>{const f=fairAt(c,u),o=f.w+4+[0,21,44][back]+hw,b={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw,hd,h,
    col:back?haze((TR?city.cols:BACK)[Math.floor(r2()*(TR?city.cols:BACK).length)],back==2?.5:TR?.4:.32):city.cols[Math.floor(r2()*city.cols.length)]};if(back)b.back=1;b.extra=bldExtra(city.style,b,side,r2);if(city.style=='terrace'&&!back)b.frames=1;
-  if(!blocks(b)&&Math.hypot(b.x-px,b.y-py)>hw+hd+(back?22:16)&&bldCorners(b).every(([x,y])=>wetBy(x,y)>3)&&!clash(b))c.blds.push(b)};
- for(const side of[-1,1])for(const back of[0]){let u=.04+r2()*.06;const end=back?1.3:1.15;while(u<end){const hd=((back?7:5)+r2()*(back?6:3))*sl;u=adv(u,hd);
-  put(u,side,back,((back?8:6)+r2()*(back?5:3))*sl,hd,TR?8+r2()*4:(9+r2()*6)*k);u=adv(u,hd+10+r2()*16)}}
+  if(!blocks(b)&&!c.parks.some(q=>inB(q,b.x,b.y,1)||bldCorners(b).some(([x,y])=>inB(q,x,y,1)))&&Math.hypot(b.x-px,b.y-py)>hw+hd+(back?22:16)&&bldCorners(b).every(([x,y])=>wetBy(x,y)>3)&&!clash(b))c.blds.push(b)};
  // London squares: small grass pockets in the gaps, with black railings and a low hedge, and a plane tree. Scenery: the ball goes past them
  c.parks=[];if(TR){const rp=rngFrom('parks'+seed);for(const side of[-1,1])for(let u=.12+rp()*.1;u<.95;u+=.07){if(c.parks.length>=4)break;const f=fairAt(c,u),hw=5+rp()*1.5,hd=6+rp()*3,o=f.w+4+hw,
    q={park:1,x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw,hd};if(blocks(q)||clash(q)||Math.hypot(q.x-px,q.y-py)<hw+hd+14||bldCorners(q).some(([x,y])=>wetBy(x,y)<3)||c.parks.some(z=>Math.hypot(z.x-q.x,z.y-q.y)<z.hd+q.hd+4))continue;
    const H=(ca,cw,ha,hw2)=>({pts:rct(ca-ha,cw-hw2,ca+ha,cw+hw2),z0:0,z1:.85,col:'#3f6b35'});q.parts=[H(0,hw-.7,hd-.35,.35),H(0,-(hw-.7),hd-.35,.35),H(hd-.7,0,.35,hw-1.05),H(-(hd-.7),0,.35,hw-1.05)];c.parks.push(q);u+=.12}}
+ for(const side of[-1,1])for(const back of[0]){let u=-.14;const end=back?1.3:1.15;while(u<end){const hd=((back?7:5)+r2()*(back?6:3))*sl;u=adv(u,hd);
+  put(u,side,back,((back?8:6)+r2()*(back?5:3))*sl,hd,TR?11+r2()*5:(10+r2()*8)*k);u=adv(u,hd+1.2+r2()*2.5)}}
  // lamp posts and trees on the pavements, and a few trees round the green. Just for looks: the ball goes past them
  const r3=rngFrom('deco'+seed);c.deco=[];for(const q of c.parks)c.deco.push({dtree:1,plane:1,x:q.x,y:q.y,r:2.7,h:8.5});
  for(const side of[-1,1]){let u=.01+r3()*.03,i=0;while(u<.97){const f=fairAt(c,u),tr=i%2==1,o=f.w+(tr?2.5:1.1),d={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o};
@@ -356,7 +357,7 @@ const dusk=(hex,k=1,haze=0)=>{const n=parseInt(hex.slice(1),16),c=[n>>16,n>>8&25
    shade goes cool and blue-green, sunlight a little warm, and haze 0..1 fades towards the same distant blue as the land */
 const SUNXY=[-.62/Math.hypot(.62,.18),-.18/Math.hypot(.62,.18)],SUNSH=[.62/.70,.18/.70];
 let HAZE=[77,117,128],FOGY=null; // the colour things fade to in the distance; FOGY: the camera's place on urban holes, so far blocks fade into the mist
-const fogOf=b=>FOGY==null?0:(1-Math.exp(-Math.max(0,b.y-FOGY-45)*.0042))*.85;
+const fogOf=b=>FOGY==null?0:(1-Math.exp(-Math.max(0,b.y-FOGY-60)*.003))*.7;
 const day=(hex,l=1,haze=0)=>{const n=parseInt(hex.slice(1),16),b=[n>>16,n>>8&255,n&255],sm=(a,e,x)=>{x=Math.max(0,Math.min(1,(x-a)/(e-a)));return x*x*(3-2*x)},cool=[.58,.70,.74],warm=[1.22,1.13,1.02],tint=[1.02,1,.96],H=HAZE;
  return`rgb(${b.map((v,i)=>{let x=l<1?v*(cool[i]+(1-cool[i])*sm(.5,1,l)):v*(1+(warm[i]-1)*sm(1,1.3,l));x*=tint[i];x=x*(1-haze)+H[i]*haze;return Math.max(0,Math.min(255,Math.round(x)))}).join(',')})`};
 // the light on an upright wall from p to q, on a block centred at (cx,cy): which way it faces decides it
@@ -1345,12 +1346,12 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
  // zooming between the views: O + t*D is this pixel's line of sight. z1 = scale, 1/distance, the point looked at (y, z). z2 = cos and sin of the tilt, its place on screen, progress
  vec3 O=vec3(0.),D=vec3(0.,1.,0.);if(zm){vec2 q=vec2(p.x-R.x*.5,z2.z-p.y)/z1.x;O=vec3(q.x+cx,z1.z+q.y*z2.y,z1.w+q.y*z2.x);D=vec3(z1.y*q.x,z2.x+z1.y*q.y*z2.y,-z2.y+z1.y*q.y*z2.x);if(D.y>1e-4){m=-D.z/D.y;az=D.x/D.y;}else m=1.;}
  if(m<=.0006&&(zm||top.w<.5)){ // beyond the course: three soft ranges of hills, the middle one with a few fields
-  az-=yw.y;float e=-m;vec3 hz=urb>.5?vec3(.81,.84,.86):vec3(.46,.63,.70);
+  az-=yw.y;float e=-m;vec3 hz=urb>.5?vec3(.68,.78,.84):vec3(.46,.63,.70);
   vec4 acc=vec4(0);for(int i=2;i>=0;i--){float fi=float(i),hh=urb>.5?cityR(az,fi):ridge(az,fi),cov=smoothstep(hh+.0013,hh-.0013,e);if(cov<=0.)continue;
    if(urb>.5){float q=az*(i==2?30.:i==1?21.:14.)+11.*fi+seed,k=floor(q),fr=q-k,a=h1(vec2(k,fi+1.)),tn=h1(vec2(k,fi+9.));
     vec3 c=i==2?vec3(.62,.69,.75):i==1?vec3(.50,.57,.63):vec3(.40,.46,.51);c*=.92+.14*tn;c=mix(c,vec3(.80,.74,.62),step(.72,tn)*.3);if(fr<.2)c*=1.09;
     float wx=fract(fr*(4.+floor(a*3.))),wy=fract(e*(i==2?230.:i==1?170.:120.));if(wx>.28&&wx<.72&&wy>.32&&wy<.74)c*=h1(vec2(floor(fr*(4.+floor(a*3.)))+k*13.,floor(e*170.)+fi))>.75?1.13:.87;
-    c=mix(c,hz,i==2?.7:i==1?.5:.3);acc=mix(acc,vec4(c,1),cov);continue;}
+    c=mix(c,hz,i==2?.55:i==1?.35:.15);acc=mix(acc,vec4(c,1),cov);continue;}
    float sl=(ridge(az-.05,fi)-ridge(az+.05,fi))/.10;vec2 ta,tb,tc;tri(vec2(az*(i==2?6.5:9.)+fi*3.7+seed,(e-hh*.4)*(i==2?13.:20.)),ta,tb,tc);float k=h1(ta+tb*1.7+tc*2.3+fi*9.);
    float lit=clamp(1.-sl*(i==2?.55:.9)+(k-.5)*(i==2?.20:.34),.6,1.28);vec3 c=i==2?vec3(.33,.48,.47):i==1?tone(vec3(.21,.40,.23),vec3(.31,.51,.25),vec3(.47,.58,.28),lit):tone(vec3(.17,.36,.17),vec3(.23,.45,.19),vec3(.33,.52,.21),lit);lit=i==2?lit:mix(1.,lit,.35);
    c*=lit*vec3(1.05,1.,.93);c=mix(c,hz,i==2?.55:i==1?.24:.06);acc=mix(acc,vec4(c,1),cov);}
@@ -1380,7 +1381,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
   if(td<1.8&&td>-.6)c=mix(c,bank(GRAD(teeD),vec3(.355,.595,.255),8.),E(td-1.3,aw));c=mix(c,mix(vec3(.482,.712,.326),vec3(.505,.735,.342),ts),E(td,aw));
   if(gd<4.2&&gd>1.6)c=mix(c,bank(GRAD(greenD),vec3(.345,.585,.248),20.),E(gd-3.8,aw));c=mix(c,vec3(.40,.60,.30),E(gd-2.4,aw));
   float mw=smoothstep(-.25,.25,sin((w.x*.8+(w.y-gp.y)*.55)*1.5));mw=mix(mw,.5,clamp(px*1.2-.15,0.,1.));c=mix(c,mix(vec3(.47,.69,.35),vec3(.51,.73,.38),mw),E(gd,aw));
-  c*=vec3(1.02,1.,.97);c=mix(c,vec3(.80,.83,.85),(1.-exp(-max(0.,d-45.)*.0042))*.85*(1.-ze));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);return;}
+  c*=vec3(1.02,1.,.97);c=mix(c,vec3(.64,.74,.81),(1.-exp(-max(0.,d-60.)*.003))*.7*(1.-ze));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);return;}
  float fd=fairD(w),gd=greenD(w),bd=sandD(w),pd=pondD(w);
  vec3 c=mix(vec3(.262,.492,.214),vec3(.278,.512,.222),n2(w*.06+seed));
  float ff=clamp(1.6-py*.10,0.,1.)*mix(1.,.75,ze);float fl=mix(1.,ze>=1.?face(w,21.,1.,1.1):ze<=0.?face(w,10.5,1.,1.3):mix(face(w,10.5,1.,1.3),face(w,21.,1.,1.1),ze),ff);c=tone(vec3(.170,.375,.190),vec3(.258,.490,.212),vec3(.400,.600,.240),fl);c=mix(c,vec3(.292,.532,.230),E(fd-3.4,aw));if(fd<1.9&&fd>-.6)c=mix(c,bank(GRAD(fairD),vec3(.335,.575,.245),18.),E(fd-1.5,aw));
@@ -1551,16 +1552,16 @@ function windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm){if(ws<.5)return;const ux=wc/ws
   if(P.length<4)continue;const A=[],B=[];P.forEach((p,j)=>{const q=P[Math.min(j+1,P.length-1)],o=P[Math.max(0,j-1)],dx=q[0]-o[0],dy=q[1]-o[1],l=Math.hypot(dx,dy)||1,t=j/(P.length-1),w=1.25*Math.sin(Math.PI*Math.pow(1-t,.6)*.96+.06);A.push([p[0]-dy/l*w,p[1]+dx/l*w]);B.unshift([p[0]+dy/l*w,p[1]-dx/l*w])});
   const g=c.createLinearGradient(P[0][0],P[0][1],P[P.length-1][0],P[P.length-1][1]+.01);g.addColorStop(0,`rgba(255,255,255,${al.toFixed(3)})`);g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.beginPath();[...A,...B].forEach((p,j)=>j?c.lineTo(...p):c.moveTo(...p));c.fill()}}
 function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=full&&cv.id==='fc',dp=FS?Math.min(2,devicePixelRatio||1):devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
- const mixE=(a,b)=>a+(b-a)*e,c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=FS?fsHzNow():H*(SH?.25:D3?.36:.4),f=(FS?Math.min(W*1.25,H*.75):W*1.25)*(cur.urban&&D3?.68:1),CH=SH?(cur.urban&&D3?20+32*Math.max(0,Math.min(1,(camY+70)/120)):20):D3?14:12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:0;
+ const mixE=(a,b)=>a+(b-a)*e,c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=FS?fsHzNow():H*(SH&&!(cur.urban&&D3)?.25:D3?.36:.4),f=FS?Math.min(W*1.25,H*.75):W*1.25,CH=SH?(cur.urban&&D3?14+26*Math.max(0,Math.min(1,(camY+70)/120)):20):D3?14:12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:0;
  const camX=(v=>{if(!(cur.urban&&D3))return v;const[m,w]=streetShape(cur).at(camY),h=Math.max(0,w*.6);return Math.max(m-h,Math.min(m+h,v))})(SH&&s.X!=null?s.X*Math.max(0,Math.min(1,(camY+70)/(Math.max(s.Y,1)+70))):0);
- const U3=!!cur.urban&&D3;HAZE=U3?[205,212,217]:[77,117,128];FOGY=U3?camY:null;const lift=SH?()=>0:y=>{const v=Math.min(y,pin+46)-(pin-34);return v<=0?0:v<14?v*v/28*(D3?.17:.11):(v-7)*(D3?.17:.11)};
+ const U3=!!cur.urban&&D3;HAZE=U3?[168,192,208]:[77,117,128];FOGY=U3?camY:null;const lift=SH?()=>0:y=>{const v=Math.min(y,pin+46)-(pin-34);return v<=0?0:v<14?v*v/28*(D3?.17:.11):(v-7)*(D3?.17:.11)};
  // e: how far the camera has climbed towards the map (full screen only)
  const cam=e>0?zoomCam(W,H,hz,f,CH,camY,e,mapFit(s,k,W,H,FS)):null,zc=cam&&Math.cos(cam.th),zs=cam&&Math.sin(cam.th),hzE=cam?Math.max(-200,cam.py-cam.S*Math.tan(cam.th)/cam.q):hz,up2=cam?ease2((e-.3)/.45):0;
  const cxE=camX*(1-e),pr=(x,y,z=0,abs)=>{if(!abs)z+=lift(y);[x,y]=vw(x,y);if(cam){const a=y-cam.ty,b=z-cam.tz,m=1+cam.q*(a*zc-b*zs);if(m<.03)return null;const K=cam.S/m;return[W/2+K*(x-cxE),cam.py-K*(a*zs+b*zc),K]}const d=y-camY;if(d<1.5)return null;return[W/2+f*(x-camX)/d,hz+f*(CH-z)/d,f/d]};
  const quad=(pts,col)=>{const q=pts.map(p=>pr(...p));if(q.some(v=>!v))return;c.fillStyle=col;c.beginPath();q.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()};
  const disc=(cx,cy,r,col,z=0)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<=72;i++){const a=i/72*6.283,v=pr(cx+Math.cos(a)*r,cy+Math.sin(a)*r,z);if(!v)return;i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])}c.fill()};
  // sky, treeline and ground
- let gr=c.createLinearGradient(0,hzE-hz,0,hzE);if(U3){gr.addColorStop(0,'#5d778d');gr.addColorStop(.55,'#93a9b8');gr.addColorStop(1,'#d2d9dc')}else if(FS){gr.addColorStop(0,'#10273f');gr.addColorStop(.62,'#274d6c');gr.addColorStop(1,'#6796ad')}else{gr.addColorStop(0,'#14324a');gr.addColorStop(1,'#6f9cb2')}c.fillStyle=gr;c.fillRect(0,0,W,Math.max(0,hzE));
+ let gr=c.createLinearGradient(0,hzE-hz,0,hzE);if(U3){gr.addColorStop(0,'#2a5576');gr.addColorStop(.55,'#5f8fb0');gr.addColorStop(1,'#b4cddc')}else if(FS){gr.addColorStop(0,'#10273f');gr.addColorStop(.62,'#274d6c');gr.addColorStop(1,'#6796ad')}else{gr.addColorStop(0,'#14324a');gr.addColorStop(1,'#6f9cb2')}c.fillStyle=gr;c.fillRect(0,0,W,Math.max(0,hzE));
  if(SH&&!U3){// two rows of rounded tree crowns, the back row hazier
   for(const[row,col,sz,dy]of[[0,'#2a5a45',.8,-3],[1,'#173f2a',1,1]])for(let i=0;i<16;i++){const x=(i+.5*row)*W/14+((i*53+row*17)%19)-9,rr=(W/26)*(.8+((i*37+row*11)%9)/12)*sz,y=hz+dy;c.fillStyle=col;c.beginPath();c.arc(x,y-rr*.35,rr,Math.PI,0);c.arc(x+rr*.6,y-rr*.1,rr*.7,Math.PI,0);c.fill()}
  }else if(!cam&&(!D3||L3===null))bushLine(c,W,Math.min(hz,pr(0,pin+46)[1]));
@@ -1602,7 +1603,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
    for(const[dx,dy,s2,col]of[[0,.55,1,'#123a24'],[-.35,.45,.75,'#174a2d'],[.3,.38,.7,'#1a5232'],[0,.2,.6,'#21613a']]){c.fillStyle=col;c.beginPath();c.ellipse(b[0]+dx*rw,b[1]-hgt*(1-dy*.9)+hgt*.1,rw*s2,hgt*.33*s2,0,0,7);c.fill()}};
   // does this block hide what we're looking at? The sightline runs from the camera to the ball (or the pin before the shot)
   const F=k>0?flatXY(s,k):[PX,PY],inView=b=>{const bh=b.lm?((LMK[b.lm]&&LMK[b.lm].h)||b.h)*(b.sc||1):b.h,near=(x,y,m)=>{const dx=x-b.x,dy=y-b.y;return Math.abs(dx*b.tx+dy*b.ty)<b.hd+m&&Math.abs(dx*b.nx+dy*b.ny)<b.hw+m};
-   if(CH<bh+3&&near(camX,camY,4))return true;for(let i=1;i<24;i++){const t=i/24;if(CH*(1-t)<bh&&near(camX+(F[0]-camX)*t,camY+(F[1]-camY)*t,1))return true}return false};
+   if(!U3&&CH<bh+3&&near(camX,camY,4))return true;for(let i=1;i<24;i++){const t=i/24;if(CH*(1-t)<bh&&near(camX+(F[0]-camX)*t,camY+(F[1]-camY)*t,1))return true}return false};
   (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));if(U3)for(const p of cur.parks||[]){quad(bldCorners(p),'#6a9550');quad(bldCorners({...p,hw:p.hw-1.4,hd:p.hd-1.4}),'#73a058')}if(U3)bldShadows(c,pr,cur.blds||[]);(cur.trees||[]).slice().sort((a,b)=>b.y-a.y).forEach(tree);NEARY=U3&&!cam?camY+1.7:-1e9;[...(cur.blds||[]),...(cur.peds||[]),...(cur.deco||[]),...(cur.parks||[])].sort((a,b)=>b.y-a.y).forEach(b=>{if(b.ped)return drawPed(c,pr,b,pedDown(s,k,b));if(b.lamp)return drawLamp(c,pr,b);if(b.park)return drawPark(c,pr,b,CH);if(b.bollard)return drawBollard(c,pr,b);if(b.wall)return drawSolid(c,pr,b,b.parts,CH);if(b.dtree)return drawDTree(c,pr,b);if(U3&&!cam&&inView(b)){const ga=c.globalAlpha;c.globalAlpha=ga*.25;drawBld(c,pr,b,CH);c.globalAlpha=ga}else drawBld(c,pr,b,CH)});NEARY=-1e9}
  if(!SH)sideTrees(c,W,pr,camY);
  // yardage markers every 50
@@ -1786,7 +1787,7 @@ function windBadge(c,wa,wc,ws){c.save();c.translate(30,30);c.fillStyle='rgba(0,0
  c.restore();c.fillStyle='#fff';c.font='800 11px Archivo,sans-serif';c.textAlign='center';c.fillText(ws<.5?'calm':(YD?(ws*2.237).toFixed(0)+' mph':ws.toFixed(0)+' m/s'),30,66)}
 // the camera starts behind the tee, waits for the ball to climb, then tracks it down the fairway
 const camAt=(s,k)=>{const lx=Math.abs(s.X!=null?s.X:ball3(s,1)[0]),end=cur.shape?Math.max(-30,Math.min(s.Y!=null?s.Y:s.carry,pinXY(cur)[1])*(cur.urban?.3:.4)-(cur.urban?40:25)):Math.max(-30,Math.min(s.carry,cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75),c0=camStart();return c0+(Math.max(end,c0)-c0)*(e*e*(3-2*e))};
-const camStart=()=>cur&&cur.shape?-70:-30;
+const camStart=()=>cur&&cur.shape&&!cur.urban?-70:-30;
 let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(full&&!zooming()&&zTo==zWant()&&((odd^=1)||(fsV=='x'&&fsT==1))))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
 function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:s.path?Math.min(cur&&cur.urban?9000:6000,3000*s.path.length/121):3000,t0=performance.now();
  return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
