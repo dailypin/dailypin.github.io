@@ -1618,8 +1618,8 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  if(cur&&cur.ghost)dreamEdge(c,W,H)}
 // everyone gets the 3D hole. Shaped holes, and phones without WebGL2, get the classic one
 const look3D=()=>!!cur&&(!cur.shape||!!cur.urban)&&start3D();
-// from the tee you look straight ahead, with the green off to one side. As the ball flies the camera turns to face the flag; the map keeps the tee's view
-function turnView(k,z,s){if(cur&&cur.urban){const A=-rad(s&&s.aim!=null?s.aim:aimDeg);yaw=A*(1-ease2((k-.1)/.6))*(1-z);return}const o=rad(offOf()),a=o*(1-ease2((k-.15)/.75));yaw=a+(o-a)*z}
+// from the tee you look down your aim. As the ball flies the camera turns to face down the hole; the map keeps the tee's view (urban holes: the street's)
+function turnView(k,z,s){const A=-rad(s&&s.aim!=null?s.aim:aimDeg),o=cur&&cur.urban?0:rad(offOf()),a=A*(1-ease2((k-.15)/.75));yaw=a+(o-a)*z}
 function renderFlight(cv,s,k,camY){D3=look3D();const Z=full&&cv.id==='fc'&&D3?zoomE():0,map=Z>=1||topView&&cv.id==='fc'&&!full;
  turnView(k,map?1:0,s);if(!D3)return map?renderTop(cv,s,k):renderClassic(cv,s,k,camY);
  if(map)return renderMap(cv,s,k);
