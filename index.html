@@ -244,8 +244,10 @@ function urbanCourse(seed,cityName,keepPin){const c=course(seed),r=rngFrom('urba
  if(city.water=='harbour')for(let ang=35;ang>=0;ang-=5){const a=ang*Math.PI/180*sd,nx=dir[0]*Math.cos(a)+dir[1]*Math.sin(a),ny=-dir[0]*Math.sin(a)+dir[1]*Math.cos(a),E=[px+dir[0]*20,py+dir[1]*20],w={x:E[0]+nx*600,y:E[1]+ny*600,nx,ny,hw:600,deck:0};
   let ok=true;for(let u=0;u<=.92;u+=.02){const f=fairAt(c,u);if(Math.abs((f.x-w.x)*nx+(f.y-w.y)*ny)-600>-8-f.w)ok=false}if(ok||!ang){c.wat=w;break}}
  const wetBy=(x,y)=>{const w=c.wat;return w?Math.abs((x-w.x)*w.nx+(y-w.y)*w.ny)-w.hw:99};
+ // does a block stand in the way of the view from the tee to the green? Those are left out, so the line to the flag is always clear
+ const blocks=b=>{const ax=0,ay=-6,dx=px-ax,dy=py-ay,L2=dx*dx+dy*dy,t=Math.max(0,Math.min(1,((b.x-ax)*dx+(b.y-ay)*dy)/L2));return Math.hypot(b.x-ax-dx*t,b.y-ay-dy*t)<Math.hypot(b.hw,b.hd)*(b.sc||1)+5};
  const sl=city.slim||1,add=(u,side,hw,hd,h,lm)=>{if(!lm){hw*=sl;hd*=sl}const f=fairAt(c,u),o=f.w+4+hw,b={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw,hd,h,col:city.cols[Math.floor(r()*city.cols.length)]};
-  if(lm)Object.assign(b,{lm,name:LMK[lm].name,sc:LMK[lm].sc||1});else b.extra=bldExtra(city.style,b,side,r);if(Math.hypot(b.x-px,b.y-py)>hw+hd+16&&bldCorners(b).every(([x,y])=>wetBy(x,y)>3))c.blds.push(b)};
+  if(lm)Object.assign(b,{lm,name:LMK[lm].name,sc:LMK[lm].sc||1});else b.extra=bldExtra(city.style,b,side,r);if(lm&&blocks(b)){const q=fairAt(c,u);b.x=q.x-q.nx*side*o;b.y=q.y-q.ny*side*o}if(!blocks(b)&&Math.hypot(b.x-px,b.y-py)>hw+hd+16&&bldCorners(b).every(([x,y])=>wetBy(x,y)>3))c.blds.push(b)};
  // the city's landmarks take the place of buildings: the first on the inside of the bend, further up the street,
  // with low-rise blocks in front of it so it shows from the tee; a second on the outside
  const lms=city.lm.slice(),slot=3+Math.floor(r()*2),k=city.tall||1;
@@ -260,13 +262,13 @@ function urbanCourse(seed,cityName,keepPin){const c=course(seed),r=rngFrom('urba
   haze=(hex,t)=>{const n=parseInt(hex.slice(1),16),H=[176,191,204];return'#'+[n>>16,n>>8&255,n&255].map((v,i)=>Math.round(v*(1-t)+H[i]*t).toString(16).padStart(2,'0')).join('')};
  const put=(u,side,back,hw,hd,h)=>{const f=fairAt(c,u),o=f.w+4+[0,21,44][back]+hw,b={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw,hd,h,
    col:back?haze((TR?city.cols:BACK)[Math.floor(r2()*(TR?city.cols:BACK).length)],back==2?.5:TR?.4:.32):city.cols[Math.floor(r2()*city.cols.length)]};if(back)b.back=1;b.extra=bldExtra(city.style,b,side,r2);if(city.style=='terrace'&&!back)b.frames=1;
-  if(Math.hypot(b.x-px,b.y-py)>hw+hd+(back?22:16)&&bldCorners(b).every(([x,y])=>wetBy(x,y)>3)&&!clash(b))c.blds.push(b)};
- for(const side of[-1,1])for(const back of TR?[0,1]:[0,1,2]){let u=back?.06:-.14;const end=back?1.3:1.15;while(u<end){const hd=((back?7:5)+r2()*(back?6:3))*sl;u=adv(u,hd);
-  put(u,side,back,((back?8:6)+r2()*(back?5:3))*sl,hd,back==2?(28+r2()*34)*k:back?(TR?14+r2()*7:(20+r2()*24)*k):(TR?11+r2()*6:(10+r2()*9)*k));u=adv(u,hd+(back?1.5:.7))}}
+  if(!blocks(b)&&Math.hypot(b.x-px,b.y-py)>hw+hd+(back?22:16)&&bldCorners(b).every(([x,y])=>wetBy(x,y)>3)&&!clash(b))c.blds.push(b)};
+ for(const side of[-1,1])for(const back of[0]){let u=.04+r2()*.06;const end=back?1.3:1.15;while(u<end){const hd=((back?7:5)+r2()*(back?6:3))*sl;u=adv(u,hd);
+  put(u,side,back,((back?8:6)+r2()*(back?5:3))*sl,hd,TR?8+r2()*4:(9+r2()*6)*k);u=adv(u,hd+10+r2()*16)}}
  // lamp posts and trees on the pavements, and a few trees round the green. Just for looks: the ball goes past them
  const r3=rngFrom('deco'+seed);c.deco=[];
  for(const side of[-1,1]){let u=.01+r3()*.03,i=0;while(u<.97){const f=fairAt(c,u),tr=i%2==1&&r3()<.85,o=f.w+(tr?2.5:1.1),d={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o};
-  if(Math.hypot(d.x-px,d.y-py)>17&&wetBy(d.x,d.y)>2&&!c.blds.some(q=>inB(q,d.x,d.y,.5)))c.deco.push(tr?{dtree:1,...d,r:1.8+r3()*.7,h:5.5+r3()*2.5}:{lamp:1,...d});u=adv(u,15);i++}}
+  if(Math.hypot(d.x-px,d.y-py)>17&&wetBy(d.x,d.y)>2&&!c.blds.some(q=>inB(q,d.x,d.y,.5)))if(tr)c.deco.push({dtree:1,...d,r:1.8+r3()*.7,h:5.5+r3()*2.5});u=adv(u,15);i++}}
  const onStreet=(x,y)=>{for(let u=0;u<=1.05;u+=.025){const f=fairAt(c,u);if(Math.hypot(x-f.x,y-f.y)<f.w+3)return true}return false};
  for(let i=0;i<9;i++){const a=r3()*6.283,R=19+r3()*7,d={x:px+Math.cos(a)*R,y:py+Math.sin(a)*R};if(!onStreet(d.x,d.y)&&wetBy(d.x,d.y)>2&&!c.blds.some(q=>inB(q,d.x,d.y,1)))c.deco.push({dtree:1,...d,r:2+r3()*.8,h:6+r3()*3})}
  // parked vehicles at the kerb and phone boxes on the pavement: solid, so the ball bounces off them
@@ -1617,12 +1619,12 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
 // everyone gets the 3D hole. Shaped holes, and phones without WebGL2, get the classic one
 const look3D=()=>!!cur&&(!cur.shape||!!cur.urban)&&start3D();
 // from the tee you look straight ahead, with the green off to one side. As the ball flies the camera turns to face the flag; the map keeps the tee's view
-function turnView(k,z){const o=rad(offOf()),a=o*(1-ease2((k-.15)/.75));yaw=a+(o-a)*z}
+function turnView(k,z,s){if(cur&&cur.urban){const A=-rad(s&&s.aim!=null?s.aim:aimDeg);yaw=A*(1-ease2((k-.1)/.6))*(1-z);return}const o=rad(offOf()),a=o*(1-ease2((k-.15)/.75));yaw=a+(o-a)*z}
 function renderFlight(cv,s,k,camY){D3=look3D();const Z=full&&cv.id==='fc'&&D3?zoomE():0,map=Z>=1||topView&&cv.id==='fc'&&!full;
- turnView(k,map?1:0);if(!D3)return map?renderTop(cv,s,k):renderClassic(cv,s,k,camY);
+ turnView(k,map?1:0,s);if(!D3)return map?renderTop(cv,s,k):renderClassic(cv,s,k,camY);
  if(map)return renderMap(cv,s,k);
  // the camera stays behind the ball, and starts far enough back to see the tee
- if(k>0)camY=Math.min(camY,Math.max(-30,ball3({...s,xm:1},k)[1]-60));const q=Math.max(0,Math.min(1,(camY+30)/70));camY-=10*(1-q*q*(3-2*q));turnView(k,Z);return render3D(cv,s,k,camY,Z)}
+ if(k>0)camY=Math.min(camY,Math.max(-30,ball3({...s,xm:1},k)[1]-60));const q=Math.max(0,Math.min(1,(camY+30)/70));camY-=10*(1-q*q*(3-2*q));turnView(k,Z,s);return render3D(cv,s,k,camY,Z)}
 const flatTrees=()=>cur.shape?cur.trees||[]:solidTrees().map(t=>({x:t.x,y:t.y,r:t.R,h:t.H}));
 function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
  const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=H*(SH?.25:.4),f=W*1.25,CH=SH?20:12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:0;
