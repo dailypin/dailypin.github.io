@@ -222,7 +222,7 @@ function shapeCourse(seed){const c=course(seed),r=rngFrom('shape'+seed),k=r();
 /* 'urban' = Urban doglegs: a sharp dogleg down a street. Tall blocks fill the inside of the bend, so the straight
    line to the pin runs into a wall: aim down the street and curve it round, or go over a low one. */
 const CITIES=[
- {n:'London',cols:['#9a5b45','#a8644a','#8c4f3c','#e4dccb','#d8ccb6','#b39a76'],sky:'shard',lm:['bigben'],style:'terrace',props:['bus','bcab','phone']},
+ {n:'London',cols:['#9a5b45','#a8644a','#8c4f3c','#e4dccb','#d8ccb6','#b39a76'],sky:'shard',lm:['bigben'],style:'terrace',water:'thames',props:['bus','bcab','phone']},
  {n:'Paris',cols:['#e3d6bd','#d9c9a8','#cfc2a6','#e8dcc4'],sky:'eiffel',lm:['arc'],style:'mansard'},
  {n:'New York',cols:['#7b4b3a','#8c5a44','#a3a7ad','#6f7780'],sky:'empire',lm:['flatiron'],style:'nyc',props:['ycab','ycab']},
  {n:'Sydney',cols:['#c9c2b6','#a9b4bd','#d8cfc0','#9aa7b1'],sky:'harbourbr',lm:['opera'],water:'harbour'},
@@ -243,6 +243,8 @@ function urbanCourse(seed,cityName,keepPin){const c=course(seed),r=rngFrom('urba
   c.wat={x:f.x,y:f.y,nx:-f.ny,ny:f.nx,hw:11,deck:1}}
  if(city.water=='harbour')for(let ang=35;ang>=0;ang-=5){const a=ang*Math.PI/180*sd,nx=dir[0]*Math.cos(a)+dir[1]*Math.sin(a),ny=-dir[0]*Math.sin(a)+dir[1]*Math.cos(a),E=[px+dir[0]*20,py+dir[1]*20],w={x:E[0]+nx*600,y:E[1]+ny*600,nx,ny,hw:600,deck:0};
   let ok=true;for(let u=0;u<=.92;u+=.02){const f=fairAt(c,u);if(Math.abs((f.x-w.x)*nx+(f.y-w.y)*ny)-600>-8-f.w)ok=false}if(ok||!ang){c.wat=w;break}}
+ // London: the Thames runs across beyond the green. It's scenery (far), so the ball can't go in it
+ if(city.water=='thames')c.wat={x:px+dir[0]*95,y:py+dir[1]*95,nx:dir[0],ny:dir[1],hw:35,deck:0,far:1};
  const wetBy=(x,y)=>{const w=c.wat;return w?Math.abs((x-w.x)*w.nx+(y-w.y)*w.ny)-w.hw:99};
  // does a block stand in the way of the view from the tee to the green? Those are left out, so the line to the flag is always clear
  const blocks=b=>{const ax=0,ay=-6,dx=px-ax,dy=py-ay,L2=dx*dx+dy*dy,t=Math.max(0,Math.min(1,((b.x-ax)*dx+(b.y-ay)*dy)/L2));return Math.hypot(b.x-ax-dx*t,b.y-ay-dy*t)<Math.hypot(b.hw,b.hd)*(b.sc||1)+5};
@@ -296,7 +298,7 @@ function urbanPath(sb,a,c){const T=(3.2+sb.carry/90)*Math.sqrt(sb.lh||1),P=[],du
   x=p[0]+dx*t,y=p[1]+dy*t,z=p[2]+(q[2]-p[2])*t;if(z<1.8&&Math.hypot(x-d.x,y-d.y)<.7)return i}return-1};
  const W=u=>{const[lx,ly,lz]=ball3(sb,u);return[ly*Math.sin(a)+lx*Math.cos(a),ly*Math.cos(a)-lx*Math.sin(a),lz]};
  // which surface is at (x, y): the green, the street and its pavements, or grass
- const wet=(x,y)=>{const w=c.wat;return!!w&&Math.abs((x-w.x)*w.nx+(y-w.y)*w.ny)<w.hw},surf=(x,y)=>{if(Math.hypot(x-px,y-py)<16.5)return'green';let st=false;for(let u=0;u<=1;u+=.02){const f=fairAt(c,u);if(Math.hypot(x-f.x,y-f.y)<f.w+3.5){st=true;break}}if(wet(x,y)&&!(st&&c.wat.deck))return'water';return st?'street':'grass'};
+ const wet=(x,y)=>{const w=c.wat;return!!w&&!w.far&&Math.abs((x-w.x)*w.nx+(y-w.y)*w.ny)<w.hw},surf=(x,y)=>{if(Math.hypot(x-px,y-py)<16.5)return'green';let st=false;for(let u=0;u<=1;u+=.02){const f=fairAt(c,u);if(Math.hypot(x-f.x,y-f.y)<f.w+3.5){st=true;break}}if(wet(x,y)&&!(st&&c.wat.deck))return'water';return st?'street':'grass'};
  const SURF={street:{e:.64,keep:.78,fr:1.5,first:{cap:11,keep:.62},min:1},green:{e:.18,keep:.3,fr:9},grass:{e:.25,keep:.45,fr:7}};
  // bounce off a wall: reflect the part of the velocity going into the face it came through
  const wall=(b,from,v)=>{const dx=from[0]-b.x,dy=from[1]-b.y,al=dx*b.tx+dy*b.ty,ac=dx*b.nx+dy*b.ny,side=Math.abs(ac)/b.hw>=Math.abs(al)/b.hd,
@@ -1338,6 +1340,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
   vec2 r=row(w.y);float sl=(row(w.y+1.).x-row(w.y-1.).x)*.5,cs=inversesqrt(1.+sl*sl),sd=(abs(w.x-r.x)-r.y)*cs,cl=abs(w.x-r.x)*cs;
   float fz=clamp(1.6-py*.10,0.,1.),fl=mix(1.,face(w+13.,9.,0.,1.),fz),fp=mix(1.,face(w+41.,4.5,0.,.7),fz);
   vec3 c=tone(vec3(.47,.47,.46),vec3(.60,.59,.56),vec3(.72,.70,.64),fl);
+  c=mix(c,tone(vec3(.170,.375,.190),vec3(.258,.490,.212),vec3(.400,.600,.240),mix(1.,face(w,10.5,1.,1.3),fz)),E(6.5-sd,aw)); // grass beyond the pavements, as on the normal holes
   // water: a stone quay, then faceted water like the ponds. Off a deck, the street stops at the water's edge
   float wd=wat2.x>0.?abs(dot(w-wat.xy,wat.zw))-wat2.x:99.,dk=wat2.y>.5?1.:smoothstep(-.4,.4,wd);
   if(wd<1.8){c=mix(c,tone(vec3(.52,.50,.47),vec3(.68,.66,.61),vec3(.80,.77,.70),fl),E(wd-1.6,aw));float sl3=face(w*vec2(.8,1.)+71.,3.4,0.,1.15);
@@ -1565,7 +1568,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  {const[gx,gy]=greenMid();disc(PX+gx,PY+gy,16.5,'#3aa860',EL);disc(PX+gx,PY+gy,14,'#4cc36e',EL)}
  const solid=(!SH||U3)&&D3&&paintLand3(c,W,H,{hz,f,CH,camY,pin:U3?PY:pin,FW:U3?streetShape(cur):FW,fs:FS,cam,cx:cxE});
  if(cam)c.globalAlpha=1-up2; // the standing trees, posts and flag give way to the ones drawn from above
- if(solid&&hzE>-10&&!U3)farDetail(c,W,hzE);
+ if(solid&&hzE>-10)farDetail(c,W,hzE);
  if(SH){// trees: trunk plus a layered crown, far ones first
   const tree=(tr)=>{const b=pr(tr.x,tr.y),t=pr(tr.x,tr.y,tr.h);if(!b||!t)return;const hgt=b[1]-t[1],rw=Math.max(2,tr.r*b[2]);
    c.fillStyle='#4a3424';c.fillRect(b[0]-rw*.12,b[1]-hgt*.35,rw*.24,hgt*.35);
