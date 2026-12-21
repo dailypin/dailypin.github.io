@@ -222,7 +222,7 @@ function shapeCourse(seed){const c=course(seed),r=rngFrom('shape'+seed),k=r();
 /* 'urban' = Urban doglegs: a sharp dogleg down a street. Tall blocks fill the inside of the bend, so the straight
    line to the pin runs into a wall: aim down the street and curve it round, or go over a low one. */
 const CITIES=[
- {n:'London',cols:['#9a5b45','#b07a5a','#c9b79c','#8d8f94'],sky:'shard',lm:['bigben'],props:['bus','bcab','phone']},
+ {n:'London',cols:['#9a5b45','#a8644a','#8c4f3c','#e4dccb','#d8ccb6','#b39a76'],sky:'shard',lm:['bigben'],style:'terrace',props:['bus','bcab','phone']},
  {n:'Paris',cols:['#e3d6bd','#d9c9a8','#cfc2a6','#e8dcc4'],sky:'eiffel',lm:['arc'],style:'mansard'},
  {n:'New York',cols:['#7b4b3a','#8c5a44','#a3a7ad','#6f7780'],sky:'empire',lm:['flatiron'],style:'nyc',props:['ycab','ycab']},
  {n:'Sydney',cols:['#c9c2b6','#a9b4bd','#d8cfc0','#9aa7b1'],sky:'harbourbr',lm:['opera'],water:'harbour'},
@@ -250,8 +250,24 @@ function urbanCourse(seed,cityName,keepPin){const c=course(seed),r=rngFrom('urba
  // with low-rise blocks in front of it so it shows from the tee; a second on the outside
  const lms=city.lm.slice(),slot=3+Math.floor(r()*2),k=city.tall||1;
  for(let i=0;i<5;i++){if(i==slot&&lms.length){const m=lms.shift(),L=LMK[m];add(.22+i*.12,sd,L.hw,L.hd,L.h,m);continue}
-  add(.22+i*.12,sd,8+r()*6,9+r()*3,i<slot?10+r()*8:(30+r()*28)*k)}
- for(let u=.1,i=0;u<.86;u+=.13,i++){if(i==3&&lms.length){const m=lms.shift(),L=LMK[m];add(u,-sd,L.hw,L.hd,L.h,m);continue}add(u,-sd,6+r()*5,9+r()*3,(12+r()*16)*k)}
+  r();r();r()}
+ for(let u=.1,i=0;u<.86;u+=.13,i++){if(i==3&&lms.length){const m=lms.shift(),L=LMK[m];add(u,-sd,L.hw,L.hd,L.h,m);continue}r();r();r()}
+ // then fill the gaps: blocks that touch along both sides of the street, and a taller row behind, so it feels like a city
+ const inB=(q,x,y,m)=>{const dx=x-q.x,dy=y-q.y,z=q.sc||1;return Math.abs(dx*q.tx+dy*q.ty)<q.hd*z+m&&Math.abs(dx*q.nx+dy*q.ny)<q.hw*z+m};
+ const clash=b=>c.blds.some(q=>inB(q,b.x,b.y,.1)||bldCorners(b).some(([x,y])=>inB(q,x,y,.1))||bldCorners(q).some(([x,y])=>inB(b,x,y,.1)));
+ const adv=(u,L)=>{let p=fairAt(c,u),d=0;while(d<L&&u<1.4){const v=u+.002,q=fairAt(c,v);d+=Math.hypot(q.x-p.x,q.y-p.y);p=q;u=v}return u};
+ const r2=rngFrom('terrace'+seed),BACK=['#a7adb3','#8f969d','#c4c0b6','#7d848c','#b3aa9c'];
+ const put=(u,side,back,hw,hd,h)=>{const f=fairAt(c,u),o=f.w+4+[0,21,44][back]+hw,b={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw,hd,h,
+   col:back?BACK[Math.floor(r2()*BACK.length)]:city.cols[Math.floor(r2()*city.cols.length)]};if(back)b.back=1;b.extra=bldExtra(city.style,b,side,r2);if(city.style=='terrace'&&!back)b.frames=1;
+  if(Math.hypot(b.x-px,b.y-py)>hw+hd+(back?22:16)&&bldCorners(b).every(([x,y])=>wetBy(x,y)>3)&&!clash(b))c.blds.push(b)};
+ for(const side of[-1,1])for(const back of[0,1,2]){let u=back?-.22:-.14;const end=back?1.3:1.15;while(u<end){const hd=((back?7:5)+r2()*(back?6:3))*sl;u=adv(u,hd);
+  put(u,side,back,((back?8:6)+r2()*(back?5:3))*sl,hd,back==2?(28+r2()*34)*k:back?(20+r2()*24)*k:(city.style=='terrace'?11+r2()*6:(10+r2()*9)*k));u=adv(u,hd+(back?1.5:.7))}}
+ // lamp posts and trees on the pavements, and a few trees round the green. Just for looks: the ball goes past them
+ const r3=rngFrom('deco'+seed);c.deco=[];
+ for(const side of[-1,1]){let u=.01+r3()*.03,i=0;while(u<.97){const f=fairAt(c,u),tr=i%2==1&&r3()<.85,o=f.w+(tr?2.5:1.1),d={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o};
+  if(Math.hypot(d.x-px,d.y-py)>17&&wetBy(d.x,d.y)>2&&!c.blds.some(q=>inB(q,d.x,d.y,.5)))c.deco.push(tr?{dtree:1,...d,r:1.8+r3()*.7,h:5.5+r3()*2.5}:{lamp:1,...d});u=adv(u,10.5);i++}}
+ const onStreet=(x,y)=>{for(let u=0;u<=1.05;u+=.025){const f=fairAt(c,u);if(Math.hypot(x-f.x,y-f.y)<f.w+3)return true}return false};
+ for(let i=0;i<9;i++){const a=r3()*6.283,R=19+r3()*7,d={x:px+Math.cos(a)*R,y:py+Math.sin(a)*R};if(!onStreet(d.x,d.y)&&wetBy(d.x,d.y)>2&&!c.blds.some(q=>inB(q,d.x,d.y,1)))c.deco.push({dtree:1,...d,r:2+r3()*.8,h:6+r3()*3})}
  // parked vehicles at the kerb and phone boxes on the pavement: solid, so the ball bounces off them
  const V={bus:{hw:1.3,hd:5.5,h:4.3,col:'#c8102e',kerb:1},bcab:{hw:.9,hd:2.3,h:1.75,col:'#1d2024',kerb:1},ycab:{hw:.9,hd:2.4,h:1.6,col:'#f2c418',kerb:1},phone:{hw:.55,hd:.55,h:2.6,col:'#c8102e'}};
  const pv=rngFrom('props'+seed),np=city.props?2+Math.floor(pv()*3):0;
@@ -337,6 +353,8 @@ const bldCorners=b=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,d])=>[b.x+b.tx*a*b.hd+
    (a along the street, w across it) pushed up from z0 to z1; taper shrinks the top, da/dw lean it, bands draws floor lines. */
 const rct=(a0,w0,a1,w1)=>[[a0,w0],[a1,w0],[a1,w1],[a0,w1]];
 function bldExtra(style,b,side,r){const P=(pts,z0,z1,col,o)=>Object.assign({pts,z0,z1,col},o),B=(ca,cw,ha,hw,z0,z1,col,o)=>P(rct(ca-ha,cw-hw,ca+ha,cw+hw),z0,z1,col,o),h=b.h,out=[];
+ if(style=='terrace'&&!b.back){out.push(B(0,0,b.hd*1.01,b.hw*1.03,h-.7,h,'#ece6d8'),B(0,0,b.hd*.97,b.hw*.9,h,h+1.9,'#5a616b',{taper:.45}));
+  const n=Math.max(1,Math.round(b.hd/4));for(let i=0;i<=n;i++){const a=-b.hd*.82+i*(1.64*b.hd/n);out.push(B(a,0,.45,1.15,h+.4,h+2.7,'#7b4636'),B(a,0,.32,.9,h+2.7,h+3.2,'#b8693d'))}}
  if(style=='mansard'){const m=Math.min(6,h*.2);out.push(B(0,0,b.hd*.98,b.hw*.98,h,h+m,'#6c7a88',{taper:.72}),B(0,0,b.hd*.5,b.hw*.3,h+m,h+m+.6,'#5d6a77'))}
  if(style=='nyc'&&r()<.45){const ca=(r()-.5)*b.hd,cw=(r()-.5)*b.hw;out.push(B(ca,cw,1.3,1.3,h,h+2.2,'#3f3630',{taper:.8}),P(oct(1.7,ca,cw),h+2.2,h+5.6,'#8a5a3a',{bands:3}),P(oct(1.8,ca,cw),h+5.6,h+7,'#5a3a28',{taper:.08}))}
  if(style=='neon'&&h>20&&r()<.6){const cols=['#ff3fa4','#3ff0ff','#ffe03f','#ff6a3f','#9dff5a'],n=1+Math.floor(r()*2);
@@ -395,19 +413,29 @@ function drawSolid(c,pr,b,parts,camH){const sc=b.sc||1,W=(a,w)=>[b.x+(b.tx*a+b.n
    if(p.bands&&hgt>p.bands*3&&wid>4){c.strokeStyle=`rgba(40,56,60,${.2*(1-hz)})`;c.lineWidth=.7;c.beginPath();for(let q=1;q<p.bands;q++){const f=q/p.bands,u=L(f,S[0],S[3]),v=L(f,S[1],S[2]);c.moveTo(u[0],u[1]);c.lineTo(v[0],v[1])}c.stroke()}
    if(p.xs&&wid>4){c.strokeStyle=`rgba(200,220,225,${.35*(1-hz)})`;c.lineWidth=Math.max(.6,wid*.03);c.beginPath();c.moveTo(S[0][0],S[0][1]);c.lineTo(S[2][0],S[2][1]);c.moveTo(S[1][0],S[1][1]);c.lineTo(S[3][0],S[3][1]);c.stroke()}}
   if(camH>z1&&(p.taper??1)>.05){const T=top.map(q=>pr(q[0],q[1],z1));if(!T.some(v=>!v))fill(T,sh(p.col,1.05))}}}
+function drawLamp(c,pr,d){const b=pr(d.x,d.y,0),t=pr(d.x,d.y,4.6);if(!b||!t||b[2]<1.2)return;const w=Math.max(1,b[2]*.13);
+ c.fillStyle='rgba(20,30,30,.28)';c.beginPath();c.ellipse(b[0],b[1],w*2.4,w*.8,0,0,7);c.fill();c.fillStyle='#2a3034';c.fillRect(b[0]-w/2,t[1],w,b[1]-t[1]);
+ c.fillStyle='#1f2427';c.fillRect(b[0]-w*1.6,t[1]-w*2.6,w*3.2,w*.9);c.fillStyle='#f6e7b0';c.fillRect(b[0]-w*1.2,t[1]-w*1.7,w*2.4,w*1.6);c.fillStyle='#1f2427';c.fillRect(b[0]-w*1.4,t[1]-.2*w,w*2.8,w*.6)}
+function drawDTree(c,pr,d){const b=pr(d.x,d.y,0),t=pr(d.x,d.y,d.h);if(!b||!t||b[2]<.6)return;const H=b[1]-t[1],rw=Math.max(2,d.r*b[2]);
+ c.fillStyle='rgba(20,40,30,.3)';c.beginPath();c.ellipse(b[0]+rw*.3,b[1],rw*.9,rw*.28,0,0,7);c.fill();c.fillStyle='#5a4130';c.fillRect(b[0]-rw*.09,b[1]-H*.42,rw*.18,H*.42);
+ const cy=b[1]-H*.68,poly=(pts,col)=>{c.fillStyle=col;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(b[0]+x*rw,cy+y*rw):c.moveTo(b[0]+x*rw,cy+y*rw));c.closePath();c.fill()};
+ // a faceted crown, lit from the top left
+ poly([[-.95,.15],[-.6,-.75],[0,-1.05],[0,.05]],'#6fa84c');poly([[0,-1.05],[.62,-.72],[.95,.12],[0,.05]],'#4f8a3a');poly([[-.95,.15],[0,.05],[.95,.12],[.45,.72],[-.5,.7]],'#3f7531');poly([[-.6,-.75],[-.15,-.55],[0,-1.05]],'#86bd5c')}
 function drawLandmark(c,pr,b,camH){drawSolid(c,pr,b,lmParts(b.lm),camH)}
 /* a building in perspective: walls far side first, with windows, then the roof if the camera is above it */
 function drawBld(c,pr,b,camH){if(b.lm)return drawLandmark(c,pr,b,camH);if(b.parts)return drawSolid(c,pr,b,b.parts,camH);drawBox(c,pr,b,camH);if(b.extra)drawSolid(c,pr,b,b.extra,camH)}
-function drawBox(c,pr,b,camH){const B=bldCorners(b),ctr=pr(b.x,b.y);if(!ctr)return;
+let NEARY=-1e9; // the 3D street view sets this just in front of the camera: walls are cut there, so blocks beside the camera still show
+function drawBox(c,pr,b,camH){const B=bldCorners(b),ctr=pr(b.x,b.y);if(!ctr&&NEARY<-1e8)return;
  const walls=[0,1,2,3].map(i=>[B[i],B[(i+1)%4]]).map(([p,q])=>({p,q,d:-((p[1]+q[1])/2)}));walls.sort((a,b2)=>a.d-b2.d);
  const sh=(hex,k)=>day(hex,k);let seed=Math.abs(Math.round(b.x*7+b.y*13));const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
- for(const w of walls){const P=[pr(w.p[0],w.p[1],0),pr(w.q[0],w.q[1],0),pr(w.q[0],w.q[1],b.h),pr(w.p[0],w.p[1],b.h)];if(P.some(v=>!v))continue;
-  const k=wallLight(w.p,w.q,b.x,b.y);c.fillStyle=sh(b.col,k);c.beginPath();P.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill();
+ for(const w0 of walls){let p=w0.p,q=w0.q;if(p[1]<NEARY&&q[1]<NEARY)continue;if(p[1]<NEARY||q[1]<NEARY){const t=(NEARY-p[1])/(q[1]-p[1]),m=[p[0]+(q[0]-p[0])*t,NEARY];if(p[1]<NEARY)p=m;else q=m}const w={p,q};
+  const P=[pr(w.p[0],w.p[1],0),pr(w.q[0],w.q[1],0),pr(w.q[0],w.q[1],b.h),pr(w.p[0],w.p[1],b.h)];if(P.some(v=>!v))continue;
+  const k=wallLight(w0.p,w0.q,b.x,b.y);c.fillStyle=sh(b.col,k);c.beginPath();P.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill();
   // windows: a grid on the wall, skipped when it's tiny on screen
   const len=Math.hypot(w.q[0]-w.p[0],w.q[1]-w.p[1]),nx=Math.floor(len/4),ny=Math.floor(b.h/3.6);if(nx<1||ny<1||Math.abs(P[1][0]-P[0][0])<nx*2.2)continue;
   const L=(u,v)=>{const a=[P[0][0]+(P[1][0]-P[0][0])*u,P[0][1]+(P[1][1]-P[0][1])*u],t=[P[3][0]+(P[2][0]-P[3][0])*u,P[3][1]+(P[2][1]-P[3][1])*u];return[a[0]+(t[0]-a[0])*v,a[1]+(t[1]-a[1])*v]};
   // daytime glass: mostly darker panes, a few catching the sky
-  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const r0=rnd();c.fillStyle=r0<.16?'rgba(214,236,242,.45)':`rgba(26,50,64,${(.24+.12*(1.1-k)).toFixed(3)})`;const u0=(i+.32)/nx,u1=(i+.68)/nx,v0=(j+.35)/ny,v1=(j+.7)/ny,q=[L(u0,v0),L(u1,v0),L(u1,v1),L(u0,v1)];c.beginPath();q.forEach((v,ii)=>ii?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.fill()}}
+  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){if(b.frames){const fq=[L((i+.26)/nx,(j+.29)/ny),L((i+.74)/nx,(j+.29)/ny),L((i+.74)/nx,(j+.76)/ny),L((i+.26)/nx,(j+.76)/ny)];c.fillStyle=sh('#f2eee4',k);c.beginPath();fq.forEach((v,ii)=>ii?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.fill()}const r0=rnd();c.fillStyle=r0<.16?'rgba(214,236,242,.45)':`rgba(26,50,64,${(.24+.12*(1.1-k)).toFixed(3)})`;const u0=(i+.32)/nx,u1=(i+.68)/nx,v0=(j+.35)/ny,v1=(j+.7)/ny,q=[L(u0,v0),L(u1,v0),L(u1,v1),L(u0,v1)];c.beginPath();q.forEach((v,ii)=>ii?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.fill()}}
  if(camH>b.h){const T=B.map(([x,y])=>pr(x,y,b.h));if(!T.some(v=>!v)){c.fillStyle=sh(b.col,1.05);c.beginPath();T.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()}}}
 // urban fairway: a street with a dashed centre line, and pavements either side
 function streetFair(quad,fpt){const N=56;for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,3.5),[a2,b2]=fpt((j+1)/N,3.5);quad([a1,b1,b2,a2],'#3e4b48')}
@@ -1277,12 +1305,14 @@ vec2 pondN(float a,float n){float st=6.2832/n;a=(floor(a/st)+.5)*st;vec2 t=pondP
 #define GRAD(F) normalize(vec2(F(w+vec2(.6,0.))-F(w-vec2(.6,0.)),F(w+vec2(0.,.6))-F(w-vec2(0.,.6)))+1e-5)
 float rk(float k,float i){return (i>1.5?.050:i>.5?.020:.002)+(i>1.5?.062:i>.5?.052:.026)*n2(vec2(k*(.34+i*.1)+seed*1.7+i*5.3,i))+(i>.5?.014:.005)*h1(vec2(k,i+seed));}
 float ridge(float az,float i){float q=az*(i>1.5?7.:9.)+40.,k=floor(q);return mix(rk(k,i),rk(k+1.,i),q-k);}
+float cityR(float az,float i){float q=az*(i>1.5?30.:i>.5?21.:14.)+11.*i+seed,k=floor(q),a=h1(vec2(k,i+1.)),b=h1(vec2(k,i+5.));return (i>1.5?.012:i>.5?.016:.010)+a*a*(i>1.5?.034:i>.5?.05:.04)+(b>.92?(i>1.5?.05:.035):0.);}
 void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=(p.y-V.x)/f,az=(p.x-R.x*.5)/f;bool zm=top.w>1.5;float ze=zm?z2.w:top.w;
  // zooming between the views: O + t*D is this pixel's line of sight. z1 = scale, 1/distance, the point looked at (y, z). z2 = cos and sin of the tilt, its place on screen, progress
  vec3 O=vec3(0.),D=vec3(0.,1.,0.);if(zm){vec2 q=vec2(p.x-R.x*.5,z2.z-p.y)/z1.x;O=vec3(q.x+cx,z1.z+q.y*z2.y,z1.w+q.y*z2.x);D=vec3(z1.y*q.x,z2.x+z1.y*q.y*z2.y,-z2.y+z1.y*q.y*z2.x);if(D.y>1e-4){m=-D.z/D.y;az=D.x/D.y;}else m=1.;}
  if(m<=.0006&&(zm||top.w<.5)){ // beyond the course: three soft ranges of hills, the middle one with a few fields
   az-=yw.y;float e=-m;vec3 hz=vec3(.46,.63,.70);
-  vec4 acc=vec4(0);for(int i=2;i>=0;i--){float fi=float(i),hh=ridge(az,fi),cov=smoothstep(hh+.0013,hh-.0013,e);if(cov<=0.)continue;
+  vec4 acc=vec4(0);for(int i=2;i>=0;i--){float fi=float(i),hh=urb>.5?cityR(az,fi):ridge(az,fi),cov=smoothstep(hh+.0013,hh-.0013,e);if(cov<=0.)continue;
+   if(urb>.5){vec3 c=i==2?vec3(.62,.69,.75):i==1?vec3(.50,.57,.63):vec3(.40,.46,.51);float wn=h1(vec2(floor(az*(260.-fi*60.)),floor(e*(700.-fi*150.))+fi));c*=.95+.09*step(.62,wn);c=mix(c,hz,i==2?.45:i==1?.25:.1);acc=mix(acc,vec4(c,1),cov);continue;}
    float sl=(ridge(az-.05,fi)-ridge(az+.05,fi))/.10;vec2 ta,tb,tc;tri(vec2(az*(i==2?6.5:9.)+fi*3.7+seed,(e-hh*.4)*(i==2?13.:20.)),ta,tb,tc);float k=h1(ta+tb*1.7+tc*2.3+fi*9.);
    float lit=clamp(1.-sl*(i==2?.55:.9)+(k-.5)*(i==2?.20:.34),.6,1.28);vec3 c=i==2?vec3(.33,.48,.47):i==1?tone(vec3(.21,.40,.23),vec3(.31,.51,.25),vec3(.47,.58,.28),lit):tone(vec3(.17,.36,.17),vec3(.23,.45,.19),vec3(.33,.52,.21),lit);lit=i==2?lit:mix(1.,lit,.35);
    c*=lit*vec3(1.05,1.,.93);c=mix(c,hz,i==2?.55:i==1?.24:.06);acc=mix(acc,vec4(c,1),cov);}
@@ -1306,6 +1336,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
   c=mix(c,vec3(.83,.83,.80),E(abs(sd-.3)-.3,aw)*dk);if(wat2.y>.5)c=mix(c,vec3(.86,.84,.78),E(abs(sd-3.4)-.35,aw)*E(wd,aw));
   vec3 ac=tone(vec3(.19,.21,.22),vec3(.26,.28,.29),vec3(.33,.34,.34),mix(1.,face(w+29.,6.,0.,.6),fz));c=mix(c,ac,E(sd,aw)*dk);
   c=mix(c,vec3(.92,.91,.84),E(cl-.16,aw)*smoothstep(.55,.45,fract(w.y/6.))*E(sd+1.,aw)*dk*clamp(1.4-py*.2,0.,1.));
+  c=mix(c,vec3(.93,.92,.87),E(sd+.6,aw)*dk*E(abs(w.y-14.)-1.9,aw)*smoothstep(.58,.42,fract((w.x-r.x)/1.25+.25))*clamp(1.6-py*.25,0.,1.));
   float gd=greenD(w),td=teeD(w),ts=smoothstep(-.1-px,.1+px,sin(w.x*1.9));
   if(td<1.8&&td>-.6)c=mix(c,bank(GRAD(teeD),vec3(.355,.595,.255),8.),E(td-1.3,aw));c=mix(c,mix(vec3(.482,.712,.326),vec3(.505,.735,.342),ts),E(td,aw));
   if(gd<4.2&&gd>1.6)c=mix(c,bank(GRAD(greenD),vec3(.345,.585,.248),20.),E(gd-3.8,aw));c=mix(c,vec3(.440,.690,.300),E(gd-2.4,aw));
@@ -1366,6 +1397,7 @@ function mapBits(c,M,sc,o={}){const P=cur.pin,[wa,wc]=cur.wind,tm=performance.no
  rangeMarks(c,mapPt(M));if(!cur.noFlag){const p=o.at?M(...o.at):M(0,P),h=o.flag||22,sd=wc<-.4?-1:1;sh(p[0]+h*.3,p[1]-h*.14,h*.34,h*.05);c.fillStyle='#12301d';c.beginPath();c.arc(p[0],p[1],Math.max(2,sc*.35),0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[0],p[1]-h);c.stroke();const A=h*.62,F=h*.36,w=t=>Math.sin(t*4-tm*(2+ws*.6))*F*.12*t;['#ff5a58','#d92f3f','#f5484e'].forEach((col,i)=>{const a=i/3,b=(i+1)/3+.02,y=p[1]-h;c.fillStyle=col;c.beginPath();c.moveTo(p[0]+sd*A*a,y+w(a));c.lineTo(p[0]+sd*A*b,y+w(b));c.lineTo(p[0]+sd*A*b,y+F+w(b));c.lineTo(p[0]+sd*A*a,y+F+w(a));c.fill()})}}
 function cityBits(c,M,sc,s,k){const poly=(ps,col)=>{c.fillStyle=col;c.beginPath();ps.forEach((p,i)=>{const v=M(p[0],p[1]);i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.closePath();c.fill()};
  for(const b of cur.blds||[])poly(bldShadow(b),'rgba(22,46,48,.26)');
+ for(const d of cur.deco||[])if(d.dtree){const v=M(d.x,d.y),r=Math.max(2,d.r*sc);c.fillStyle='#3f7531';c.beginPath();c.arc(v[0],v[1],r,0,7);c.fill();c.fillStyle='#6fa84c';c.beginPath();c.arc(v[0]-r*.25,v[1]-r*.25,r*.55,0,7);c.fill()}
  for(const b of cur.blds||[]){const B=bldCorners(b);poly(B,day(b.col,1.05));c.strokeStyle='rgba(0,0,0,.18)';c.lineWidth=1;c.beginPath();B.forEach(([x,y],i)=>{const v=M(x,y);i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.closePath();c.stroke();
   if(b.lm){const v=M(b.x,b.y);c.fillStyle='#ffd23f';c.font='800 10px Archivo,sans-serif';c.textAlign='center';c.fillText(b.name,v[0],v[1]+3);c.textAlign='left'}}
  for(const p of cur.peds||[]){const v=M(p.x,p.y),dn=pedDown(s,k,p);c.fillStyle=dn?'#ff4250':p.shirt;c.beginPath();c.arc(v[0],v[1],dn?3.4:2.4,0,7);c.fill();c.strokeStyle='rgba(0,0,0,.4)';c.lineWidth=1;c.stroke()}}
@@ -1531,7 +1563,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
   // does this block hide what we're looking at? The sightline runs from the camera to the ball (or the pin before the shot)
   const F=k>0?flatXY(s,k):[PX,PY],inView=b=>{const bh=b.lm?((LMK[b.lm]&&LMK[b.lm].h)||b.h)*(b.sc||1):b.h,near=(x,y,m)=>{const dx=x-b.x,dy=y-b.y;return Math.abs(dx*b.tx+dy*b.ty)<b.hd+m&&Math.abs(dx*b.nx+dy*b.ny)<b.hw+m};
    if(CH<bh+3&&near(camX,camY,4))return true;for(let i=1;i<24;i++){const t=i/24;if(CH*(1-t)<bh&&near(camX+(F[0]-camX)*t,camY+(F[1]-camY)*t,1))return true}return false};
-  (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));if(U3)bldShadows(c,pr,cur.blds||[]);(cur.trees||[]).slice().sort((a,b)=>b.y-a.y).forEach(tree);[...(cur.blds||[]),...(cur.peds||[])].sort((a,b)=>b.y-a.y).forEach(b=>{if(b.ped)return drawPed(c,pr,b,pedDown(s,k,b));if(U3&&!cam&&inView(b)){const ga=c.globalAlpha;c.globalAlpha=ga*.25;drawBld(c,pr,b,CH);c.globalAlpha=ga}else drawBld(c,pr,b,CH)})}
+  (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));if(U3)bldShadows(c,pr,cur.blds||[]);(cur.trees||[]).slice().sort((a,b)=>b.y-a.y).forEach(tree);NEARY=U3&&!cam?camY+1.7:-1e9;[...(cur.blds||[]),...(cur.peds||[]),...(cur.deco||[])].sort((a,b)=>b.y-a.y).forEach(b=>{if(b.ped)return drawPed(c,pr,b,pedDown(s,k,b));if(b.lamp)return drawLamp(c,pr,b);if(b.dtree)return drawDTree(c,pr,b);if(U3&&!cam&&inView(b)){const ga=c.globalAlpha;c.globalAlpha=ga*.25;drawBld(c,pr,b,CH);c.globalAlpha=ga}else drawBld(c,pr,b,CH)});NEARY=-1e9}
  if(!SH)sideTrees(c,W,pr,camY);
  // yardage markers every 50
  if(!SH)for(let n=1,st=D3&&YD?45.72:50,y=st;y<pin-(D3?17:0);n++,y=n*st)for(const sd of[-1,1]){const x=FW.at(y)[0]+sd*(Math.max(8,FW.at(y)[1])+4),v=pr(x,y),t=pr(x,y,1.2);if(v&&t&&solid){if(y-camY<8)continue;const hh=Math.max(5.5,v[2]*1.5),ww=Math.max(2.4,v[2]*.36),Y=n%2,sd2=ww*.42;c.fillStyle='rgba(18,58,30,.5)';c.beginPath();c.ellipse(v[0]+hh*.42,v[1],hh*.46,Math.max(.8,hh*.09),0,0,7);c.fill();c.fillStyle=Y?'#f4f6f2':'#ffd84a';c.fillRect(v[0]-ww/2,v[1]-hh,ww-sd2,hh);c.fillStyle=Y?'#aebab4':'#c99a1c';c.fillRect(v[0]+ww/2-sd2,v[1]-hh,sd2,hh);c.fillStyle=Y?'#fff':'#ffec96';c.fillRect(v[0]-ww/2,v[1]-hh,ww,Math.max(1,hh*.14))}else if(v&&t){c.strokeStyle=y%100?'#fff':'#ffd23f';c.lineWidth=Math.max(1.2,v[2]*.12);c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(t[0],t[1]);c.stroke()}}
@@ -1631,7 +1663,7 @@ function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=
   const tree=(tr)=>{const b=pr(tr.x,tr.y),t=pr(tr.x,tr.y,tr.h);if(!b||!t)return;const hgt=b[1]-t[1],rw=Math.max(2,tr.r*b[2]);
    c.fillStyle='#4a3424';c.fillRect(b[0]-rw*.12,b[1]-hgt*.35,rw*.24,hgt*.35);
    for(const[dx,dy,s2,col]of[[0,.55,1,'#123a24'],[-.35,.45,.75,'#174a2d'],[.3,.38,.7,'#1a5232'],[0,.2,.6,'#21613a']]){c.fillStyle=col;c.beginPath();c.ellipse(b[0]+dx*rw,b[1]-hgt*(1-dy*.9)+hgt*.1,rw*s2,hgt*.33*s2,0,0,7);c.fill()}};
-  (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));flatTrees().slice().sort((a,b)=>b.y-a.y).forEach(tree);[...(cur.blds||[]),...(cur.peds||[])].sort((a,b)=>b.y-a.y).forEach(b=>b.ped?drawPed(c,pr,b,pedDown(s,k,b)):drawBld(c,pr,b,CH))}
+  (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));flatTrees().slice().sort((a,b)=>b.y-a.y).forEach(tree);[...(cur.blds||[]),...(cur.peds||[]),...(cur.deco||[])].sort((a,b)=>b.y-a.y).forEach(b=>b.ped?drawPed(c,pr,b,pedDown(s,k,b)):b.lamp?drawLamp(c,pr,b):b.dtree?drawDTree(c,pr,b):drawBld(c,pr,b,CH))}
  // yardage markers every 50
  if(!SH)for(let y=50;y<pin;y+=50)for(const sd of[-1,1]){const F=cur.bend!=null?fairwayShape().at(y):[0,fw],x=F[0]+sd*(F[1]+1.5),v=pr(x,y),t=pr(x,y,1.2);if(v&&t){c.strokeStyle=y%100?'#fff':'#ffd23f';c.lineWidth=Math.max(1.2,v[2]*.12);c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(t[0],t[1]);c.stroke()}}
  quad([[-1.5,-1],[1.5,-1],[1.5,1],[-1.5,1]],'#5ed17e');
