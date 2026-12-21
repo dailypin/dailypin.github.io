@@ -458,8 +458,7 @@ function drawBox(c,pr,b,camH){const B=bldCorners(b),ctr=pr(b.x,b.y);if(!ctr&&NEA
 function streetFair(quad,fpt){const N=56;for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,3.5),[a2,b2]=fpt((j+1)/N,3.5);quad([a1,b1,b2,a2],'#3e4b48')}
  for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,0),[a2,b2]=fpt((j+1)/N,0);quad([a1,b1,b2,a2],'#29332f')}
  for(let j=2;j<N-2;j+=3){const f1=fairAt(cur,j/N),f2=fairAt(cur,(j+1.4)/N),e=.25;quad([[f1.x-f1.nx*e,f1.y-f1.ny*e,f1.z],[f1.x+f1.nx*e,f1.y+f1.ny*e,f1.z],[f2.x+f2.nx*e,f2.y+f2.ny*e,f2.z],[f2.x-f2.nx*e,f2.y-f2.ny*e,f2.z]],'rgba(225,232,215,.4)')}}
-const inPond=(w,x,y)=>!!w&&((x-w.x)/w.rx)**2+((y-w.y)/w.ry)**2<1;
-// shaped-hole fairway: a curve from the tee, through the bend, to just past the green, with a gently wobbling width
+// urban street: a curve from the tee, through the bend, to just past the green, with a gently wobbling width
 const fairAt=(c,u)=>{const f=c.fair,[a,b,d]=[f.P0,f.P1,f.P2],m=1-u,x=m*m*a[0]+2*m*u*b[0]+u*u*d[0],y=m*m*a[1]+2*m*u*b[1]+u*u*d[1],
  tx=2*m*(b[0]-a[0])+2*u*(d[0]-b[0]),ty=2*m*(b[1]-a[1])+2*u*(d[1]-b[1]),tl=Math.hypot(tx,ty)||1,
  w=(u<.06?8+u/.06*4:12)+2.6*Math.sin(u*9+f.ph)+1.6*Math.sin(u*23+f.ph*2),z=c.shape.el*Math.min(1,Math.max(0,(u-.42)/.45))**2*(3-2*Math.min(1,Math.max(0,(u-.42)/.45)));
@@ -481,13 +480,12 @@ function addBend(c,seed){c.bend=rngFrom('turn-'+seed)()*2-1;return c}
 /* angled greens: the tee faces off to one side, so the green sits off = degrees right (+) or left (-) of straight ahead, the way the hole bends.
    The land, the water and the scores are still measured from the line to the pin (x = right of it, y = along it): only the tee, the camera
    and where your aim starts are turned. aimDeg is measured from the line to the pin too, so shots and replays are stored as before.
-   Daily holes join in from ANGLE_FROM (empty = not yet); practice and tester holes all have it */
-const ANGLE_FROM='';
-function addAngle(c,seed){if(c.bend!=null&&!c.leg&&(seed.length!=10||ANGLE_FROM&&seed>=ANGLE_FROM||seed>=GEN_FROM&&!HOLE_EDITS[seed]))c.off=(c.bend<0?-1:1)*(4+Math.round(Math.abs(c.bend)*16));return c}
+   Daily holes get them through the generator (from GEN_FROM); practice and tester holes all have them */
+function addAngle(c,seed){if(c.bend!=null&&!c.leg&&(seed.length!=10||seed>=GEN_FROM&&!HOLE_EDITS[seed]))c.off=(c.bend<0?-1:1)*(4+Math.round(Math.abs(c.bend)*16));return c}
 /* the flag isn't always in the middle of the green. Everything is measured from the flag, so it's the green that's shifted: gx, gy = the middle
    of the green, in metres right of and past the flag. The ponds and bunkers move with it. The flag stays at least 4 m from the edge.
    It starts on the same day as angled greens */
-function addFlag(c,seed){if(seed.length==10&&!(ANGLE_FROM&&seed>=ANGLE_FROM)&&!(seed>=GEN_FROM&&!HOLE_EDITS[seed]))return c;const r=rngFrom('flag-'+seed),a=r()*6.2832,d=8*Math.sqrt(r());return moveGreen(c,d*Math.cos(a),d*Math.sin(a))}
+function addFlag(c,seed){if(seed.length==10&&!(seed>=GEN_FROM&&!HOLE_EDITS[seed]))return c;const r=rngFrom('flag-'+seed),a=r()*6.2832,d=8*Math.sqrt(r());return moveGreen(c,d*Math.cos(a),d*Math.sin(a))}
 function moveGreen(c,x,y){c.gx=+x.toFixed(1);c.gy=+y.toFixed(1);for(const w of[c.water,c.water2])if(w){w.x+=c.gx;w.y+=c.gy}return c}
 const finXY=(side,long,c=cur)=>{if(c&&c.urban){const[px,py]=pinXY(c),t=rad(c.shape.th);return[px+side*Math.cos(t)+long*Math.sin(t),py+long*Math.cos(t)-side*Math.sin(t)]}return[side,(c?c.pin:0)+long]};
 const greenMid=()=>[cur&&cur.gx||0,cur&&cur.gy||0];
@@ -1562,7 +1560,6 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
   if(U3);else if(cur.urban)streetFair(quad,fpt);else{
   for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,3.5),[a2,b2]=fpt((j+1)/N,3.5);quad([a1,b1,b2,a2],'#2a7d46')}
   for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,0),[a2,b2]=fpt((j+1)/N,0);quad([a1,b1,b2,a2],Math.floor(j/3)%2?'#34965a':'#2f8a4c')}}
-  if(cur.pond){const w=cur.pond;let z=0,bd=1e9;for(let u=0;u<=1;u+=.05){const f=fairAt(cur,u),dd=Math.hypot(f.x-w.x,f.y-w.y);if(dd<bd){bd=dd;z=f.z}}pond(w.x,w.y,w.rx,w.ry,z,1)}
  }else if(!cam){
  const strip=(ex,ca,cb)=>{const s0=Math.max(y0,FW.y0+.01),s1=pin+4,band=(a,b,col)=>{const l=[],r=[],n=Math.max(2,Math.ceil((b-a)/1.2));for(let i=0;i<=n;i++){const y=a+(b-a)*i/n,[m,w]=FW.at(y),e=w+ex*Math.min(1,w/4),p=pr(m-e,y),q=pr(m+e,y);if(p&&q){l.push(p);r.unshift(q)}}c.fillStyle=col;c.beginPath();[...l,...r].forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.fill()};
   band(s0,s1,ca);if(ca!=cb)for(let k=Math.floor(s0/18);k*18<s1;k++)if(!(k%2))band(Math.max(s0,k*18),Math.min(s1,k*18+18),cb)};
@@ -1667,7 +1664,6 @@ function renderClassic(cv,s,k,camY){const W=cv.clientWidth,H=cv.clientHeight,dp=
   if(cur.urban)streetFair(quad,fpt);else{
   for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,3.5),[a2,b2]=fpt((j+1)/N,3.5);quad([a1,b1,b2,a2],'#2a7d46')}
   for(let j=0;j<N;j++){const[a1,b1]=fpt(j/N,0),[a2,b2]=fpt((j+1)/N,0);quad([a1,b1,b2,a2],Math.floor(j/3)%2?'#34965a':'#2f8a4c')}}
-  if(cur.pond){const w=cur.pond;let z=0,bd=1e9;for(let u=0;u<=1;u+=.05){const f=fairAt(cur,u),dd=Math.hypot(f.x-w.x,f.y-w.y);if(dd<bd){bd=dd;z=f.z}}pond(w.x,w.y,w.rx,w.ry,z,1)}
  }else if(cur.bend!=null){const F=fairwayShape(),st=(ex,y,z,col)=>{const[a,w]=F.at(y),[b,v]=F.at(z);quad([[a-w-ex,y],[a+w+ex,y],[b+v+ex,z],[b-v-ex,z]],col)};
   for(const[ex,ca,cb]of[[3.5,'#2a7d46','#2a7d46'],[0,'#34965a','#2f8a4c']])for(let y=Math.max(8,y0);y<pin+4;y+=2)st(ex,y,y+2.1,Math.floor(y/20)%2?ca:cb)
  }else{
@@ -1714,7 +1710,7 @@ function flatXY(s,t){if(s.path){const q=s.path[Math.round(Math.max(0,Math.min(1,
 let topMap=null;
 function renderTop(cv,s,k){const W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
  const c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,[PX,PY]=SH?pinXY(cur):[0,cur.pin],tm=performance.now()/1000;
- const W2=SH?(cur.pond?[cur.pond]:[]):ponds(cur).map(w=>({...w,y:PY+w.y})),[gx0,gy0]=greenMid(),pts=[[0,-10],[PX+gx0-18,PY+gy0-18],[PX+gx0+18,PY+gy0+20]];
+ const W2=SH?[]:ponds(cur).map(w=>({...w,y:PY+w.y})),[gx0,gy0]=greenMid(),pts=[[0,-10],[PX+gx0-18,PY+gy0-18],[PX+gx0+18,PY+gy0+20]];
  if(SH){for(const t of cur.trees||[])pts.push([t.x-t.r,t.y-t.r],[t.x+t.r,t.y+t.r]);for(const b of cur.blds||[])pts.push(...bldCorners(b));for(let u=0;u<=1;u+=.1){const f=fairAt(cur,u);pts.push([f.x-f.w-3,f.y],[f.x+f.w+3,f.y])}}else{const x=Math.max(18,bendRoom());pts.push([-x,0],[x,0])}
  for(const w of W2)pts.push([w.x-w.rx-3,w.y-w.ry-3],[w.x+w.rx+3,w.y+w.ry+3]);
  if(k>0&&s.carry!=null){const L=flatXY(s,1);pts.push([L[0]-4,L[1]-4],[L[0]+4,L[1]+4])}
