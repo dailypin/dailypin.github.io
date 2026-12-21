@@ -9,8 +9,8 @@ const rngFrom = (str: string) => {
   for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
   return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 };
-// hand-picked days with their own pin, in metres: keep in step with HOLE_EDITS in index.html
-const PINS: Record<string, number> = { "2026-12-20": 150 };
+// hand-picked days with their own pin, in metres: keep in step with HOLE_EDITS and URBAN_DAYS in index.html
+const PINS: Record<string, number> = { "2026-12-20": 150, "2026-12-22": 146 };
 const pinFor = (day: string) => PINS[day] ?? Math.round(55 + rngFrom("pin-" + day)() * 165);
 
 Deno.serve(async (req) => {
