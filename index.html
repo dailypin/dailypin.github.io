@@ -234,7 +234,7 @@ const LMK={bigben:{name:'Elizabeth Tower',hw:5.3,hd:5.3,h:72,sc:.75},shard:{name
  tyne:{name:'Tyne Bridge',hw:34,hd:4,h:52,sc:1.8},grey:{name:"Grey's Monument",hw:3,hd:3,h:41},arc:{name:'Arc de Triomphe',hw:25,hd:11,h:50},
  flatiron:{name:'Flatiron Building',hw:11,hd:24,h:70,sc:.8},sydtower:{name:'Sydney Tower',hw:9,hd:9,h:200},harbourbr:{name:'Sydney Harbour Bridge',hw:72,hd:5,h:74,sc:1.5}};
 function urbanCourse(seed,cityName,keepPin){const c=course(seed),r=rngFrom('urban'+seed),sd=r()<.5?-1:1,ci=Math.floor(r()*CITIES.length),city=CITIES.find(x=>x.n==cityName)||CITIES[ci];
- {const p0=Math.round(110+r()*100);if(!keepPin)c.pin=p0}const th=sd*(18+r()*14);c.shape={th,el:0};c.urban=1;c.city=city.n;
+ {const p0=Math.round(140+r()*80);if(typeof keepPin=='number')c.pin=keepPin;else if(!keepPin)c.pin=p0} /* urban holes run 140 to 220 m */const th=sd*(18+r()*14);c.shape={th,el:0};c.urban=1;c.city=city.n;
  const t=th*Math.PI/180,px=c.pin*Math.sin(t),py=c.pin*Math.cos(t),dir=[Math.sin(t),Math.cos(t)];
  c.fair={P0:[0,-6],P1:[0,py*.6],P2:[px+dir[0]*16,py+dir[1]*16],ph:r()*6};c.trees=[];c.blds=[];
  // water: a straight band, |(p - centre) . n| < hw. The Tyne crosses the street just short of the green and the road goes over on a deck;
@@ -292,6 +292,11 @@ function urbanCourse(seed,cityName,keepPin){const c=course(seed),r=rngFrom('urba
  for(let i=0;i<np;i++){const t=city.props[i%city.props.length],v=V[t],u=.25+pv()*.55,side=pv()<.5?-1:1,f=fairAt(c,u),o=v.kerb?f.w-v.hw-.4:f.w+1.6;
   const b={veh:t,x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw:v.hw,hd:v.hd,h:v.h,col:v.col};b.parts=vehParts(t,b);
   if(Math.hypot(b.x,b.y)>25&&Math.hypot(b.x-px,b.y-py)>25&&wetBy(b.x,b.y)>3&&!c.blds.some(q=>Math.hypot(q.x-b.x,q.y-b.y)<q.hd+b.hd+1&&q.veh))c.blds.push(b)}
+ // traffic in the road: a red bus and black cabs (yellow cabs in New York) in the lanes. Solid, like the parked ones
+ {const tf=rngFrom('traffic'+seed),TF={London:['bus','bcab','bcab'],'New York':['ycab','ycab']}[city.n]||[];
+  TF.forEach((t,i)=>{const v=V[t];for(let n=0;n<10;n++){const u=.1+i*.17+tf()*.14,side=i%2?1:-1,f=fairAt(c,u),o=f.w*.5;
+   const b={veh:t,x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw:v.hw,hd:v.hd,h:v.h,col:v.col};b.parts=vehParts(t,b);
+   if(Math.hypot(b.x-px,b.y-py)>24&&Math.hypot(b.x,b.y+40)>46&&!c.blds.some(q=>q.veh&&Math.hypot(q.x-b.x,q.y-b.y)<q.hd+b.hd+2)){c.blds.push(b);break}}})}
  // people on the pavements, standing about. A ball that hits one stops dead at their feet
  const pr2=rngFrom('peds'+seed),shirts=['#d9534f','#f0ad4e','#4fb3d9','#9b6bc4','#e9e4da','#4cc38a','#e07bb0'];c.peds=[];
  for(let i=0;i<9;i++){const u=.08+i*.095+pr2()*.04,side=pr2()<.5?-1:1,f=fairAt(c,u),o=f.w+1+pr2()*2;
@@ -571,8 +576,8 @@ const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-ti
 /* 20 Dec: the full dogleg left with two ponds, and the flag at the front left */
 const HOLE_EDITS={};
 /* urban days: the daily hole is played round a city's streets. It keeps the day's pin and wind */
-const URBAN_DAYS={'2026-12-22':'London'};
-const TODAY=URBAN_DAYS[DAY]?urbanCourse('pin-'+DAY,URBAN_DAYS[DAY],1):dress(course('pin-'+DAY),DAY);
+const URBAN_DAYS={'2026-12-22':{city:'London',pin:146}} // pin in metres: keep in step with PINS in the evening reminder;
+const TODAY=URBAN_DAYS[DAY]?urbanCourse('pin-'+DAY,URBAN_DAYS[DAY].city,URBAN_DAYS[DAY].pin):dress(course('pin-'+DAY),DAY);
 
 if(HOLE_EDITS[DAY])Object.assign(TODAY,HOLE_EDITS[DAY]);
 $('date').textContent=new Date(DAY+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short'});
