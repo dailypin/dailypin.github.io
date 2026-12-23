@@ -598,7 +598,15 @@ const teeBank=(x,y)=>{const u=cur.teeUp||0;if(!u)return 0;const a=Math.max(0,Mat
 const dropGain=(carry,lh=1)=>{const u=cur.teeUp||0;return u&&carry>0?u*.85*carry/(4.6*Math.min(34,6+carry*.14)*lh):0};
 let realTreeList=null;
 function realTrees(){if(realTreeList)return realTreeList;const P=cur.pin,r=rngFrom('thorneypark7');return realTreeList=REAL_TREES.map(([x,y,h,s])=>[x,P+y,h*(.92+r()*.16),Math.floor(r()*3),!!s]).filter(t=>t[1]>4||Math.abs(t[0])>7)}
-const TODAY=REAL_DAYS[DAY]||(URBAN_DAYS[DAY]?urbanCourse('pin-'+DAY,URBAN_DAYS[DAY].city,URBAN_DAYS[DAY].pin):dress(course('pin-'+DAY),DAY));
+/* urban days from the generator: from URBAN_FROM, about 1 day in 10 is played round a city. Only days whose pin is 120 m or more
+   (a street needs room), and the day keeps its own pin, so the evening reminder's yardage is right with nothing to add.
+   The city goes round all six in turn, and a city day never follows another. Hand-picked days (REAL_DAYS, URBAN_DAYS, HOLE_EDITS) always win */
+const URBAN_FROM='2026-12-24',URBAN_P=.16;
+const urbanPick=d=>!!URBAN_DAYS[d]||d>=URBAN_FROM&&!HOLE_EDITS[d]&&!REAL_DAYS[d]&&course('pin-'+d).pin>=120&&rngFrom('urban-day-'+d)()<URBAN_P,
+ prevDay=d=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)},
+ isUrbanDay=d=>!URBAN_DAYS[d]&&urbanPick(d)&&!urbanPick(prevDay(d)); // never two city days running
+function urbanCity(d){let n=0;for(let t=new Date(URBAN_FROM+'T12:00:00Z');;t.setUTCDate(t.getUTCDate()+1)){const k=t.toISOString().slice(0,10);if(k>=d)break;if(isUrbanDay(k))n++}return CITIES[(n+3)%CITIES.length].n}
+const TODAY=REAL_DAYS[DAY]||(URBAN_DAYS[DAY]?urbanCourse('pin-'+DAY,URBAN_DAYS[DAY].city,URBAN_DAYS[DAY].pin):isUrbanDay(DAY)?urbanCourse('pin-'+DAY,urbanCity(DAY),true):dress(course('pin-'+DAY),DAY));
 
 // test copies only: ?tee=8 tries the raised tee at another height, in metres
 if(TESTCOPY&&TODAY.teeUp){const t=location.search.match(/[?&]tee=(\d+(?:\.\d+)?)\b/);if(t)TODAY.teeUp=Math.min(15,+t[1])}
