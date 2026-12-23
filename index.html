@@ -218,12 +218,12 @@ const CITIES=[
 // landmark sizes (metres): footprint half-widths and height, roughly to game scale
 const LMK={bigben:{name:'Elizabeth Tower',hw:5.3,hd:5.3,h:103,sc:.6},stpauls:{name:"St Paul's",hw:11,hd:23,h:21,dome:[9,42],sc:.74},theatre:{name:'the Theatre Royal',hw:13,hd:16,h:23},tower:{name:'the towers',hw:11,hd:13,h:27,sc:.85},shard:{name:'The Shard',hw:14,hd:14,h:150},eiffel:{name:'Eiffel Tower',hw:22,hd:22,h:160},
  empire:{name:'Empire State Building',hw:16,hd:16,h:170},opera:{name:'the Opera House',hw:26,hd:14,h:39,sc:.68},bochk:{name:'Bank of China Tower',hw:14,hd:14,h:180},
- tyne:{name:'Tyne Bridge',hw:34,hd:4,h:52,sc:1.8},grey:{name:"Grey's Monument",hw:3,hd:3,h:41},arc:{name:'the Arc de Triomphe',hw:25,hd:11,h:50,sc:.55},
+ tyne:{name:'Tyne Bridge',hw:34,hd:4,h:52,sc:1.8},grey:{name:"Grey's Monument",hw:3,hd:3,h:41},arc:{name:'the Arc de Triomphe',hw:25,hd:11,h:56,sc:.6,gap:[8.5,36]},
  flatiron:{name:'the Flatiron',hw:14,hd:30,h:87,sc:.38},sydtower:{name:'Sydney Tower',hw:9,hd:9,h:200},harbourbr:{name:'Sydney Harbour Bridge',hw:72,hd:5,h:74,sc:1.5}};
 function urbanCourse(seed,cityName,keepPin){const c=course(seed),r=rngFrom('urban'+seed),sd=r()<.5?-1:1,ci=Math.floor(r()*CITIES.length),city=CITIES.find(x=>x.n==cityName)||CITIES[ci];
- {const p0=Math.round(140+r()*80);if(typeof keepPin=='number')c.pin=keepPin;else if(!keepPin)c.pin=p0} /* urban holes run 140 to 220 m */const th=sd*(25+r()*9);c.shape={th,el:0};c.urban=1;c.city=city.n;
+ {const p0=Math.round(140+r()*80);if(typeof keepPin=='number')c.pin=keepPin;else if(!keepPin)c.pin=p0} /* urban holes run 140 to 220 m */const arch=LMK[city.lm[0]].gap,th=sd*(arch?31+r()*3:25+r()*9);c.shape={th,el:0};c.urban=1;c.city=city.n;
  const t=th*Math.PI/180,px=c.pin*Math.sin(t),py=c.pin*Math.cos(t),dir=[Math.sin(t),Math.cos(t)];
- c.fair={P0:[0,-6],P1:[0,py*.72],P2:[px+dir[0]*16,py+dir[1]*16],ph:r()*6};c.trees=[];c.blds=[];
+ c.fair={P0:[0,-6],P1:[0,py*(arch?.84:.72)],P2:[px+dir[0]*16,py+dir[1]*16],ph:r()*6};c.trees=[];c.blds=[];
  // water: a straight band, |(p - centre) . n| < hw. The Tyne crosses the street just short of the green and the road goes over on a deck;
  // a harbour is a very wide band whose near edge runs past the back of the green, turned away from the tee so there's water down one side too
  if(city.water=='river'){let best=null;for(let u=.5;u<=1;u+=.005){const f=fairAt(c,u),d=Math.hypot(f.x-(px-dir[0]*33),f.y-(py-dir[1]*33));if(!best||d<best.d)best={d,f}}const f=best.f;
@@ -241,8 +241,8 @@ function urbanCourse(seed,cityName,keepPin){const c=course(seed),r=rngFrom('urba
  const sl=city.slim||1,k=city.tall||1;
  // the city's landmark stands on the inside of the corner, across the straight line from the tee to the flag.
  // Go over it, bend one round it, or play safe down the street. The flag is drawn on top, so you always know where it is
- {const L=LMK[city.lm[0]],z=L.sc||1,hw=L.hw*z,hd=L.hd*z;let best=null;for(let u=.25;u<.8;u+=.01){const f=fairAt(c,u),t=(f.x*dir[0]+f.y*dir[1]),gx=dir[0]*t-f.x,gy=dir[1]*t-f.y,d=Math.hypot(gx,gy);if(!best||d>best.d)best={d,f}}
-  const f=best.f,o=Math.max(f.w+4+hw,best.d-hw*.25),b={x:f.x+f.nx*sd*o,y:f.y+f.ny*sd*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw:L.hw,hd:L.hd,h:L.h,col:city.cols[0],lm:city.lm[0],name:L.name,sc:z,corner:1};c.blds.push(b);c.round=L.name;
+ {const L=LMK[city.lm[0]];let z=L.sc||1,best=null;for(let u=.25;u<.8;u+=.01){const f=fairAt(c,u),t=(f.x*dir[0]+f.y*dir[1]),gx=dir[0]*t-f.x,gy=dir[1]*t-f.y,d=Math.hypot(gx,gy);if(!best||d>best.d)best={d,f}}
+  if(L.gap)z=Math.max(.38,Math.min(z,(best.d-best.f.w-2.5)/L.hw));const hw=L.hw*z,f=best.f,o=L.gap?best.d:Math.max(f.w+4+hw,best.d-hw*.25),b={x:f.x+f.nx*sd*o,y:f.y+f.ny*sd*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw:L.hw,hd:L.hd,h:L.h,col:city.cols[0],lm:city.lm[0],name:L.name,sc:z,corner:1,gap:L.gap};c.blds.push(b);c.round=L.name;c.arch=!!L.gap;
   if(L.dome)c.blds.push({...b,lm:null,parts:[],unseen:1,x:b.x+b.tx*2*z,y:b.y+b.ty*2*z,sc:z,hw:L.dome[0]*.85,hd:L.dome[0]*.85,h:L.dome[1],corner:0})}
  // then fill the gaps: blocks that touch along both sides of the street, and a taller row behind, so it feels like a city
  const inB=(q,x,y,m)=>{const dx=x-q.x,dy=y-q.y,z=q.sc||1;return Math.abs(dx*q.tx+dy*q.ty)<q.hd*z+m&&Math.abs(dx*q.nx+dy*q.ny)<q.hw*z+m};
@@ -286,12 +286,16 @@ function urbanCourse(seed,cityName,keepPin){const c=course(seed),r=rngFrom('urba
  for(let i=0;i<9;i++){const u=.08+i*.095+pr2()*.04,side=pr2()<.5?-1:1,f=fairAt(c,u),o=f.w+1+pr2()*2;
   const pd={ped:1,x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,shirt:shirts[Math.floor(pr2()*shirts.length)],legs:pr2()<.5?'#2c3440':'#5b4a3a',skin:['#f1c9a5','#c98e63','#8d5a3b','#e0b48c'][Math.floor(pr2()*4)],flip:pr2()<.5?-1:1};
   if(Math.hypot(pd.x-px,pd.y-py)>18&&wetBy(pd.x,pd.y)>2)c.peds.push(pd)}
+ // an arch gets an open avenue: nothing else stands on the line from the tee, through the opening, to the green
+ if(c.arch){const off=q=>{const m=Math.max(0,q.x*dir[0]+q.y*dir[1]);return Math.hypot(q.x-dir[0]*m,q.y-dir[1]*m)},clear=(q,w)=>q.gap||!(off(q)<w||(q.hw&&bldCorners(q).some(z=>off({x:z[0],y:z[1]})<w)));
+  c.blds=c.blds.filter(b=>clear(b,9));for(const k2 of['deco','peds','parks'])c[k2]=c[k2].filter(q=>clear(q,8))}
  // the skyline: the city's big landmark beyond the green, near the middle of the view and far enough off that it isn't cropped.
  // It's scenery, so the ball never hits it.
  if(city.sky){const L=LMK[city.sky],sc=L.sc||1,y=Math.max(py+140,4.4*(L.h*sc-20)-70);c.sky=[{lm:city.sky,name:L.name,sc,x:-sd*.04*(y+70),y,tx:0,ty:1,nx:1,ny:0,hw:L.hw,hd:L.hd,h:L.h}]}
  return c}
 // does a point (x, y, height z) sit inside a building?
-const inBld=(b,x,y,z)=>{const dx=x-b.x,dy=y-b.y,k=b.sc||1;return z<b.h*k&&Math.abs(dx*b.tx+dy*b.ty)<b.hd*k&&Math.abs(dx*b.nx+dy*b.ny)<b.hw*k};
+const inGap=(b,x,y,z)=>{if(!b.gap)return false;const k=b.sc||1;return Math.abs((x-b.x)*b.nx+(y-b.y)*b.ny)<b.gap[0]*k&&z<b.gap[1]*k}; // in line with the opening of an arch, and low enough to go through
+const inBld=(b,x,y,z)=>{const dx=x-b.x,dy=y-b.y,k=b.sc||1;return !inGap(b,x,y,z)&&z<b.h*k&&Math.abs(dx*b.tx+dy*b.ty)<b.hd*k&&Math.abs(dx*b.nx+dy*b.ny)<b.hw*k};
 /* urban bounce: after the flight the ball skips along the street, kicks off walls and checks up on the green.
    Returns the whole path in world metres [x, y, height], the flight first. */
 function urbanPath(sb,a,c){const T=(3.2+sb.carry/90)*Math.sqrt(sb.lh||1),P=[],du=1/120,B=c.blds||[],[px,py]=pinXY(c),PD=c.peds||[];
@@ -302,7 +306,10 @@ function urbanPath(sb,a,c){const T=(3.2+sb.carry/90)*Math.sqrt(sb.lh||1),P=[],du
  // which surface is at (x, y): the green, the street and its pavements, or grass
  const wet=(x,y)=>{const w=c.wat;return!!w&&!w.far&&Math.abs((x-w.x)*w.nx+(y-w.y)*w.ny)<w.hw},surf=(x,y)=>{if(Math.hypot(x-px,y-py)<16.5)return'green';let st=false;for(let u=0;u<=1;u+=.02){const f=fairAt(c,u);if(Math.hypot(x-f.x,y-f.y)<f.w+3.5){st=true;break}}if(wet(x,y)&&!(st&&c.wat.deck))return'water';return st?'street':'grass'};
  // bounce off a wall: reflect the part of the velocity going into the face it came through
- const wall=(b,from,v)=>{const dx=from[0]-b.x,dy=from[1]-b.y,al=dx*b.tx+dy*b.ty,ac=dx*b.nx+dy*b.ny,side=Math.abs(ac)/b.hw>=Math.abs(al)/b.hd,
+ const wall=(b,from,v)=>{const dx=from[0]-b.x,dy=from[1]-b.y,al=dx*b.tx+dy*b.ty,ac=dx*b.nx+dy*b.ny;
+  // under an arch: off the ceiling, or off the inside of a leg
+  if(b.gap&&Math.abs(al)<b.hd*(b.sc||1)&&inGap(b,from[0],from[1],from[2])){if(from[2]>b.gap[1]*(b.sc||1)-1.5&&v[2]>0){v[2]*=-.6;return}const g=-Math.sign(ac),vn=(v[0]*b.nx+v[1]*b.ny)*g;if(vn<0){v[0]-=1.7*vn*b.nx*g;v[1]-=1.7*vn*b.ny*g;v[0]*=.86;v[1]*=.86}return}
+  const side=Math.abs(ac)/b.hw>=Math.abs(al)/b.hd,
   n=side?[b.nx*Math.sign(ac),b.ny*Math.sign(ac)]:[b.tx*Math.sign(al),b.ty*Math.sign(al)],vn=v[0]*n[0]+v[1]*n[1];
   if(vn<0){v[0]-=1.7*vn*n[0];v[1]-=1.7*vn*n[1];v[0]*=.86;v[1]*=.86}};
  // coming down on a roof: bounce and roll across it, and drop off the edge or come to rest up there
@@ -324,7 +331,7 @@ function urbanPath(sb,a,c){const T=(3.2+sb.carry/90)*Math.sqrt(sb.lh||1),P=[],du
   surf:(x,y)=>{const f=surf(x,y);return f=='grass'?'fairway':f},
   wall:(p0,q,v2,dt)=>{const b=B.find(b=>inBld(b,q[0],q[1],Math.max(0,q[2])));if(!b)return false;if(onRoof(b,p0))return roofHit(b,p0,q,v2,dt);wall(b,p0,v2);return true},
   stop:(p0,q,PP)=>{const h=pedHit(p0,q);if(h>=0){const d=PD[h];PP.push([d.x,d.y,Math.min(q[2],1)]);ped={id:h,i:PP.length-1};return{rest:[d.x+.3,d.y+.3,0]}}return cup?cup(p0,q):null}});
- return{path:P,nFlight,walls:walls+R.walls,bounces:R.bounces,ped,water:R.water,roll:R.roll,stop:R.stop,roof:P[P.length-1][2]>1,offRoof:roof}}
+ return{path:P,nFlight,walls:walls+R.walls,bounces:R.bounces,ped,water:R.water,roll:R.roll,stop:R.stop,roof:P[P.length-1][2]>1,thru:B.some(b=>b.gap&&P.some((q,i)=>{if(!i)return false;const p=P[i-1],al=z=>(z[0]-b.x)*b.tx+(z[1]-b.y)*b.ty,a0=al(p),a1=al(q);if(a0>=0||a1<0)return false;const t=a0/(a0-a1),m=j=>p[j]+(q[j]-p[j])*t;return inGap(b,m(0),m(1),m(2))})),offRoof:roof}}
 /* a person on the pavement, about 1.75 m tall. Hit, they're on the ground clutching a leg, with an "Ow!" */
 const pedDown=(s,k,p)=>!!(s&&s.ped&&s.path&&cur.peds&&cur.peds[s.ped.id]===p&&Math.round(k*(s.path.length-1))>=s.ped.i);
 function drawPed(c,pr,p,down){const g=pr(p.x,p.y,0);if(!g)return;const m=g[2],X=g[0],Y=g[1];if(m*1.75<2.5)return;
@@ -397,7 +404,8 @@ function lmParts(m){const P=(pts,z0,z1,col,o)=>Object.assign({pts,z0,z1,col},o),
  // Hong Kong: a cluster of slim towers with neon down the front
  if(m=='tower'){const A=[B(0,0,13,11,0,6,'#6d7d8c')];[[-7,-5,'#a9bccb',27],[-6,5.5,'#7f95a8',22],[6,-5,'#93a7b8',24],[6.5,5,'#b7c6d2',27]].forEach(([a,w,col,h],i)=>{A.push(B(a,w,5,4.4,6,h,col,{bands:Math.round(h/2.6),xs:0}),B(a,w,2,2,h,h+1.6,'#5e6f80'),B(a-5.2,w+(i%2?-2.4:2.4),.25,.9,8,h-4,['#ff3d81','#39e6d0','#ffd23f','#ff7a2e'][i]))});return A}
  if(m=='grey')return[B(0,0,3,3,0,6,'#cbbf9f'),P(oct(1.5),6,36,'#d3c7a7'),B(0,0,2,2,36,37.5,'#cbbf9f'),P(oct(.8),37.5,41,'#8b8170',{taper:.5})];
- if(m=='arc')return[B(0,-16,11,9,0,30,'#ddd0b3'),B(0,16,11,9,0,30,'#ddd0b3'),B(0,0,11,25,30,44,'#e3d7bb'),B(0,0,11.6,25.6,44,46,'#cbbd9e'),B(0,0,11,25,46,50,'#e3d7bb')];
+ if(m=='arc'){const A=[];for(const w of[-16.75,16.75])A.push(B(0,w,11,8.25,0,36,'#ddd0b3'),B(0,w,11.5,8.6,0,3,'#cbbd9e'),B(0,w,11.5,8.6,23,24.6,'#cbbd9e'),B(-11.2,w,.4,4.4,6,20,'#c6b793'),B(11.2,w,.4,4.4,6,20,'#c6b793'));
+  return[...A,B(0,0,11,25,36,47,'#e3d7bb'),B(0,0,11.8,25.8,47,49,'#cbbd9e'),B(0,0,11,25,49,55,'#e3d7bb'),B(0,0,11.4,25.4,55,56,'#cbbd9e')]}
  if(m=='flatiron')return[P([[-30,-14],[-30,14],[26,2],[30,0],[26,-2]],0,82,'#cdb99a',{bands:21}),P([[-30,-14],[-30,14],[26,2],[30,0],[26,-2]],82,87,'#a8957a')];
  if(m=='opera'){const sail=(cw,L,h,col)=>P(rct(-7,cw-L,7,cw+L),7,7+h,col,{taper:.04,dw:L*.7});
   return[B(0,0,14,26,0,7,'#c9b08a'),sail(18,5,18,'#efebe1'),sail(7,6.5,27,'#f6f3ec'),sail(-6,7,32,'#ffffff'),sail(-18,6,22,'#ece7dc')]}
@@ -1108,13 +1116,13 @@ async function begin(pr){practice=pr;if(!pr)psw=false;loftLv=0;spinLv=0;cur=pr&&
 // pick a club (and aim) for the current hole. Back leaves the hole; a started daily shot stays open to carry on
 function clubs(){const pr=practice;phase='idle';closeHow();if(cur.range){cur.noFlag=1;cur.pin=rangeT()[2]}header();away();viewTag='clubs';
  const RG=mode=='range';
- if(look3D())fullPage({aim:true,info:`<div id="msg">${RG?'Pick a club':cur.ghost?'Practice swing':mode?modeName():mine&&mine.retake?'Your retake':"Today's shot"}</div><p>${RG?`A flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.`:cur.ghost?`No wind and nothing is saved. ${cur.off?`The green is to the ${cur.off>0?'right':'left'}. `:''}Drag to aim, then pick your club.`:(mode?'Testing, not saved. ':'')+(cur.urban?`The green is round the corner to the ${cur.shape.th>0?'right':'left'}, behind ${cur.round}. Go over it or bend one round it.`:cur.off?`The green is to the ${cur.off>0?'right':'left'}. Drag to aim at it, then pick your club.`:'Drag to aim, then pick your club.')}</p>${RG?handBtn():''}`,acts:`<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>`,back:leaveShot});
+ if(look3D())fullPage({aim:true,info:`<div id="msg">${RG?'Pick a club':cur.ghost?'Practice swing':mode?modeName():mine&&mine.retake?'Your retake':"Today's shot"}</div><p>${RG?`A flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.`:cur.ghost?`No wind and nothing is saved. ${cur.off?`The green is to the ${cur.off>0?'right':'left'}. `:''}Drag to aim, then pick your club.`:(mode?'Testing, not saved. ':'')+(cur.urban?`The green is round the corner to the ${cur.shape.th>0?'right':'left'}, behind ${cur.round}. Go over it, ${cur.arch?'bend one round it, or hit it low through the arch':'or bend one round it'}.`:cur.off?`The green is to the ${cur.off>0?'right':'left'}. Drag to aim at it, then pick your club.`:'Drag to aim, then pick your club.')}</p>${RG?handBtn():''}`,acts:`<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>`,back:leaveShot});
  else P(`<p>${mode=='range'?`<b style="color:var(--gold)">Driving range</b>: pick a club and a flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.</p><p>${handBtn()}`:cur.ghost?`<b style="color:var(--gold)">Practice swing</b>: today's hole with the wind switched off. Nothing is saved.`:mode?`<b style="color:var(--gold)">${modeName()}</b> (testing, not saved). ${mode=='odd'?'Only these clubs in the bag:':'Drag the dashed line to aim, then pick a club.'}`:(mine&&mine.retake?'Your retake.':'Today\'s shot.')+' Drag the dashed line to aim, then pick your club.'}</p>${holePreview(1)}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div><button id="bk">${mode=='range'?'Leave the range':'Back'}</button>${!pr&&token?'<p class="note" style="text-align:center">Your shot stays open for 10 minutes if you go back.</p>':''}`);bindFlight();bindFlight();
  document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));if($('bk'))$('bk').onclick=leaveShot;
  aimDrag()}
 async function leaveShot(){phase='idle';closeHow();if(!practice&&token){token=null;if(online)await loadMine()}home()}
 function aimDrag(){{const fc=$('fc');if(fc){fc.style.touchAction='none';fc.style.cursor='ew-resize';let x0=null,a0=0;const toMap=e=>{const r=fc.getBoundingClientRect(),m=topMap;if(!m)return;const wx=(e.clientX-r.left-m.W/2)/m.sc+m.cx,wy=(m.H-m.oy-(e.clientY-r.top))/m.sc+m.y0;if(wy>2)aimDeg=clampAim(Math.atan2(wx,wy)*180/Math.PI-offOf());syncAim()};
-  fc.onpointerdown=e=>{x0=e.clientX;a0=aimDeg;try{fc.setPointerCapture(e.pointerId)}catch(_){}if(topView)toMap(e)};fc.onpointermove=e=>{if(x0==null)return;if(topView)toMap(e);else aimDeg=clampAim(a0+(e.clientX-x0)*.15,30);syncAim()};fc.onpointerup=fc.onpointercancel=()=>{x0=null}}}}
+  fc.onpointerdown=e=>{x0=e.clientX;a0=aimDeg;try{fc.setPointerCapture(e.pointerId)}catch(_){}if(topView)toMap(e)};fc.onpointermove=e=>{if(x0==null)return;if(topView)toMap(e);else aimDeg=clampAim(a0+(e.clientX-x0)*.15,cur.urban?40:30);syncAim()};fc.onpointerup=fc.onpointercancel=()=>{x0=null}}}}
 function motionCheck(pr){
  setTimeout(()=>{if(!motOK)P(`<div class="warn">This page isn't getting your phone's motion sensors. Open it in Safari or Chrome on your phone and allow motion access.${pr?'':' Today\'s shot is already used, sorry.'}</div><button class="main" id="bk">Back</button>`)||($('bk').onclick=()=>{token=null;home()})},900)}
 const RING='<svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>';
@@ -1170,12 +1178,12 @@ async function shoot(){phase='result';
   d=s.distance}
  // urban hole: the shot flies along your aim, off the buildings and down the street, measured to the pin round the corner
  if(cur.urban){const ce=carry,a=rad(dir),sb={...s,carry:ce,xm:1},U2=urbanPath(sb,a,cur),[X,Y]=U2.path[U2.path.length-1];
-  Object.assign(s,{path:U2.path,nFlight:U2.nFlight,walls:U2.walls,bounces:U2.bounces,ped:U2.ped,uwet:U2.water,roll:U2.roll,roof:U2.roof,offRoof:U2.offRoof});if(U2.stop&&U2.stop.holed)addDrop(s);
+  Object.assign(s,{path:U2.path,nFlight:U2.nFlight,walls:U2.walls,bounces:U2.bounces,ped:U2.ped,uwet:U2.water,roll:U2.roll,roof:U2.roof,thru:U2.thru,offRoof:U2.offRoof});if(U2.stop&&U2.stop.holed)addDrop(s);
   const[px,py]=pinXY(cur),t=rad(cur.shape.th),dx=X-px,dy=Y-py;
   Object.assign(s,{long:dx*Math.sin(t)+dy*Math.cos(t),side:dx*Math.cos(t)-dy*Math.sin(t),distance:Math.hypot(dx,dy),aim:aimDeg,dir,ce,X,Y,xm:1,hitT:null,hitZ:0,hitB:false,water:!!U2.water});
   d=s.distance}
  beep(220,.15,.25);buzz(40);$('big').style.fontSize='';$('big').innerHTML=`${cn}`;$('sub').textContent=`Swing ${Math.round(Math.min(p/.85,1.05)*100)}%`;
- const verdict=s.ped?'Hit a pedestrian!':s.roof?'Stuck on the roof':s.offRoof&&d>=.6&&d<13.5?'Off the roof and on!':s.walls&&d>=13.5?'Off the wall':s.walls&&d>=.6?'Off the wall and on!':s.hitB?'Hit a building':s.hitT?'Hit the trees':s.tree&&!s.water&&d>=3?'Hit a tree':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':(cur.gx!=null&&s.X!=null?holeSurf(s.X,s.Y)=='green':d<13.5)?'On the green':d<25?'Missed the green':'Way off';
+ const verdict=s.ped?'Hit a pedestrian!':s.thru&&!s.water&&d>=.6?(d<13.5?'Through the arch and on!':'Through the arch!'):s.roof?'Stuck on the roof':s.offRoof&&d>=.6&&d<13.5?'Off the roof and on!':s.walls&&d>=13.5?'Off the wall':s.walls&&d>=.6?'Off the wall and on!':s.hitB?'Hit a building':s.hitT?'Hit the trees':s.tree&&!s.water&&d>=3?'Hit a tree':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':(cur.gx!=null&&s.X!=null?holeSurf(s.X,s.Y)=='green':d<13.5)?'On the green':d<25?'Missed the green':'Way off';
  const reveal=()=>{$('big').innerHTML=s.water?'Splash!':d<.6?'Ace!':`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · ${s.tree?'hit a tree':`carried ${U(carry)}`}${s.roll>=1?` · rolled ${U(s.roll)}`:s.roll<=-1?` · spun back ${U(-s.roll)}`:''} · swing ${Math.round(Math.min(p/.85,1.05)*100)}%`};
  if(view)LSset('dp_swing_view',JSON.stringify(view));
  if(mode=='range'){if(look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.05)*100)}%`);await new Promise(r=>setTimeout(r,700))}else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s)}reveal();return rangeResult(s,NEW?SA:null,view)}
@@ -1461,7 +1469,7 @@ function cityBits(c,M,sc,s,k){const poly=(ps,col)=>{c.fillStyle=col;c.beginPath(
  for(const p of cur.parks||[]){poly(bldCorners(p),'#6a9550');poly(bldCorners({...p,hw:p.hw-.6,hd:p.hd-.6}),'#3f6b35');poly(bldCorners({...p,hw:p.hw-1.3,hd:p.hd-1.3}),'#73a058')}
  for(const b of cur.blds||[])if(!b.unseen)poly(bldShadow(b),'rgba(22,46,48,.26)');
  for(const d of cur.deco||[])if(d.dtree){const v=M(d.x,d.y),r=Math.max(2,d.r*sc);c.fillStyle='#3f7531';c.beginPath();c.arc(v[0],v[1],r,0,7);c.fill();c.fillStyle='#6fa84c';c.beginPath();c.arc(v[0]-r*.25,v[1]-r*.25,r*.55,0,7);c.fill()}
- for(const b of cur.blds||[]){if(b.unseen)continue;const B=bldCorners(b);poly(B,day(b.lm?'#f0e2b8':b.col,1.05));c.strokeStyle='rgba(0,0,0,.18)';c.lineWidth=1;c.beginPath();B.forEach(([x,y],i)=>{const v=M(x,y);i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.closePath();c.stroke();}
+ for(const b of cur.blds||[]){if(b.unseen)continue;const B=bldCorners(b);poly(B,day(b.lm?'#f0e2b8':b.col,1.05));if(b.gap)poly(bldCorners({...b,hw:b.gap[0]}),'#8d8878');c.strokeStyle='rgba(0,0,0,.18)';c.lineWidth=1;c.beginPath();B.forEach(([x,y],i)=>{const v=M(x,y);i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.closePath();c.stroke();}
  // landmark names go on last, so no roof covers them
  for(const b of cur.blds||[])if(b.lm){const v=M(b.x,b.y),n=b.name.replace(/^the /,'');c.font='800 10px Archivo,sans-serif';c.textAlign='center';c.lineWidth=3;c.lineJoin='round';c.strokeStyle='rgba(8,30,20,.85)';c.strokeText(n,v[0],v[1]+3);c.fillStyle='#ffd23f';c.fillText(n,v[0],v[1]+3);c.textAlign='left'}
  for(const p of cur.peds||[]){const v=M(p.x,p.y),dn=pedDown(s,k,p);c.fillStyle=dn?'#ff4250':p.shirt;c.beginPath();c.arc(v[0],v[1],dn?3.4:2.4,0,7);c.fill();c.strokeStyle='rgba(0,0,0,.4)';c.lineWidth=1;c.stroke()}}
@@ -1633,7 +1641,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
    gap=(b,x,y)=>{const dx=x-b.x,dy=y-b.y,z=b.sc||1;return Math.hypot(Math.max(0,Math.abs(dx*b.tx+dy*b.ty)-b.hd*z),Math.max(0,Math.abs(dx*b.nx+dy*b.ny)-b.hw*z))},
    // how solid to draw a block: faint if it's in the way, and gone altogether as the camera goes through or right past it
    solidity=b=>{const bh=b.lm?((LMK[b.lm]&&LMK[b.lm].h)||b.h)*(b.sc||1):b.h,g=gap(b,CX,CY),near=k>0&&bh>CH-4?Math.max(0,Math.min(1,(g-6)/22)):1;let a=near;
-    if(k>0||!b.corner)for(let i=1;i<24;i++){const t=i/24;if(CH+(FZ-CH)*t<bh&&gap(b,CX+(F[0]-CX)*t,CY+(F[1]-CY)*t)<1){a=.25*near;break}}
+    if(k>0||!b.corner)for(let i=1;i<24;i++){const t=i/24;const sx=CX+(F[0]-CX)*t,sy=CY+(F[1]-CY)*t,sz=CH+(FZ-CH)*t;if(sz<bh&&gap(b,sx,sy)<1&&!inGap(b,sx,sy,sz)){a=.25*near;break}}
     if(k>0&&k<1&&b.see!=null)a=b.see+(a-b.see)*.14;b.see=a;return a};
   (cur.sky||[]).forEach(b=>drawLandmark(c,pr,b,CH));if(U3)for(const p of cur.parks||[]){quad(bldCorners(p),'#6a9550');quad(bldCorners({...p,hw:p.hw-1.4,hd:p.hd-1.4}),'#73a058')}if(U3)bldShadows(c,pr,(cur.blds||[]).filter(b=>!b.unseen));(cur.trees||[]).slice().sort((a,b)=>b.y-a.y).forEach(tree);NEARY=U3&&!cam?camY+1.7:-1e9;[...(cur.blds||[]),...(cur.peds||[]),...(cur.deco||[]),...(cur.parks||[])].map(b=>[vw(b.x,b.y)[1],b]).sort((a,b)=>b[0]-a[0]).forEach(([,b])=>{if(b.ped)return drawPed(c,pr,b,pedDown(s,k,b));if(b.lamp)return drawLamp(c,pr,b);if(b.park)return drawPark(c,pr,b,CH);if(b.bollard)return drawBollard(c,pr,b);if(b.wall)return drawSolid(c,pr,b,b.parts,CH);if(b.dtree)return drawDTree(c,pr,b);if(b.unseen)return;const so=U3&&!cam?solidity(b):1;if(so<.02)return;const ga=c.globalAlpha;c.globalAlpha=ga*so;drawBld(c,pr,b,CH);c.globalAlpha=ga});NEARY=-1e9}
  if(!SH)sideTrees(c,W,pr,camY);
