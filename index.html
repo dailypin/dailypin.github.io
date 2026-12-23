@@ -1248,7 +1248,7 @@ function address(i){club=i;const RG=mode=='range';if(RG){cur.pin=Math.round(bag(
  if(!calib){$('hs').onclick=()=>{if(phase=='address'||phase=='ready')howTo()};if(LS('dp_howto')!='off'&&!cur.putt)howTo()}}
 // tester modes (nothing is saved there) and test copies: hit it without swinging. A dead straight swing at full power along your aim, or a putt at the power you picked
 let autoHit=false;
-const canPerfect=()=>TESTCOPY||practice&&['odd','urban','par4','par5'].includes(mode);
+const canPerfect=()=>TESTCOPY||practice&&!!mode&&mode!='range';
 function perfect(){if(phase=='result'||!canPerfect())return;closeHow();if(cur.putt)return puttGo();sw={t:1,peak:6+.85*19,gpk:0,yaw:0,ia:0,ib:0,ig:0,lpk:0,atPk:[0,0,0]};autoHit=true;shoot()}
 /* how-to-swing pop-up: the game waits (phase 'howto') until it's closed, so the ring can't fill while someone is reading */
 let howStop=null;
