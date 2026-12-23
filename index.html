@@ -265,7 +265,7 @@ function bindPow(){const d=$('pwd');if(!d)return;const set=v=>{puttPow=Math.max(
  d.onkeydown=e=>{const k={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(k){e.preventDefault();set(puttPow+k)}};
  for(const[id,k]of[['pwu',1],['pwn',-1]]){const b=$(id);let t=0;const stop=()=>clearTimeout(t),hold=()=>{if(!b.isConnected)return;set(puttPow+k);t=setTimeout(hold,45)};b.onpointerdown=()=>{stop();set(puttPow+k);t=setTimeout(hold,400)};b.onpointerup=b.onpointercancel=b.onpointerleave=stop;b.oncontextmenu=e=>e.preventDefault();b.onclick=e=>{if(!e.detail)set(puttPow+k)}}}
 function puttScreen(){const n=cur.lh.shots+1-cur.lh.par,f=n==0?'par':longName(cur.lh.shots+1,cur.lh.par).replace('!','').toLowerCase();
- fullPage({aim:true,info:`<div id="msg">Putt for ${n>3?cur.lh.shots+1:f}</div><p>Testing, not saved. ${tiltTxt()} Slide the power, aim, then swing.</p>`,acts:'<button class="main" id="ptg">Putt</button>',back:leaveShot});bindPow();$('ptg').onclick=()=>address(0)}
+ fullPage({aim:true,info:`<div id="msg">Putt for ${n>3?cur.lh.shots+1:f}</div><p>Testing, not saved. ${tiltTxt()} Arrows point downhill: blue is gentle, red is steep.</p>`,acts:'<button class="main" id="ptg">Putt</button>',back:leaveShot});bindPow();$('ptg').onclick=()=>address(0)}
 // has the putter been through? True as the stroke comes back past the ball, or when the phone settles after moving
 function strokeDone(o,r,l,dt){const g=r?Math.hypot(...r):l*25;o.t=(o.t||0)+(o.B?dt:0);if(!o.B){if(g>25){o.B=[0,0,0];o.n=0;o.still=0}else return false}
  if(r){const L=Math.hypot(...o.B);if(!o.back&&L>3&&(r[0]*o.B[0]+r[1]*o.B[1]+r[2]*o.B[2])/L<-15)o.back=o.B.map(v=>v/L);o.B=o.B.map((v,i)=>v+r[i]*dt);
@@ -1222,7 +1222,7 @@ function deleteView(){away();P(`<div id="msg">Delete your account?</div><p style
   for(const k of['dp_tok','dp_prac'])try{localStorage.removeItem(k)}catch(e){}
   user=profile=mine=null;token=pending=null;league=null;leagues=[];LSset('dp_league','');flash='<div class="good">Your account and all your scores have been deleted.</div>';home()}}
 /* playing */
-async function begin(pr){practice=pr;if(!pr)psw=false;loftLv=0;spinLv=0;cur=pr&&psw?{...TODAY,wind:[0,0],ghost:1}:pr?(mode=='range'?{pin:rangeT()[2],wind:[0,0],range:1,noFlag:1}:mode=='odd'?(k=>dress(oddCourse(k),k))('o'+Math.random()):mode=='urban'?urbanCourse('u'+Math.random()):isLong()?(LH=longHole(+mode[3]),longView()):(k=>dress(course(k),k))('p'+Math.random())):TODAY;aimDeg=cur.aim0||-offOf();await askMotion();clubs();if(!TESTCOPY)motionCheck(pr)}
+async function begin(pr){practice=pr;if(!pr)psw=false;loftLv=0;spinLv=0;cur=pr&&psw?{...TODAY,wind:[0,0],ghost:1}:pr?(mode=='range'?{pin:rangeT()[2],wind:[0,0],range:1,noFlag:1}:mode=='odd'?(k=>dress(oddCourse(k),k))('o'+Math.random()):mode=='urban'?urbanCourse('u'+Math.random()):isLong()?(LH=longHole(+mode[3]),longView()):(k=>dress(course(k),k))('p'+Math.random())):TODAY;aimDeg=cur.aim0||-offOf();await askMotion();clubs();if(!canPerfect())motionCheck(pr)}
 // pick a club (and aim) for the current hole. Back leaves the hole; a started daily shot stays open to carry on
 function clubs(){const pr=practice;phase='idle';closeHow();if(cur.range){cur.noFlag=1;cur.pin=rangeT()[2]}header();away();viewTag='clubs';if(cur.putt)return puttScreen();
  const RG=mode=='range';
@@ -1240,15 +1240,16 @@ let tapped=false;
 function address(i){club=i;const RG=mode=='range';if(RG){cur.pin=Math.round(bag()[i][1]);cur.noFlag=0;header()}phase='ready';tapped=false;steady=0;
  if(look3D()&&!calib)fullPage({zoom:false,aim:RG,info:`<div class="fst">${bag()[i][0]}</div><p>${RG?'Drag to aim if you want. ':''}${cur.putt?`${puttPow}% power, ${aimTxt().toLowerCase()}. Tap the circle, hold still, then make a putting stroke: back and through.`:'Grip the phone like a club. Tap the circle, hold still, and when the ring fills, swing.'}</p>`,more:`<div id="fsr"><div class="in" id="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<div id="msg" role="status">Tap to start</div></div></div>`,acts:cur.putt?'<button class="alt" id="hs" hidden></button><button class="alt" id="ab">Change aim or power</button>':'<button class="alt" id="hs">How do I swing?</button><button class="alt" id="ab">Change club</button>'});
  else P(`<div id="msg">${bag()[i][0]}</div>${RG?holePreview():''}<p style="text-align:center">${RG?'Drag to aim if you want. ':''}Grip the phone like a club, tap the circle, then hold still.</p><div id="rdy" class="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<b>Tap to start</b></div>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}<button id="ab">${calib?'Cancel':'Change club'}</button>`);away();$('ab').onclick=()=>{if(calib){calib=null;phase='idle';home()}else clubs()};
- if(TESTCOPY&&!calib){$('ab').insertAdjacentHTML('beforebegin',`<button class="main" id="pf">Perfect ${cur.putt?'putt':'shot'}</button>`);$('pf').onclick=perfect}
+ if(canPerfect()&&!calib){$('ab').insertAdjacentHTML('beforebegin',`<button class="main" id="pf">Perfect ${cur.putt?'putt':'shot'}</button>`);$('pf').onclick=perfect}
  // tap the circle to start the hold-still timer
  const go=()=>{if(phase!='ready')return;tapped=true;phase='address';steady=0;const r=$('rdy'),m=$('msg');if(m&&m.closest('#fsr'))m.textContent='Hold still';const b=r&&r.querySelector('b');if(b)b.textContent='Hold still';if(r){r.removeAttribute('role');r.removeAttribute('tabindex');r.classList.add('on')}};
  $('rdy').onclick=go;$('rdy').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();go()}};
  if(mode=='range')aimDrag();
  if(!calib){$('hs').onclick=()=>{if(phase=='address'||phase=='ready')howTo()};if(LS('dp_howto')!='off'&&!cur.putt)howTo()}}
-// test copies only: hit it without swinging. A dead straight swing at full power along your aim, or a putt at the power you picked
+// tester modes (nothing is saved there) and test copies: hit it without swinging. A dead straight swing at full power along your aim, or a putt at the power you picked
 let autoHit=false;
-function perfect(){if(phase=='result')return;closeHow();if(cur.putt)return puttGo();sw={t:1,peak:6+.85*19,gpk:0,yaw:0,ia:0,ib:0,ig:0,lpk:0,atPk:[0,0,0]};autoHit=true;shoot()}
+const canPerfect=()=>TESTCOPY||practice&&['odd','urban','par4','par5'].includes(mode);
+function perfect(){if(phase=='result'||!canPerfect())return;closeHow();if(cur.putt)return puttGo();sw={t:1,peak:6+.85*19,gpk:0,yaw:0,ia:0,ib:0,ig:0,lpk:0,atPk:[0,0,0]};autoHit=true;shoot()}
 /* how-to-swing pop-up: the game waits (phase 'howto') until it's closed, so the ring can't fill while someone is reading */
 let howStop=null;
 function closeHow(){const o=$('how');if(howStop){howStop();howStop=null}if(o)o.remove()}
@@ -1703,11 +1704,14 @@ function windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm){if(ws<.5)return;const ux=wc/ws
   const g=c.createLinearGradient(P[0][0],P[0][1],P[P.length-1][0],P[P.length-1][1]+.01);g.addColorStop(0,`rgba(255,255,255,${al.toFixed(3)})`);g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.beginPath();[...A,...B].forEach((p,j)=>j?c.lineTo(...p):c.moveTo(...p));c.fill()}}
 // the path up to time k, ending part-way between two stored points, so the ball glides
 const pathTo=(P,k)=>{const e=Math.max(1,Math.min(1,k)*(P.length-1)),a=Math.floor(e),f=e-a,o=P.slice(0,a+1);if(f>.001&&a+1<P.length)o.push(P[a].map((v,j)=>v+(P[a+1][j]-v)*f));return o};
-// little chevrons that drift downhill, each the way the green falls at that spot: brighter and faster where it's steeper
-function tiltArrows(c,pr,tm){const[mx,my]=greenMid();c.lineCap='round';c.lineJoin='round';
- for(let i=-6;i<=6;i++)for(let j=-6;j<=6;j++){const x0=mx+(i+(j&1)*.5)*2,y0=cur.pin+my+j*2,r=Math.hypot(x0-mx,y0-cur.pin-my);if(r>12.2)continue;const[gx,gy]=slopeAt(x0,y0),g=Math.hypot(gx,gy);if(g<.03)continue;
-  const ux=gx/g,uy=gy/g,ph=((tm*(.25+g*2.2)+i*.37+j*.61)%1+1)%1,x=x0+ux*(ph-.5)*1.5,y=y0+uy*(ph-.5)*1.5,L=.2+Math.min(.22,g*.7),w=L*.75,at=(a,b)=>pr(a,b,moundAt(a,b)+.01),p=at(x+ux*L,y+uy*L),l=at(x-uy*w,y+ux*w),q=at(x+uy*w,y-ux*w);if(!p||!l||!q)continue;
-  c.strokeStyle=`rgba(255,255,255,${(Math.min(1,(12.2-r)/2)*Math.min(1,Math.sin(Math.PI*ph)*1.5)*Math.min(.9,.2+g*2.6)).toFixed(3)})`;c.lineWidth=Math.max(1.1,Math.min(3,p[2]*.045));c.beginPath();c.moveTo(l[0],l[1]);c.lineTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.stroke()}}
+// small arrows on an even grid, each pointing the way the green falls there. Cold blue is gentle, through yellow, to hot red where it's steep.
+// They all pulse downhill together, and thin out into the distance so they don't pile up
+const HEAT=[[110,200,255],[190,235,255],[255,214,70],[255,140,50],[255,70,60]],heat=g=>{const v=Math.min(.999,Math.max(0,(g-.04)/.5))*4,i=Math.floor(v);return HEAT[i].map((a,k)=>Math.round(a+(HEAT[i+1][k]-a)*(v-i)))};
+function tiltArrows(c,pr,tm){const[mx,my]=greenMid(),ph=(tm*.45)%1,sl=(ph-.5)*.5,fd=.55+.45*Math.sin(Math.PI*ph);
+ for(let j=-6;j<=6;j++){const y0=cur.pin+my+j*1.9,m=pr(mx,y0,0),far=!m||m[2]<30;if(far&&j&1)continue;
+  for(let i=-6;i<=6;i++){if(far&&i&1)continue;const x0=mx+i*1.9,r=Math.hypot(x0-mx,y0-cur.pin-my);if(r>12||Math.hypot(x0,y0-cur.pin)<.8||Math.hypot(x0,y0)<.8)continue;const[gx,gy]=slopeAt(x0,y0),g=Math.hypot(gx,gy);if(g<.05)continue;
+   const ux=gx/g,uy=gy/g,x=x0+ux*sl,y=y0+uy*sl,z=Math.max(1,34/((m||[0,0,34])[2])),L=.32*z,w=.27*z,at=(a,b)=>pr(x+ux*a-uy*b,y+uy*a+ux*b,moundAt(x+ux*a-uy*b,y+uy*a+ux*b)+.01),q=[at(L,0),at(-L*.8,w),at(-L*.4,0),at(-L*.8,-w)];if(q.some(v=>!v))continue;
+   c.fillStyle=`rgba(${heat(g)},${(Math.min(1,(12-r)/1.5)*fd*.9).toFixed(3)})`;c.beginPath();q.forEach((v,k)=>k?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()}}}
 const pinH=()=>Math.min(2.6,cur.pin*.13);
 function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=full&&cv.id==='fc',dp=FS?Math.min(2,devicePixelRatio||1):devicePixelRatio||1;if(!W)return;if(cv.width!=Math.round(W*dp)||cv.height!=Math.round(H*dp)){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp)}
  const mixE=(a,b)=>a+(b-a)*e,c=cv.getContext('2d');c.setTransform(dp,0,0,dp,0,0);const SH=cur.shape,hz=FS?fsHzNow():H*(D3?.36:.4),f=FS?Math.min(W*1.25,H*.75):W*1.25,PU=D3&&!!cur.putt,TU=PU?moundAt(0,0):D3&&!SH&&cur.teeUp||0,BS=PU?.2:1,CH=PU?1.5+pinH()+TU:SH?18+8*ease2((camY+40)/100):D3?14+TU*(1-ease2((camY+40)/75)):12,pin=cur.pin,[PX,PY]=SH?pinXY(cur):[0,pin],EL=SH?SH.el:PU?moundAt(0,pin):0;
