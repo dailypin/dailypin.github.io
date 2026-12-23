@@ -754,6 +754,7 @@ const recPush=(e,lin)=>{const g=e.accelerationIncludingGravity,a=e.acceleration,
 const swingRead=()=>{if(!window.SwingLab)return{error:'The swing maths didn\'t load. Reload the page and try again.'};
  const rec={v:1,hand:myHand(),tArm:swArmT,tEnd:mbuf.length?mbuf[mbuf.length-1].t:0,at:new Date().toISOString(),ua:navigator.userAgent,samples:mbuf.filter(x=>x.t>=swArmT-600)};
  try{const A=SwingLab.analyze(rec,{hand:rec.hand});A.rec=rec;return A}catch(e){return{error:'Couldn\'t follow that swing.'}}};
+const perfectRead=()=>{try{const hand=myHand(),rec={...SwingLab.makeSwing({hand,path:0,faceToPath:0}),hand,at:new Date().toISOString(),ua:navigator.userAgent},A=SwingLab.analyze(rec,{hand});A.rec=rec;return A}catch(e){return{error:'Couldn\'t make that swing.'}}};
 // today's shot's swing, kept on this phone (the server only keeps where the ball finished)
 const daySwing=()=>{try{const v=JSON.parse(LS('dp_swing_day'+LK())||'null');return v&&v.day==DAY?v:null}catch(e){return null}};
 // the full swing analysis (the swing lab page, without its test controls) over the game. view: the swing to show
@@ -1208,7 +1209,7 @@ function deleteView(){away();P(`<div id="msg">Delete your account?</div><p style
   for(const k of['dp_tok','dp_prac'])try{localStorage.removeItem(k)}catch(e){}
   user=profile=mine=null;token=pending=null;league=null;leagues=[];LSset('dp_league','');flash='<div class="good">Your account and all your scores have been deleted.</div>';home()}}
 /* playing */
-async function begin(pr){practice=pr;if(!pr)psw=false;loftLv=0;spinLv=0;cur=pr&&psw?{...TODAY,wind:[0,0],ghost:1}:pr?(mode=='range'?{pin:rangeT()[2],wind:[0,0],range:1,noFlag:1}:mode=='odd'?(k=>dress(oddCourse(k),k))('o'+Math.random()):mode=='urban'?urbanCourse('u'+Math.random()):isLong()?(LH=longHole(+mode[3]),longView()):(k=>dress(course(k),k))('p'+Math.random())):TODAY;aimDeg=cur.aim0||-offOf();await askMotion();clubs();motionCheck(pr)}
+async function begin(pr){practice=pr;if(!pr)psw=false;loftLv=0;spinLv=0;cur=pr&&psw?{...TODAY,wind:[0,0],ghost:1}:pr?(mode=='range'?{pin:rangeT()[2],wind:[0,0],range:1,noFlag:1}:mode=='odd'?(k=>dress(oddCourse(k),k))('o'+Math.random()):mode=='urban'?urbanCourse('u'+Math.random()):isLong()?(LH=longHole(+mode[3]),longView()):(k=>dress(course(k),k))('p'+Math.random())):TODAY;aimDeg=cur.aim0||-offOf();await askMotion();clubs();if(!TESTCOPY)motionCheck(pr)}
 // pick a club (and aim) for the current hole. Back leaves the hole; a started daily shot stays open to carry on
 function clubs(){const pr=practice;phase='idle';closeHow();if(cur.range){cur.noFlag=1;cur.pin=rangeT()[2]}header();away();viewTag='clubs';if(cur.putt)return puttScreen();
  const RG=mode=='range';
@@ -1226,11 +1227,15 @@ let tapped=false;
 function address(i){club=i;const RG=mode=='range';if(RG){cur.pin=Math.round(bag()[i][1]);cur.noFlag=0;header()}phase='ready';tapped=false;steady=0;
  if(look3D()&&!calib)fullPage({zoom:false,aim:RG,info:`<div class="fst">${bag()[i][0]}</div><p>${RG?'Drag to aim if you want. ':''}${cur.putt?`${FT(puttPow*pStep())} of power, ${aimTxt().toLowerCase()}. Tap the circle, hold still, then make a putting stroke: back and through.`:'Grip the phone like a club. Tap the circle, hold still, and when the ring fills, swing.'}</p>`,more:`<div id="fsr"><div class="in" id="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<div id="msg" role="status">Tap to start</div></div></div>`,acts:cur.putt?'<button class="alt" id="hs" hidden></button><button class="alt" id="ab">Change aim or power</button>':'<button class="alt" id="hs">How do I swing?</button><button class="alt" id="ab">Change club</button>'});
  else P(`<div id="msg">${bag()[i][0]}</div>${RG?holePreview():''}<p style="text-align:center">${RG?'Drag to aim if you want. ':''}Grip the phone like a club, tap the circle, then hold still.</p><div id="rdy" class="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<b>Tap to start</b></div>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}<button id="ab">${calib?'Cancel':'Change club'}</button>`);away();$('ab').onclick=()=>{if(calib){calib=null;phase='idle';home()}else clubs()};
+ if(TESTCOPY&&!calib){$('ab').insertAdjacentHTML('beforebegin',`<button class="main" id="pf">Perfect ${cur.putt?'putt':'shot'}</button>`);$('pf').onclick=perfect}
  // tap the circle to start the hold-still timer
  const go=()=>{if(phase!='ready')return;tapped=true;phase='address';steady=0;const r=$('rdy'),m=$('msg');if(m&&m.closest('#fsr'))m.textContent='Hold still';const b=r&&r.querySelector('b');if(b)b.textContent='Hold still';if(r){r.removeAttribute('role');r.removeAttribute('tabindex');r.classList.add('on')}};
  $('rdy').onclick=go;$('rdy').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();go()}};
  if(mode=='range')aimDrag();
  if(!calib){$('hs').onclick=()=>{if(phase=='address'||phase=='ready')howTo()};if(LS('dp_howto')!='off'&&!cur.putt)howTo()}}
+// test copies only: hit it without swinging. A dead straight swing at full power along your aim, or a putt at the power you picked
+let autoHit=false;
+function perfect(){if(phase=='result')return;closeHow();if(cur.putt)return puttGo();sw={t:1,peak:6+.85*19,gpk:0,yaw:0,ia:0,ib:0,ig:0,lpk:0,atPk:[0,0,0]};autoHit=true;shoot()}
 /* how-to-swing pop-up: the game waits (phase 'howto') until it's closed, so the ring can't fill while someone is reading */
 let howStop=null;
 function closeHow(){const o=$('how');if(howStop){howStop();howStop=null}if(o)o.remove()}
@@ -1247,14 +1252,14 @@ async function shoot(){phase='result';
   const a=calib.reduce((x,c)=>x+c.a,0)/3,g=calib.reduce((x,c)=>x+c.g,0)/3;try{localStorage.setItem('swing_cal',JSON.stringify({a:Math.max(a,8),g:Math.max(g,200)}))}catch(e){}
   calib=null;phase='idle';P(`<div id="msg">Swing calibrated</div><p style="text-align:center">A swing like those now hits each club its full distance. Swing softer to hit it shorter, harder and it may spray.</p><button class="main" id="bk">Done</button>`);$('bk').onclick=home;return}
  // hold the finish for a moment, then read the whole swing
- {const m=$('msg');if(m)m.textContent='Hold your finish…';await new Promise(r=>setTimeout(r,700))}
- const SA=swingRead(),NEW=!SA.error;
+ const PF=autoHit;autoHit=false;if(!PF){const m=$('msg');if(m)m.textContent='Hold your finish…';await new Promise(r=>setTimeout(r,700))}
+ const SA=PF?perfectRead():swingRead(),NEW=!SA.error;
  if(mode=='range'&&!NEW){P(`<div id="msg">Couldn't read that swing</div><p style="text-align:center">${esc(SA.error)}</p><p class="note" style="text-align:center">That one didn't use a range ball.</p><button class="main" id="ag">Try again</button><button id="bk">Leave the range</button>`);$('ag').onclick=()=>address(club);$('bk').onclick=home;return}
  if(mode=='range')rangeBump();
  const[cn,cd]=bag()[club],w=cur.wind,p=swingPower(sw),eff=Math.min(p/.85,1.05),over=Math.max(0,p-1);
  // ball flight height: low punches under the wind and carries a bit less, high balloons in it
  const L=loftLv/2,hm=L<0?1+.55*L:1+.6*L,wm=L<0?1+.5*L:1+.4*L,cm=1-(L<0?.08*-L:.04*L);
- const carry1=cd*lieK()*Math.pow(eff,.9)*(1+w[0]*.012*wm)*cm*(1+(Math.random()*2-1)*.03),carry=carry1+dropGain(carry1,hm);
+ const carry1=cd*lieK()*Math.pow(eff,.9)*(1+w[0]*.012*wm)*cm*(PF?1:1+(Math.random()*2-1)*.03),carry=carry1+dropGain(carry1,hm);
  // new swing: start line and curve from your path and face at impact. If the swing couldn't be followed, the old twist reading
  const S=NEW?SwingLab.shot(SA,cd,SWING_TUNE):null,start=NEW?S.start:0,dir=aimDeg+start,
   face=NEW?S.faceToPath:Math.max(-5,Math.min(5,sw.atPk[2]*.045+(Math.random()*2-1)*(1+over*5))),
