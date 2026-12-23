@@ -348,7 +348,7 @@ const inGap=(b,x,y,z)=>{if(!b.gap)return false;const k=b.sc||1;return Math.abs((
 const inBld=(b,x,y,z)=>{const dx=x-b.x,dy=y-b.y,k=b.sc||1;return !inGap(b,x,y,z)&&z<b.h*k&&Math.abs(dx*b.tx+dy*b.ty)<b.hd*k&&Math.abs(dx*b.nx+dy*b.ny)<b.hw*k};
 /* urban bounce: after the flight the ball skips along the street, kicks off walls and checks up on the green.
    Returns the whole path in world metres [x, y, height], the flight first. */
-function urbanPath(sb,a,c){const T=(3.2+sb.carry/90)*Math.sqrt(sb.lh||1),P=[],du=1/120,B=c.blds||[],[px,py]=pinXY(c),PD=c.peds||[];
+function urbanPath(sb,a,c){const T=airT(sb.carry)*Math.sqrt(sb.lh||1),P=[],du=1/120,B=c.blds||[],[px,py]=pinXY(c),PD=c.peds||[];
  // which person (if any) the ball touches between p and q: within half a metre of them and below head height
  const pedHit=(p,q)=>{const dx=q[0]-p[0],dy=q[1]-p[1],L2=dx*dx+dy*dy||1e-9;for(let i=0;i<PD.length;i++){const d=PD[i],t=Math.max(0,Math.min(1,((d.x-p[0])*dx+(d.y-p[1])*dy)/L2)),
   x=p[0]+dx*t,y=p[1]+dy*t,z=p[2]+(q[2]-p[2])*t;if(z<1.8&&Math.hypot(x-d.x,y-d.y)<.7)return i}return-1};
@@ -645,7 +645,7 @@ const inLake=(x,y)=>{let k=false;for(let i=0,j=LAKE.length-1;i<LAKE.length;j=i++
 /* a raised tee: flat on top, then a bank down to the level of the hole by about 30 m out. The land shader's mound draws this same bank.
    The ball starts teeUp metres up, so it flies a little further: about as far again as the drop, as it comes down at roughly 45 degrees */
 const teeBank=(x,y)=>{const u=cur.teeUp||0;if(!u)return 0;const a=Math.max(0,Math.abs(x)-6),b=Math.max(0,Math.abs(y+1)-9),t=Math.min(1,Math.max(0,(Math.hypot(a,b)-1)/21));return u*(1-t*t*(3-2*t))};
-const dropGain=(carry,lh=1)=>{const u=cur.teeUp||0;return u&&carry>0?u*.85*carry/(4.6*Math.min(34,6+carry*.14)*lh):0};
+const dropGain=(carry,lh=1)=>{const u=cur.teeUp||0;return u&&carry>0?u*.85*carry/(4.6*apexOf(carry)*lh):0};
 let realTreeList=null;
 function realTrees(){if(realTreeList)return realTreeList;const P=cur.pin,r=rngFrom('thorneypark7');return realTreeList=REAL_TREES.map(([x,y,h,s])=>[x,P+y,h*(.92+r()*.16),Math.floor(r()*3),!!s]).filter(t=>t[1]>4||Math.abs(t[0])>7)}
 /* urban days from the generator: from URBAN_FROM, about 1 day in 10 is played round a city. Only days whose pin is 120 m or more
@@ -1335,7 +1335,7 @@ function holeSurf(x,y){const c=cur,P=c.pin;if(c.range)return'fairway';if(inWater
  const[m,w]=fairwayShape().at(y);return Math.abs(x-m)<w?'fairway':'rough'}
 // one bounce and roll for every hole: each kind of hole only says what surface is where (and, in the city, what the ball can hit)
 // the flight as points in metres [x, y, height], and the ball's speed as it lands (m/s)
-function flightOut(sb,a){const T=3.2+sb.carry/90,du=1/120,P=[];for(let i=0;i<=120;i++){const[lx,ly,lz]=ball3(sb,i*du);P.push([...rot(lx,ly,a),lz])}
+function flightOut(sb,a){const T=airT(sb.carry),du=1/120,P=[];for(let i=0;i<=120;i++){const[lx,ly,lz]=ball3(sb,i*du);P.push([...rot(lx,ly,a),lz])}
  const p1=P[120],p0=P[119],v=[(p1[0]-p0[0])/(du*T),(p1[1]-p0[1])/(du*T),(p1[2]-p0[2])/(du*T)-2*(cur.teeUp||0)/T],hv=Math.hypot(v[0],v[1]),cap=.85*sb.carry/T;
  if(hv>cap){v[0]*=cap/hv;v[1]*=cap/hv} // curve changes the ball's direction, not how fast it's going
  return{P,T,v,pos:[p1[0],p1[1],0]}}
@@ -1372,7 +1372,9 @@ function cupStop(){if(cur.range)return null;const C=cur.shape?pinXY(cur):[0,cur.
   m=Math.hypot(pos[0]+dx*t-C[0],pos[1]+dy*t-C[1]);if(m>CUP_R)return null;const v=Math.sqrt(L2)*30;
   return v<=CUP_V*(1-(m/CUP_R)**2)?{rest:[C[0],C[1],0],holed:true}:null}}
 const fwdOf=(c,l)=>c*Math.sqrt(1-Math.min(.5625,(l/(c||1))**2)); // how far down the start line a ball carrying c lands when it ends l to the side
-const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=fwdOf(s.carry,(s.curve||0)+(s.drift||0))*t*(1.15-.15*t),apex=Math.min(34,6+s.carry*.14)*(s.lh||1);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
+// how high a shot flies and how long it's in the air. Under 55 m (60 yd) it's a pitch or a chip, so both come right down with the distance
+const SHORT=55,apexOf=c=>c<SHORT?(6+SHORT*.14)*Math.pow(Math.max(c,1)/SHORT,1.2):Math.min(34,6+c*.14),airQ=c=>c<SHORT?Math.pow(Math.max(c,1)/SHORT,.6):1,airT=c=>(3.2+Math.max(c,SHORT)/90)*airQ(c);
+const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=fwdOf(s.carry,(s.curve||0)+(s.drift||0))*t*(1.15-.15*t),apex=apexOf(s.carry)*(s.lh||1);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
 
 /* ---- small upgrades to the current hole ---- */
 let TREES=0,D3=false;
@@ -1892,8 +1894,11 @@ const camTracks=new WeakMap(),cityCam=(s,k)=>{const P=s.path;if(!P||P.length<2)r
 const camAt=(s,k)=>{const lx=Math.abs(s.X!=null?s.X:ball3(s,1)[0]),end=cur.urban?Math.max(-30,Math.min(s.Y!=null?s.Y:s.carry,pinXY(cur)[1])*.3-40):Math.max(-30,Math.min(s.carry,cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75),c0=camStart();return c0+(Math.max(end,c0)-c0)*(e*e*(3-2*e))};
 const camStart=()=>-30;
 let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(full&&!zooming()&&zTo==zWant()&&((odd^=1)||(fsV=='x'&&fsT==1))))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
-function flyBall(s,id='fc'){flying++;const T=matchMedia('(prefers-reduced-motion: reduce)').matches?0:s.path?Math.min(cur&&cur.urban?9000:6000,3000*s.path.length/121):3000,t0=performance.now();
- return new Promise(res=>{const step=now=>{const k=T?Math.min(1,(now-t0)/T):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
+function flyBall(s,id='fc'){flying++;const T0=matchMedia('(prefers-reduced-motion: reduce)').matches?0:s.path?Math.min(cur&&cur.urban?9000:6000,3000*s.path.length/121):3000,t0=performance.now(),
+  // a short shot plays its flight quicker and its roll a little slower, so both look like real time. fl: how much of the path is flight
+  q=s.tree||!(s.carry>0)?1:airQ(s.carry),n=s.path?s.path.length:1,fl=s.path?Math.min(1,(s.nFlight||121)/n):1,ta=fl*q,tb=(1-fl)*(1+.8*(1-q)),T=T0*(ta+tb),
+  warp=u=>{const t=u*(ta+tb);return q==1?u:t<ta?t/ta*fl:Math.min(1,fl+(t-ta)/(tb||1)*(1-fl))};
+ return new Promise(res=>{const step=now=>{const k=T?warp(Math.min(1,(now-t0)/T)):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);if(s.holed)setTimeout(()=>beep(880,.18,.12),120);flying--;res()}};requestAnimationFrame(step)})}
 /* ---- leagues: private groups with their own daily shot. league is null in the open channel ---- */
 let league=null,leagues=[],leaguesOK=false,LM=null;
