@@ -10,7 +10,9 @@ const rngFrom = (str: string) => {
   return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 };
 // hand-picked days with their own pin, in metres: keep in step with HOLE_EDITS, URBAN_DAYS and REAL_DAYS in index.html
-const PINS: Record<string, number> = { "2026-12-20": 150, "2026-12-22": 146, "2026-12-23": 156 };
+const PINS: Record<string, number> = { "2026-12-20": 150, "2026-12-22": 146, "2026-12-23": 156,
+  // moon golf days: twice the usual distance
+  "2027-01-08": 340, "2027-01-17": 256, "2027-01-21": 202, "2027-03-20": 412, "2027-07-12": 358, "2027-09-05": 398, "2027-10-16": 264, "2027-12-12": 232, "2027-12-15": 354 };
 const pinFor = (day: string) => PINS[day] ?? Math.round(55 + rngFrom("pin-" + day)() * 165);
 
 Deno.serve(async (req) => {
