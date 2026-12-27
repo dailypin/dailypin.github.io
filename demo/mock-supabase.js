@@ -98,7 +98,7 @@
  const mbot=m=>{const o=mthem(m),dt=Date.now()-m.t,go=()=>{m.t=Date.now();m.updated_at=new Date().toISOString()};
   if(m.status=='pending'&&m.challenger=='u1'&&dt>2500){m.status='active';go();return}if(m.status!='active'||dt<3500)return;
   if(m.holes==1){if(mturn(m)!=o)return;let r=mr(m,o,1);if(!r)m.scores.push(r={user_id:o,hole:1,shots:0,done:false,dist:0});r.shots++;const st=[[118,'fairway','Driver'],[6.4,'green','PW'],[.9,'green','Putter'],[0,'green','Putter']][r.shots-1];r.dist=st[0];r.done=!st[0];r.state={l:st[1],c:st[2]};go();mend(m);return}
-  const h=mdone(m,o)+1;if(h>m.holes||mdone(m,'u1')<Math.floor((h-1)/3)*3)return;m.scores.push({user_id:o,hole:h,shots:3+Math.floor(Math.random()*3),done:true,dist:0,state:{b:[0,0],l:'green',p:1+Math.floor(Math.random()*2),c:'Putter',g:4}});go();mend(m)};
+  const h=mdone(m,o)+1;if(h>m.holes||mdone(m,'u1')<h-1)return;m.scores.push({user_id:o,hole:h,shots:3+Math.floor(Math.random()*3),done:true,dist:0,state:{b:[0,0],l:'green',p:1+Math.floor(Math.random()*2),c:'Putter',g:4}});go();mend(m)};
  const mfind=id=>MS.find(m=>m.id==id);
  Object.assign(RPC,{
   match_list:()=>{MS.forEach(mbot);return{data:MS.filter(m=>/pending|active|done/.test(m.status)).map(mj),error:null}},
@@ -107,8 +107,12 @@
    if(MS.some(m=>/pending|active/.test(m.status)&&mthem(m)==p.id))return err(`You already have a match with ${p.name}. Finish that one first.`);const m={id:'demo-'+nextId++,seed:uuid(),holes:a.p_holes,challenger:'u1',opponent:p.id,status:'pending',winner:null,resigned:null,scores:[],t:Date.now(),updated_at:new Date().toISOString()};MS.push(m);return{data:mj(m),error:null}},
   match_respond:a=>{const m=mfind(a.p_match);m.status=m.challenger=='u1'?'cancelled':a.p_yes?'active':'declined';m.t=Date.now();return{data:mj(m),error:null}},
   match_shot:a=>{const m=mfind(a.p_match),r=mr(m,'u1',a.p_hole),no=x=>({data:null,error:{code:'P0001',message:x}});if(!m||m.status!='active')return no('This match is over.');if((r?r.shots:0)!=a.p_from)return no('That shot has already been taken.');
-   if(mdone(m,mthem(m),Math.floor((a.p_hole-1)/3)*3)<Math.floor((a.p_hole-1)/3)*3)return no('Those holes open when you\'ve both finished the last three.');if(m.holes==1&&mturn(m)!='u1')return no('It\'s not your shot yet.');
+   if(!r&&mdone(m,mthem(m),a.p_hole-1)<a.p_hole-1)return no('That hole opens when you\'ve both finished the last one.');if(m.holes==1&&mturn(m)!='u1')return no('It\'s not your shot yet.');
    const n={user_id:'u1',hole:a.p_hole,shots:a.p_shots,done:a.p_done,dist:a.p_dist,state:a.p_state};if(r)Object.assign(r,n);else m.scores.push(n);m.t=Date.now();m.updated_at=new Date().toISOString();mend(m);return{data:mj(m),error:null}},
+  // the demo friend has no real shots, so their replay is a copy of yours on that hole
+  match_replay_save:a=>{const m=mfind(a.p_match);(m.reps=m.reps||{});(m.reps[a.p_hole]=m.reps[a.p_hole]||[]).push(JSON.parse(JSON.stringify(a.p_shot)));return{data:null,error:null}},
+  match_replays:a=>{const m=mfind(a.p_match);return{data:Object.keys((m&&m.reps)||{}).map(Number).filter(h=>{const r=mr(m,mthem(m),h),i=mr(m,'u1',h);return r&&(m.holes==1||m.status=='done'||i&&i.done)}),error:null}},
+  match_replay:a=>{const m=mfind(a.p_match);return{data:(m&&m.reps||{})[a.p_hole]||[],error:null}},
   match_resign:a=>{const m=mfind(a.p_match);m.status='done';m.resigned='u1';m.winner=mthem(m);return{data:mj(m),error:null}}});
  const user={id:'u1'};
  window.supabase={createClient:()=>({from:q,rpc:async(n,a)=>RPC[n]?RPC[n](a||{}):({data:null,error:null}),

@@ -111,7 +111,7 @@ button.opt{display:flex;flex-direction:row;align-items:center;justify-content:fl
 /* 1v1: you, the score between you, them */
 .vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;text-align:center;letter-spacing:0}.vs>span:not(.vsn){display:flex;flex-direction:column;align-items:center;gap:8px;font:800 16px/1.2 Archivo,sans-serif}.vs>span>b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vsn{font-size:clamp(46px,17vw,76px);white-space:nowrap}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.mbox{display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:20px;padding:14px}.mbox.my{border:2px solid var(--gold);padding:13px}.mbox>.k{color:var(--dim);font-size:14px;text-align:center}
+.mbox{display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:20px;padding:14px}.mwt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:15px;color:var(--dim)}.mwt button{width:auto;min-width:44px;min-height:44px;padding:6px 12px;font-size:15px}.mbox.my{border:2px solid var(--gold);padding:13px}.mbox>.k{color:var(--dim);font-size:14px;text-align:center}
 .mtabs{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:2px 16px;scrollbar-width:none}.mtabs button{flex:none;display:flex;align-items:center;gap:8px;width:auto;min-height:44px;padding:6px 14px 6px 8px;font-size:15px;border-radius:999px}.mtabs button.on{box-shadow:inset 0 0 0 2px #fff}.mtabs i{width:9px;height:9px;border-radius:50%;background:var(--gold)}.mtabs .new{padding-left:14px;color:var(--dim)}
 .mstat{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--chip);border-radius:14px;font-variant-numeric:tabular-nums;text-align:center}.mstat td{font-size:19px;font-weight:600;color:var(--dim);padding:11px 4px;width:27%}.mstat th{font-size:14px;font-weight:500;color:var(--dim);padding:11px 2px;text-align:center}.mstat td.w{color:var(--gold);font-weight:800}.mstat tr>*{text-align:center!important;border:0}.mstat tr+tr{border-top:1px solid var(--line)}.mcard tr>*{border:0}#big:has(.vs)~#sub{text-align:center}
 .mold{background:var(--chip);border-radius:14px}.mold summary{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;cursor:pointer;list-style:none;font-weight:600}.mold summary::-webkit-details-marker{display:none}.mold summary small{margin-left:auto;color:var(--dim);font-size:14px;font-weight:500}.mold summary>b{width:28px;height:28px;line-height:28px;border-radius:50%;text-align:center;font-size:14px;background:var(--line);flex:none}.mold summary>b.w{background:var(--gold);color:#0d2a1a}
@@ -305,7 +305,7 @@ function longView(){const H=LH,[bx,by]=H.ball,D=Math.hypot(H.pin[0]-bx,H.pin[1]-
  const open=p=>[.1,.2,.3,.4,.5,.6,.7,.8,.9].every(t=>L.some(z=>Math.hypot(z[0]-p[0]*t,z[1]-p[1]*t)<10+(H.lie=='pave'?6*(1-t):0))),bent=CT&&D>(H.lie=='pave'?50:115)&&(H.par>3||H.lie!='tee')&&!open([0,D]);
  if(D>reach+12||bent){let b=null;for(const p of L)if(p[1]>0&&Math.hypot(...p)<=reach&&(!sea||sea(...p)[1]>7)&&(!CT||open(p)))b=p;
   if(!b&&CT){let i=0;L.forEach((p,j)=>{if(Math.hypot(...p)<Math.hypot(...L[i]))i=j});while(i<n&&Math.hypot(...L[i])<40)i++;b=L[i]} // no clear line up the street: a short one round the corner
-  if(b){const m=CT&&look3D()?90:40;c.aim0=Math.max(-m,Math.min(m,Math.round(Math.atan2(b[0],b[1])*180/Math.PI)))};if(b&&CT)c.lay=Math.max(20,Math.hypot(...b)*.83)}
+  if(b){const m=look3D()?90:40;c.aim0=Math.max(-m,Math.min(m,Math.round(Math.atan2(b[0],b[1])*180/Math.PI)))};if(b&&CT)c.lay=Math.max(20,Math.hypot(...b)*.83)}
  // a hill: the tee is raised for the first shot only, and the climb is on the shot up to the green
  if(H.teeUp&&H.lie=='tee')c.teeUp=H.teeUp;if(H.climb&&D>85&&D<235)c.climb=H.climb;
  c.path=L;
@@ -350,10 +350,10 @@ function strokeDone(o,r,l,dt){const g=r?Math.hypot(...r):l*25;o.t=(o.t||0)+(o.B?
  if(r){const L=Math.hypot(...o.B);if(!o.back&&L>3&&(r[0]*o.B[0]+r[1]*o.B[1]+r[2]*o.B[2])/L<-15)o.back=o.B.map(v=>v/L);o.B=o.B.map((v,i)=>v+r[i]*dt);
   if(o.back&&o.B[0]*o.back[0]+o.B[1]*o.back[1]+o.B[2]*o.back[2]<=0)return true}
  o.still=g<12?o.still+dt:0;if(o.still>.45){if(r&&Math.hypot(...o.B)<3&&!o.back&&o.t<.8){o.B=null;o.t=0;return false}return true}return o.t>3}
-async function puttGo(){phase='result';const a=rad(aimDeg),dist=puttDist(),R=puttPath(dist,a),H=LH,E=R.path[R.path.length-1],s={putt:1,club:'Putter',carry:dist,curve:0,drift:0,side:E[0],long:E[1]-cur.pin,aim:aimDeg,dir:aimDeg,path:R.path,nFlight:2,X:E[0],Y:E[1],water:R.water,distance:R.holed?0:Math.hypot(E[0],E[1]-cur.pin),roll:0};
+async function puttGo(){phase='result';const a=rad(aimDeg),dist=puttDist(),R=puttPath(dist,a),H=LH,was=mtWas(),E=R.path[R.path.length-1],s={putt:1,club:'Putter',carry:dist,curve:0,drift:0,side:E[0],long:E[1]-cur.pin,aim:aimDeg,dir:aimDeg,path:R.path,nFlight:2,X:E[0],Y:E[1],water:R.water,distance:R.holed?0:Math.hypot(E[0],E[1]-cur.pin),roll:0};
  if(R.holed)addDrop(s);beep(180,.06,.2);buzz(25);H.shots++;H.putts++;let left=s.distance,lie=R.holed?'holed':holeSurf(...E),tap=false;
  if(R.water){H.shots++;H.pens++;lie='green'}else{if(!R.holed&&left<.6){H.shots++;H.putts++;tap=true;lie='holed'}H.ball=cur.world(...E)} // in the water: a penalty, and putt again from the same spot
- H.lie=lie;H.over=lie=='holed';if(mode=='match')mtSave('Putter');$('big').innerHTML='Putter';$('sub').textContent=`${puttPow}% power`;await fullFlight(s,`${puttPow}% power`);await new Promise(r=>setTimeout(r,600));
+ H.lie=lie;H.over=lie=='holed';if(mode=='match')mtSave('Putter',mtRec(was,s,'Putter'));$('big').innerHTML='Putter';$('sub').textContent=`${puttPow}% power`;await fullFlight(s,`${puttPow}% power`);await new Promise(r=>setTimeout(r,600));
  $('big').innerHTML=R.water?SPLASH:R.holed?'Holed!':`${FT(left).replace(' ','<small>')}</small>`;
  const by=[Math.abs(s.long)<.15?'':`${FT(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<.15?'':`${FT(Math.abs(s.side))} ${s.side>0?'right':'left'}`].filter(Boolean).join(', '),
   tot=`${H.shots} on a par ${H.par} · ${H.putts} putt${H.putts>1?'s':''}`;
@@ -380,7 +380,7 @@ function longDone(s){const H=LH;H.shots++;let x=s.X,y=s.Y,putts=0,lie;
  if(end)return{over:1,head:longName(H.shots,H.par),sub:`${H.shots} on a par ${H.par}${putts?` · on in ${H.shots-putts}, plus ${putts} putt${putts>1?'s':''}`:' · holed it!'}`,btn:longMore()};
  return{head:cap1(s.water?'In the water: 1 shot penalty':lost?`${lost>1?'On a roof':'Off the street'}: 1 shot penalty`:s.ped?'Hit a pedestrian!':s.tree?'Hit a tree':(s.thru&&lie!='sand'?'Through the arch, ':s.walls?'Off the wall, ':'')+(LIE_TXT[lie]||LIE_TXT.rough)),sub:`${lie=='green'?FT(left):U(left)} to go · ${H.shots} shot${H.shots>1?'s':''} so far${s.water?' · dropped by the water':lost?' · dropped on the '+(lie=='pave'?'pavement':'street'):''}`,btn:lie=='green'?'Putt':'Next shot'}}
 // in a 1v1 the shot is also saved, and a hole stops at double par
-function longEnd(s,club){const D=longDone(s);if(mode!='match')return D;mtSave(club);if(LH.picked){D.head='Picked up';D.sub=`${LH.shots} on a par ${LH.par} · double par is the most you can take`}D.btn=mtWord()||D.btn;return D}
+function longEnd(s,club){const was=mtWas(),D=longDone(s);if(mode!='match')return D;mtSave(club,mtRec(was,s,club));if(LH.picked){D.head='Picked up';D.sub=`${LH.shots} on a par ${LH.par} · double par is the most you can take`}D.btn=mtWord()||D.btn;return D}
 function longNext(){if(mode=='match')return mtNext();if(!LH||LH.over)return startMode(mode);cur=longView();aimDeg=cur.aim0;loftLv=0;spinLv=0;clubs()}
 /* tester modes. 'mix' = any hole a day could have, 'odd' = Odd bag: 3 random clubs, none close to what the hole needs, 'trick' = a random trick hole, 'par3' to 'par6' = a whole hole, played shot by shot */
 let mode=null,aimDeg=0,loftLv=0,spinLv=0,psw=false;
@@ -779,8 +779,9 @@ const finXY=(side,long,c=cur)=>{if(c&&c.urban){const[px,py]=pinXY(c),t=rad(c.sha
 const greenMid=()=>[cur&&cur.gx||0,cur&&cur.gy||0];
 const flagTxt=c=>{if(c.gx==null)return'';const a=c.gy>2.5?'front':c.gy<-2.5?'back':'',b=c.gx>2.5?'left':c.gx<-2.5?'right':'';return a||b?`Flag ${[a,b].filter(Boolean).join(' ')}`:'Flag in the middle'};
 const ponds=c=>c?[c.water,c.water2].filter(Boolean):[];
-const offOf=()=>cur&&cur.off||0,aimRel=()=>Math.round(aimDeg+offOf()),// in a city and on whole holes the street can bend a long way from the flag, so you can turn 90 degrees either way there, and 40 everywhere else
- wide=()=>!!cur&&(cur.lh||cur.urban)&&!cur.putt&&look3D(),clampAim=(a,m=40)=>{if(wide())return Math.max(-90,Math.min(90,a));const o=offOf();return Math.max(-40,-m-o,Math.min(40,m-o,a))};
+const offOf=()=>cur&&cur.off||0,aimRel=()=>Math.round(aimDeg+offOf()),// in a city and on whole holes the street can bend a long way from the flag, so there you can turn 60 degrees past whichever is further round: the line the caddie gives you, or the flag. Everywhere else it's 40
+ wide=()=>!!cur&&(cur.lh||cur.urban)&&!cur.putt&&look3D(),aimEnds=()=>{const c=cur.aim0||0,f=cur.lh?0:Math.atan2(...pinXY(cur))*180/Math.PI;return[Math.max(-120,Math.min(c,f)-60),Math.min(120,Math.max(c,f)+60)].map(Math.round)},
+ clampAim=(a,m=40)=>{if(wide()){const[l,h]=aimEnds();return Math.max(l,Math.min(h,a))}const o=offOf();return Math.max(-40,-m-o,Math.min(40,m-o,a))};
 // yaw: how far the view is turned now, in radians. vw turns a point on the land into the view; teeXY turns a point on the tee into the land
 let yaw=0;
 const vw=(x,y,t=yaw)=>t?[x*Math.cos(t)+y*Math.sin(t),y*Math.cos(t)-x*Math.sin(t)]:[x,y],teeXY=(x,y)=>vw(x,y,-rad(offOf()));
@@ -1231,7 +1232,7 @@ const fsIco=d=>`<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="tru
 const aimTxt=()=>{const a=aimRel();return a?`Aim ${Math.abs(a)}° ${a>0?'right':'left'}`:'Aim straight'},setAim=a=>{aimDeg=clampAim(a);syncAim()};
 let windAim=null;
 function syncAim(){{const a=Math.round(aimDeg),wE=cur&&!cur.ghost&&a!==windAim&&document.querySelector('#big .wind');if(wE){windAim=a;wE.outerHTML=windHTML(cur.wind,aimDeg)}}const d=$('aimd');if(!d)return;const x=aimTxt(),l=d.firstChild;if(l.textContent!=x){l.textContent=x;d.setAttribute('aria-valuenow',aimRel());d.setAttribute('aria-valuetext',x)}d.lastChild.style.setProperty('--a',(aimDeg*8%16).toFixed(1)+'px')}
-const aimHTML=()=>{const b=(id,n,p)=>`<button id="${id}" aria-label="Aim 1 degree ${n}"><svg viewBox="0 0 12 16" width="12" height="16" fill="currentColor" aria-hidden="true"><path d="${p}"/></svg></button>`;return`<div id="aim">${b('aiml','left','M11 1v14L1 8z')}<div id="aimd" role="slider" tabindex="0" aria-label="Aim" aria-valuemin="${wide()?-90:-40}" aria-valuemax="${wide()?90:40}" aria-valuenow="0"><span></span><i></i></div>${b('aimr','right','M1 1v14l10-7z')}</div>`};
+const aimHTML=()=>{const b=(id,n,p)=>`<button id="${id}" aria-label="Aim 1 degree ${n}"><svg viewBox="0 0 12 16" width="12" height="16" fill="currentColor" aria-hidden="true"><path d="${p}"/></svg></button>`;return`<div id="aim">${b('aiml','left','M11 1v14L1 8z')}<div id="aimd" role="slider" tabindex="0" aria-label="Aim" aria-valuemin="${wide()?aimEnds()[0]:-40}" aria-valuemax="${wide()?aimEnds()[1]:40}" aria-valuenow="0"><span></span><i></i></div>${b('aimr','right','M1 1v14l10-7z')}</div>`};
 /* ball flight height: a small up/down control left of the aim. Five steps from a punched low drive to a towering high one */
 const LOFTS=['Very low','Low','Normal','High','Very high'];
 const loftIcon=()=>{const h=[2,5,8,11,13.5][loftLv+2];return`<svg viewBox="0 0 24 16" width="24" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 14.5Q12 ${(14.5-h*2).toFixed(1)} 22 14.5"/><circle cx="22" cy="14.5" r="1.6" fill="currentColor" stroke="none"/></svg>`};
@@ -1557,7 +1558,7 @@ const recNum=(v,lo,hi,d=0)=>typeof v=='number'&&isFinite(v)?Math.max(lo,Math.min
 const recPath=(t,min)=>{if(!t||typeof t!='object'||!Number.isInteger(t.n)||t.n<min||t.n>600||!Number.isInteger(t.k)||t.k<1||!Array.isArray(t.p))return null;
  const len=3*(Math.ceil((t.n-1)/t.k)+1);return t.p.length==len&&t.p.every(v=>typeof v=='number'&&Math.abs(v)<=1000)?{k:t.k,n:t.n,p:t.p}:null};
 const rowShot=r=>{const h=r&&r.shot;if(!h||typeof h!='object'||h.v!==1)return null;
- const o={v:1,aim:recNum(h.aim,-40,40),dir:recNum(h.dir,-90,90),curve:recNum(h.curve,-400,400),drift:recNum(h.drift,-400,400),ce:recNum(h.ce,0,500),
+ const o={v:1,aim:recNum(h.aim,-120,120),dir:recNum(h.dir,-180,180),curve:recNum(h.curve,-400,400),drift:recNum(h.drift,-400,400),ce:recNum(h.ce,0,500),
   loft:recNum(h.loft,-1,1),lh:recNum(h.lh,.3,2,1),spin:Math.round(recNum(h.spin,-1,3)),roll:recNum(h.roll,-400,400),tree:h.tree===1};
  if(typeof h.shape=='string'&&SHAPES.test(h.shape))o.shape=h.shape;if(typeof h.landed=='string'&&/^[a-z]{1,12}$/.test(h.landed))o.landed=h.landed;
  const f=recPath(h.f,2),e=recPath(h.r,1);if(f&&e){o.f=f;o.r=e}return o};
@@ -2324,7 +2325,7 @@ async function loadComments(box,scoreId,who){if(!SOC()){box.innerHTML='';return}
 const lgName=(r,big)=>SOC()?`${avatar(r.user_id,r.profiles,big?26:22)}${big?`<b>${esc(r.profiles?.name||'?')}</b>`:esc(r.profiles?.name||'?')}${ncTag(ncOf(r))}`:big?`<b>${esc(r.profiles?.name||'?')}</b>`:esc(r.profiles?.name||'?');
 async function loadMine(){if(!user){mine=null;return}const {data}=await (league?sb.from('league_scores').select(LCOLS).eq('league_id',league.id):sb.from('scores').select('*')).eq('user_id',user.id).eq('day',DAY).maybeSingle();mine=data}
 /* 1v1 matches: challenge another player to 1, 3, 9 or 18 holes. The holes come from the match's seed, so you both get the same ones.
-   Holes open three at a time, once you've both finished the last three. One hole is a play-off, shot for shot: whoever is further away plays.
+   You play in step: the next hole opens once you've both finished the last one. One hole is a play-off, shot for shot: whoever is further away plays.
    The database keeps the order of play and every shot (supabase/migrations/20261227120000_matches.sql).
    Changing longHole() changes the holes of matches already being played, so give a new version its own number, see mtGen() */
 let MT=null,MTL=[],mtOK=false,mtFriends=null,mtTimer=0;
@@ -2339,9 +2340,9 @@ const mtPars0=m=>{const r=rngFrom(m.seed+'-pars'),sh=a=>{for(let i=a.length-1;i>
 function mtStyles(m){const P=mtPars(m);const G=mtGen(m);if(G<2)return P.map(()=>'park');const r=rngFrom(m.seed+'-style'),o=[];P.forEach((p,i)=>o.push(G>2&&m.holes>1&&i==P.length-1?'city':pickStyle(p,r,[...o.slice(-2),'city'])));return o}
 const mtThem=m=>m.challenger==user.id?{id:m.opponent,name:m.oname}:{id:m.challenger,name:m.cname},
  mtRow=(m,u,h)=>m.scores.find(s=>s.user_id==u&&s.hole==h),mtDone=(m,u)=>m.scores.filter(s=>s.user_id==u&&s.done).length,
- mtHole=m=>mtDone(m,user.id)+1,mtBlock=h=>Math.floor((h-1)/3)*3,
+ mtHole=m=>mtDone(m,user.id)+1,
  // can I play right now?
- mtMine=m=>m.status=='active'&&mtHole(m)<=m.holes&&(m.holes==1?m.turn==user.id:mtDone(m,mtThem(m).id)>=mtBlock(mtHole(m))),
+ mtMine=m=>m.status=='active'&&mtHole(m)<=m.holes&&(m.holes==1?m.turn==user.id:mtDone(m,mtThem(m).id)>=mtHole(m)-1||!!mtRow(m,user.id,mtHole(m))),
  mtTotal=(m,u)=>{const P=mtPars(m),d=m.scores.filter(s=>s.user_id==u&&(s.done||m.holes==1));return{n:d.reduce((a,s)=>a+s.shots,0),p:d.reduce((a,s)=>a+s.shots-P[s.hole-1],0),k:d.filter(s=>s.done).length}},
  mtRel=p=>p?(p>0?'+':'−')+Math.abs(p):'level',mtLen=n=>n==1?'1-hole play-off':n+' holes';
 const mtSort=()=>MTL.sort((a,b)=>a.updated_at<b.updated_at?1:-1),mtPut=m=>{const i=MTL.findIndex(x=>x.id==m.id);if(i<0)MTL.push(m);else MTL[i]=m;mtSort();return m};
@@ -2369,7 +2370,7 @@ function mtEmpty(quiet){mtPage('none','1v1','Challenge a friend. Fewest shots wi
  $('mnew').onclick=mtNew;$('bk').onclick=home;mtPoll('none',15000,()=>mtHome(null,1))}
 // refresh while the page is open
 function mtPoll(tag,wait,fn){mtTimer=setTimeout(function again(){if(view!='match'||mtPage.tag!=tag)return;if(document.hidden||document.getElementById('pv')){mtTimer=setTimeout(again,3000);return}fn()},wait)}
-const mtWon=(m,u)=>m.status=='done'&&m.winner==u,mtHow=n=>n==1?'A play-off, shot for shot. You tee off first, then whoever is further from the hole plays.':n==3?'A par 3, a par 4 and a par 5. Play them whenever you like.':'Play whenever you like. Holes open three at a time, once you\'ve both finished the last three.';
+const mtWon=(m,u)=>m.status=='done'&&m.winner==u,mtHow=n=>n==1?'A play-off, shot for shot. You tee off first, then whoever is further from the hole plays.':`${n==3?'A par 3, a par 4 and a par 5. ':''}Play whenever you like. The next hole opens once you've both finished the last one.`;
 // the holes you've both finished in one match: how far ahead you are, and after how many
 const mtLead=m=>{const t=mtThem(m).id;let k=0,d=0;for(let h=1;h<=m.holes;h++){const a=mtRow(m,user.id,h),b=mtRow(m,t,h);if(a&&b&&a.done&&b.done){k++;d+=b.shots-a.shots}}return{k,d}};
 // you against one friend, over every hole you've both finished
@@ -2405,12 +2406,12 @@ function mtShow(m,err,quiet){const t=mtThem(m),RL=mtRivals(),R=RL.find(r=>r.id==
  {const f=mtFocus(R);if(m.status=='done'&&f!=m&&f.id!=m.id){if(!quiet)mtOpen.add(m.id);m=f}}
  const n=esc(t.name),A=mtTotal(m,user.id),B=mtTotal(m,t.id),h=mtHole(m),P=mtPars(m),my=mtMine(m),r=mtRow(m,user.id,h),pic=(mtFriends||[]).find(f=>f[0]==t.id),
   again=w=>`${mtPick()}<button class="main" id="mre">${w} ${w=='Challenge'?n:''}</button>`;let head,txt,acts='';
- if(m.status=='pending'){if(m.opponent==user.id){head=`${n} challenged you`;txt=m.holes==1?`A 1-hole play-off, shot for shot. ${n} tees off first, then whoever is further from the hole plays.`:`${m.holes} holes. Play whenever you like${m.holes>3?'. Holes open three at a time, once you\'ve both finished the last three':''}. Fewest shots wins.`;acts='<button class="main" id="myes">Accept</button><button id="mno">No thanks</button>'}
+ if(m.status=='pending'){if(m.opponent==user.id){head=`${n} challenged you`;txt=m.holes==1?`A 1-hole play-off, shot for shot. ${n} tees off first, then whoever is further from the hole plays.`:`${m.holes} holes. Play whenever you like. The next hole opens once you've both finished the last one. Fewest shots wins.`;acts='<button class="main" id="myes">Accept</button><button id="mno">No thanks</button>'}
   else{head='Challenge sent';txt=`Waiting for ${n} to accept ${m.holes==1?'a 1-hole play-off':m.holes+' holes'}.`;acts='<button id="mno">Take it back</button>'}}
  else if(m.status=='active'){
   if(m.holes==1){head=my?'Your shot':r&&r.done&&!m.turn?'All done':`${n}'s shot`;txt=`${esc(mtBall(m,user.id,'You'))}<br>${esc(mtBall(m,t.id,t.name))}`;if(!my)txt+='<br>This page updates by itself.'}
-  else{const b=mtBlock(Math.min(h,m.holes));if(my){head=h>1||r?'Your turn':`You're on`;txt=`Holes ${b+1} to ${b+3} are open.${mtDone(m,t.id)>=b+3?` ${n} has finished them.`:''}`}
-   else{head=`Waiting for ${n}`;const w=h>m.holes?m.holes:b;txt=`You've finished ${h>m.holes?'your round':`holes ${b-2} to ${b}`}. ${n} has ${w-B.k} hole${w-B.k==1?'':'s'} to go${h>m.holes?'':`, then holes ${b+1} to ${b+3} open`}.`}}
+  else if(my){head=h>1||r?'Your turn':`You're on`;txt=mtDone(m,t.id)>=h?`${n} has finished hole ${h}.`:`Hole ${h} is open.`}
+  else{head=`Waiting for ${n}`;txt=h>m.holes?`You've finished your round. ${n} has hole ${m.holes} to go.`:`You've finished hole ${h-1}. Hole ${h} opens when ${n} has too.`}
   if(my)acts=`<button class="main" id="mgo2">${m.holes==1?(r?'Play your shot':'Tee off'):r?`Carry on with hole ${h}`:`Play hole ${h}, par ${P[h-1]}`}</button>`;const sn=STYLES[mtStyles(m)[Math.min(h,m.holes)-1]].name;if(my&&sn&&!r)txt+=`${m.holes==1?'<br>':' '}Next up: ${sn.toLowerCase()}${m.holes==1?`, par ${P[0]}`:''}.`}
  else if(m.status=='done'){head=m.winner?(m.winner==user.id?'You won!':`${n} won`):'It\'s a draw';txt=m.resigned?(m.resigned==user.id?'You gave up the match.':`${n} gave up the match.`):`${A.n} to ${B.n} over ${m.holes==1?'1 hole':m.holes+' holes'}.`;acts=again('Play again')}
  else{head=m.status=='declined'?(m.opponent==user.id?'You said no':`${n} said no this time`):'Challenge taken back';txt='';acts=again('Challenge')}
@@ -2421,7 +2422,7 @@ function mtShow(m,err,quiet){const t=mtThem(m),RL=mtRivals(),R=RL.find(r=>r.id==
  mtPage(t.id,`<span class="vs"><span>${avatar(user.id,profile,56)}<b>You</b></span><span class="vsn" aria-label="${W} to ${L}">${W}–${L}</span><span>${avatar(t.id,pic?pic[1]:{name:t.name},56)}<b>${n}</b></span></span>`,
   W+L+D?`${W>L?`You lead ${t.name}`:L>W?`${t.name} leads`:'All square'} · matches won${D?`, ${D} drawn`:''}`:'Matches won. Nobody\'s on the board yet.',
   `<div class="mtabs" role="group" aria-label="Friends">${RL.length>1?[...RL].sort((a,b)=>a.name.localeCompare(b.name)).map(r=>`<button data-r="${r.id}" aria-pressed="${r.id==t.id}"${r.id==t.id?' class="on"':''}>${avatar(r.id,{name:r.name,...((mtFriends||[]).find(f=>f[0]==r.id)||[])[1]},28)}${esc(r.name)}${waits(r)?'<i role="img" aria-label="needs you"></i>':''}</button>`).join(''):''}<button class="new" id="mnew">+ New friend</button></div>
-  <div class="mbox${need?' my':''}"><div class="k">${live?'Match on':m.status=='done'?'Last match':'Challenge'} · ${mtLen(m.holes)}</div><div id="msg">${head}</div>${txt?`<p style="text-align:center" aria-live="polite">${txt}</p>`:''}${mtBad(err)}${acts}${live||m.status=='done'?mtCard(m):''}${bell&&(live||m.status=='pending')?'<button id="mbell">Tell me when it\'s my turn</button>':''}${live?'<button id="mgive" style="background:none;min-height:40px;color:#ff8a8a;font-weight:600;font-size:14px">Give up this match</button>':''}</div>
+  <div class="mbox${need?' my':''}"><div class="k">${live?'Match on':m.status=='done'?'Last match':'Challenge'} · ${mtLen(m.holes)}</div><div id="msg">${head}</div>${txt?`<p style="text-align:center" aria-live="polite">${txt}</p>`:''}${mtBad(err)}${acts}${live||m.status=='done'?mtCard(m)+mtRepHTML(m):''}${bell&&(live||m.status=='pending')?'<button id="mbell">Tell me when it\'s my turn</button>':''}${live?'<button id="mgive" style="background:none;min-height:40px;color:#ff8a8a;font-weight:600;font-size:14px">Give up this match</button>':''}</div>
   <h2>You v ${n}</h2>${mtStats(R)}${past.length?`<h2>Past matches</h2>${past.map(x=>{const a=mtTotal(x,user.id),b=mtTotal(x,t.id),w=!x.winner?'D':x.winner==user.id?'W':'L';return`<details class="mold" data-d="${x.id}"${mtOpen.has(x.id)?' open':''}><summary><b class="${w=='W'?'w':''}" aria-label="${w=='W'?'Won':w=='L'?'Lost':'Drawn'}">${w}</b>${x.resigned?(x.resigned==user.id?'You gave up':`${n} gave up`):`${a.n} to ${b.n}`}<small>${x.holes} hole${x.holes>1?'s':''} · ${new Date(x.updated_at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</small></summary>${mtCard(x)}</details>`}).join('')}`:''}<button id="bk">Back</button>`,quiet);
  const call=async(b,fn,a)=>{b.disabled=true;const{data,error}=await sb.rpc(fn,a);if(error||!data){mtView(m.id,error?error.message:'That didn\'t work. Try again.');return}mtPut(data);if(data.status=='cancelled'||data.status=='declined'){MTL=MTL.filter(x=>x.id!=data.id);mtHome(t.id)}else mtShow(data)};
  $('bk').onclick=home;$('mnew').onclick=mtNew;$('panel').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const r=mtRivals().find(x=>x.id==b.dataset.r);if(r)mtShow(mtFocus(r))});
@@ -2432,6 +2433,7 @@ function mtShow(m,err,quiet){const t=mtThem(m),RL=mtRivals(),R=RL.find(r=>r.id==
  if($('mgive'))$('mgive').onclick=()=>{sheet('Give up this match?',`<p>${n} wins. You can't undo this.</p><button class="main" id="mgy">Give up</button><button id="rcl" style="background:none;color:var(--dim)">Keep playing</button>`);$('mgy').onclick=e=>{const b=e.currentTarget;document.getElementById('pv').remove();call(b,'match_resign',{p_match:m.id})}};
  // lots of friends: bring the one you're on into view
  {const o=$('panel').querySelector('.mtabs .on');if(o)o.parentNode.scrollLeft=o.offsetLeft-o.parentNode.offsetLeft-60}
+ $('panel').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>mtWatch(m,+b.dataset.w));mtRepLoad(m,()=>{if(view=='match'&&mtPage.tag==t.id&&!document.getElementById('pv'))mtShow(MTL.find(x=>x.id==m.id)||m,err,1)});
  // friends' photos, once
  if(!mtFriends)mtPlayers().then(()=>{if(view=='match'&&mtPage.tag==t.id&&!document.getElementById('pv'))mtShow(MTL.find(x=>x.id==m.id)||m,err,1)});
  // keep it fresh while it's open: quickly when waiting for a shot. Now and then look for news from other friends too
@@ -2441,13 +2443,41 @@ async function mtPlay(m){clearTimeout(mtTimer);const h=mtHole(m),par=mtPars(m)[h
  if(r&&r.state&&Array.isArray(r.state.b)){LH.shots=r.shots;LH.ball=r.state.b.map(Number);LH.lie=LIE_TXT[r.state.l]?r.state.l:'rough';LH.putts=+r.state.p||0}
  MT={m,h,from:LH.shots};practice=true;psw=false;mode='match';loftLv=0;spinLv=0;cur=longView();aimDeg=cur.aim0||0;await askMotion();clubs();if(!canPerfect())motionCheck(true)}
 // called as soon as a shot is hit, before you see it fly, so leaving the page can't undo it. Double par is the most you can take on a hole
-function mtSave(club){const H=LH,cap=2*H.par;if(!H.over&&H.shots>=cap)H.over=H.picked=true;H.shots=Math.min(H.shots,cap);
+// a shot as your friend can watch it later: where the ball was, how it flew, and how it ended up. was: the ball before the shot
+const mtWas=()=>({b:LH.ball.slice(),l:LH.lie}),r2=v=>+(+v||0).toFixed(2);
+function mtRec(was,s,club){const o={b:was.b.map(r2),l:was.l,c:club,e:s.water?'water':LH.lie,k:LH.shots},P=s.path&&(s.holed?s.path.slice(0,s.holeIdx+1):s.path);if(s.holed)o.h=1;
+ if(s.putt){const k=Math.max(1,Math.ceil((P.length-1)/50)),q=[];for(let i=0;i<P.length;i+=k)q.push(r2(P[i][0]),r2(P[i][1]));if((P.length-1)%k)q.push(r2(P[P.length-1][0]),r2(P[P.length-1][1]));return{...o,a:r2(s.aim),p:q,n:P.length,kk:k}}
+ return{...o,s:packShot({...s,path:P}),x:[r2(s.X),r2(s.Y)]}}
+// a record comes from someone else's phone, so it's checked before it's drawn: known clubs and lies, and numbers in range
+function mtUnrec(r){if(!r||typeof r!='object'||!Array.isArray(r.b)||r.b.length!=2||!r.b.every(v=>typeof v=='number'&&Math.abs(v)<3000)||!LIE_TXT[r.l])return null;
+ const club=[...CLUBS.map(c=>c[0]),'¾ LW','½ LW','¼ LW','Chip','Putter'].includes(r.c)?r.c:'',end=r.e=='water'||r.e=='holed'||LIE_TXT[r.e]?r.e:'rough',o={b:r.b,l:r.l,club,end,k:Math.round(recNum(r.k,1,20,1))};let s;
+ if(r.p){const n=r.n,k=r.kk;if(r.l!='green'||!Array.isArray(r.p)||!Number.isInteger(n)||n<2||n>600||!Number.isInteger(k)||k<1||r.p.length!=2*(Math.ceil((n-1)/k)+1)||!r.p.every(v=>typeof v=='number'&&Math.abs(v)<200))return null;
+  const P=unthin({n,k,p:r.p.flatMap((v,i)=>i%2?[v,0]:[v])}),E=P[P.length-1];s={putt:1,carry:Math.hypot(...E),curve:0,drift:0,aim:recNum(r.a,-120,120),path:P,nFlight:2,X:E[0],Y:E[1],roll:0};s.dir=s.aim}
+ else{const h=rowShot({shot:r.s});if(!h||!Array.isArray(r.x))return null;s={carry:h.ce,ce:h.ce,curve:h.curve,drift:h.drift,aim:h.aim,dir:h.dir,roll:h.roll,spin:h.spin,X:recNum(r.x[0],-900,900),Y:recNum(r.x[1],-900,900),xm:1,hitT:null};
+  s.face=Math.asin(Math.max(-1,Math.min(1,h.curve/(h.ce||1))))*180/Math.PI;if(h.loft)Object.assign(s,{loft:h.loft,lh:h.lh});if(h.shape)s.shapeTxt=h.shape;if(h.tree)s.tree=true;
+  const F=h.f&&unthin(h.f),L=h.r&&unthin(h.r);if(F&&L)Object.assign(s,{path:F.concat(L.slice(1)),nFlight:F.length,landed:h.landed})}
+ s.club=club;s.water=end=='water';if(r.h===1)addDrop(s);o.s=s;return o}
+/* watching your friend's shots. The database only hands over holes you've finished yourself (or any in a play-off or a match that's over).
+   mtReps: which holes there are to watch, per match */
+const mtReps=new Map();
+function mtRepLoad(m,done){const c=mtReps.get(m.id);if(!/active|done/.test(m.status)||c&&(c.busy||c.at==m.updated_at&&Date.now()-c.t<25000))return;const was=c?c.L.join():'',o={at:m.updated_at,t:Date.now(),L:c?c.L:[],busy:1};mtReps.set(m.id,o);
+ sb.rpc('match_replays',{p_match:m.id}).then(({data})=>{o.busy=0;if(Array.isArray(data))o.L=data.map(Number).filter(h=>h>=1&&h<=m.holes);if(o.L.join()!=was)done()},()=>{o.busy=0})}
+const mtRepHTML=m=>{const L=(mtReps.get(m.id)||{L:[]}).L,n=esc(mtThem(m).name);return!L.length?'':m.holes==1?`<button data-w="1">Watch ${n}'s shots</button>`:`<div class="mwt" role="group" aria-label="Watch ${n}'s shots by hole"><span>Watch ${n}, hole</span>${L.map(h=>`<button data-w="${h}" aria-label="Hole ${h}">${h}</button>`).join('')}</div>`};
+async function mtWatch(m,h){clearTimeout(mtTimer);const q=navSeq,t=mtThem(m),n=esc(t.name);let L=null;try{const{data}=await sb.rpc('match_replay',{p_match:m.id,p_hole:h});if(Array.isArray(data))L=data.map(mtUnrec).filter(o=>o&&(look3D()||o.l!='green'))}catch(e){}
+ if(q!=navSeq||view!='match')return;if(!L||!L.length)return mtView(m.id,'That replay didn\'t load. Try again.');
+ LH=longHole(mtPars(m)[h-1],rngFrom(m.seed+'-hole-'+h),mtStyles(m)[h-1],mtGen(m));MT={m,h,from:0};mode='match';practice=true;psw=false;let i=0;
+ const back=()=>mtView(m.id),go=async()=>{const o=L[i],s=o.s;phase='result';LH.ball=o.b.slice();LH.lie=o.l;LH.shots=i;LH.over=false;cur=longView();cur.blds&&cur.blds.forEach(b=>delete b.see);aimDeg=s.aim;if(s.putt)s.distance=s.holed?0:Math.hypot(s.X,s.Y-cur.pin);s.side=s.X;s.long=s.Y-cur.pin;s.distance=s.holed?0:Math.hypot(s.side,s.long);
+  header();viewTag='clubs';$('big').innerHTML=o.club||'Shot';$('sub').textContent=`${t.name}, hole ${h}`;await fullFlight(s,`${t.name}: shot ${i+1} of ${L.length}`.replace(/[&<>"]/g,''));await new Promise(r=>setTimeout(r,700));if(MT.m!==m||view!='clubs'||L[i]!==o||!$('fc'))return;
+  const last=i==L.length-1;$('big').innerHTML=s.water?SPLASH:o.end=='holed'?'Holed!':(s.distance<20&&o.end=='green'?FT(s.distance):U(s.distance)).replace(' ','<small>')+'</small>';
+  fullPage({s,label:`${t.name.replace(/[&<>"]/g,'')}'s shot`,info:`<div id="msg">${s.water?'In the water':o.end=='holed'?longName(o.k,LH.par):cap1(LIE_TXT[o.end]||LIE_TXT.rough)}</div><p>${n} · shot ${i+1} of ${L.length}, hole ${h}${o.club?' · '+o.club:''}</p>`,back,acts:`${bar([B_WATCH])}<button class="main" id="ag">${last?'Done':'Next shot'}</button>`});
+  $('rp').onclick=()=>fsWatch(s);$('ag').onclick=()=>{if(last)return back();i++;go()}};go()}
+function mtSave(club,rec){const H=LH,cap=2*H.par;if(!H.over&&H.shots>=cap)H.over=H.picked=true;H.shots=Math.min(H.shots,cap);
  const a={p_match:MT.m.id,p_hole:MT.h,p_from:MT.from,p_shots:H.shots,p_dist:H.over?0:+Math.min(1999,Math.hypot(H.pin[0]-H.ball[0],H.pin[1]-H.ball[1])).toFixed(2),p_done:!!H.over,p_state:{b:H.ball.map(v=>+v.toFixed(2)),l:H.lie,p:H.putts,c:club,...(mtGen(MT.m)<2?{}:{g:mtGen(MT.m)})}};
- MT.from=H.shots;LSset('dp_match_shot',JSON.stringify({u:user.id,a}));MT.sent=mtFlush()}
+ MT.from=H.shots;LSset('dp_match_shot',JSON.stringify({u:user.id,a,r:rec}));MT.sent=mtFlush()}
 // send the saved shot. Returns the match, or {fail} if there's no signal, or {error} if the server said no
 let mtSending=null;
 function mtFlush(){return mtSending||(mtSending=(async()=>{let q=null;try{q=JSON.parse(LS('dp_match_shot')||'null')}catch(e){}if(!q||!user||q.u!=user.id)return null;
- for(let i=0;i<3;i++){try{const{data,error}=await sb.rpc('match_shot',q.a);if(data){LSset('dp_match_shot','');return mtPut(data)}if(error&&error.code=='P0001'){LSset('dp_match_shot','');return{error:error.message}}}catch(e){}await new Promise(r=>setTimeout(r,800*(i+1)))}
+ for(let i=0;i<3;i++){try{const{data,error}=await sb.rpc('match_shot',q.a);if(data){LSset('dp_match_shot','');if(q.r)sb.rpc('match_replay_save',{p_match:q.a.p_match,p_hole:q.a.p_hole,p_n:q.a.p_from,p_shot:q.r}).then(()=>{},()=>{});return mtPut(data)}if(error&&error.code=='P0001'){LSset('dp_match_shot','');return{error:error.message}}}catch(e){}await new Promise(r=>setTimeout(r,800*(i+1)))}
  return{fail:1}})().finally(()=>{mtSending=null}))}
 async function mtNext(){const b=$('ag'),t=b&&b.textContent;if(b){b.disabled=true;b.textContent='Saving…'}let r=await MT.sent;if(r&&r.fail)r=await(MT.sent=mtFlush());
  if(r&&r.fail){if(b&&b.isConnected){b.disabled=false;b.textContent='No signal. Try again'}return}
