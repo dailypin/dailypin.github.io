@@ -879,7 +879,7 @@ const PLACES={moon:{name:'Moon golf',hint:'Clubs go twice as far. Mind the solar
  volcano:{name:'Volcano',hint:'Stay out of the lava. '},
  space:{name:'Intergalactic',hint:'Land on the asteroid. '}},PLACE_P={moon:.17,volcano:.15}; // 'place28-' below is the shuffle that spreads these days best over early 2027. the chances on a day that could be one. Space is only in the tester menu for now
 const isAt=(k,c=cur)=>!!c&&c.place==k,wetW=c=>isAt('volcano',c||cur)?'lava':'water',wetIn=c=>isAt('space',c||cur)?'Lost in space':'In the '+wetW(c);
-const moonBag=L=>L.map(([n,d])=>[n,+(d*(1+Math.min(1,d/60))).toFixed(1)]),MOON_FX=['bowl','pots','ring','bucket'],MOON_RUN=16; // MOON_RUN: about how far a shot runs on after landing, for the caddie
+const moonBag=L=>L.map(([n,d])=>[n,+(d*(1+Math.min(1,d/60))).toFixed(1)]),MOON_FX=['bowl','pots','ring','bucket'],MOON_RUN=12; // MOON_RUN: about how far a shot runs on after landing, for the caddie
 function addPlace(c,seed,force){const u=rngFrom('place28-'+seed)(),k=force||(PICKS[seed]||{}).place||(seed[0]=='o'?null:u<PLACE_P.moon?'moon':u<PLACE_P.moon+PLACE_P.volcano?'volcano':null);
  if(!k||c.urban||c.leg||c.style||c.storm||k!='volcano'&&c.pin<90||k=='space'&&c.pin>190)return c;const r=rngFrom(k+'-'+seed);c.place=k;c.corr=false;delete c.water2;
  if(k=='space'){Object.assign(c,{water:null,wind:[0,0],fx:['bowl',...(c.fx||[]).filter(x=>x=='bucket')],...spaceBits(r,c.pin),pads:[[0,0,10],[c.gx||0,c.pin+(c.gy||0),PAD_R]]});delete c.climb;delete c.teeUp}
@@ -1745,7 +1745,7 @@ function cupStop(){if(cur.range)return null;const C=cur.shape?pinXY(cur):[0,cur.
   m=Math.hypot(pos[0]+dx*t-C[0],pos[1]+dy*t-C[1]);if(m>CUP_R*cupK())return null;const v=Math.sqrt(L2)*30;
   return v<=CUP_V*(1-(m/CUP_R/cupK())**2)?{rest:[C[0],C[1],0],holed:true}:null}}
 // how high a shot flies and how long it's in the air. Under 55 m (60 yd) it's a pitch or a chip, so both come right down with the distance
-const SHORT=55,apexOf=c=>(c<SHORT?(6+SHORT*.14)*Math.pow(Math.max(c,1)/SHORT,1.55):Math.min(34,6+c*.14))*(isAt('moon')?2:1),airQ=c=>c<SHORT?Math.pow(Math.max(c,1)/SHORT,.775):1,airT=c=>(3.2+Math.max(c,SHORT)/90)*airQ(c)*(isAt('moon')?1.5:1);
+const SHORT=55,apexOf=c=>(c<SHORT?(6+SHORT*.14)*Math.pow(Math.max(c,1)/SHORT,1.55):Math.min(34,6+c*.14))*(isAt('moon')?2.7:1),airQ=c=>c<SHORT?Math.pow(Math.max(c,1)/SHORT,.775):1,airT=c=>(3.2+Math.max(c,SHORT)/90)*airQ(c)*(isAt('moon')?2.05:1);
 const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=fwdOf(s.carry,(s.curve||0)+(s.drift||0))*t*(1.15-.15*t),apex=apexOf(s.carry)*(s.lh||1);return[x,y,apex*4*t*(1-t)*(.85+.3*t)]};
 
 /* ---- small upgrades to the current hole ---- */
@@ -2383,8 +2383,10 @@ const camStart=()=>-30;
 let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(full&&!zooming()&&zTo==zWant()&&((odd^=1)||(fsV=='x'&&fsT==1))))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
 function flyBall(s,id='fc'){flying++;const T0=s.putt&&!matchMedia('(prefers-reduced-motion: reduce)').matches?Math.min(8000,s.path.length*30):matchMedia('(prefers-reduced-motion: reduce)').matches?0:s.path?Math.min(cur&&cur.urban?9000:6000,3000*s.path.length/121):3000,t0=performance.now(),
   // a short shot plays its flight quicker and its roll a little slower, so both look like real time. fl: how much of the path is flight
-  q=s.putt||s.tree||!(s.carry>0)?1:airQ(s.carry),n=s.path?s.path.length:1,fl=s.path?Math.min(1,(s.nFlight||121)/n):1,ta=fl*q,tb=(1-fl)*(1+.8*(1-q)),T=T0*(ta+tb),
-  warp=u=>{if(u>=1)return 1;const t=u*(ta+tb);return q==1?u:t<ta?t/ta*fl:Math.min(1,fl+(t-ta)/(tb||1)*(1-fl))};
+  MN=T0&&isAt('moon')&&!s.putt&&!s.tree&&s.carry>0,q=s.putt||s.tree||!(s.carry>0)?1:airQ(s.carry),n=s.path?s.path.length:1,fl=s.path?Math.min(1,(s.nFlight||121)/n):1,
+  // on the moon the ball hangs: the flight and the bounces both play at about half their real time, however far it goes
+  ta=MN?airT(s.carry)*1000/1.9:fl*q,tb=MN?Math.min(4200,(1-fl)*n*35):(1-fl)*(1+.8*(1-q)),T=MN?ta+tb:T0*(ta+tb),
+  warp=u=>{if(u>=1)return 1;const t=u*(ta+tb);return q==1&&!MN?u:t<ta?t/ta*fl:Math.min(1,fl+(t-ta)/(tb||1)*(1-fl))};
  return new Promise(res=>{const step=now=>{const k=T?warp(Math.min(1,(now-t0)/T)):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);if(s.holed)setTimeout(()=>beep(880,.18,.12),120);flying--;res()}};requestAnimationFrame(step)})}
 /* ---- leagues: private groups with their own daily shot. league is null in the open channel ---- */
