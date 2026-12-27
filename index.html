@@ -314,7 +314,8 @@ function longView(){const H=LH,[bx,by]=H.ball,D=Math.hypot(H.pin[0]-bx,H.pin[1]-
  if(H.teeUp&&H.lie=='tee')c.teeUp=H.teeUp;if(H.climb&&D>85&&D<235)c.climb=H.climb;
  c.path=L;
  if(CT)cityView(c,CT,L,to,(x,y)=>[x*q[0]+y*q[1],x*u[0]+y*u[1]]);
- if(H.lie=='green'){c.putt=1;c.wind=[0,0];c.storm=0;c.bag=[['Putter',D]];c.tilt=[H.tilt[0]*q[0]+H.tilt[1]*q[1],H.tilt[0]*u[0]+H.tilt[1]*u[1]];c.humps=H.humps.map(h=>[...to(h),h[2],h[3]]);puttPow=10}
+ if(H.lie=='green'){c.putt=1;if(H.storm)c.gust=c.wind;c.wind=[0,0];c.storm=0; // the wind doesn't move a putt, but the storm still blows (gust)
+  c.bag=[['Putter',D]];c.tilt=[H.tilt[0]*q[0]+H.tilt[1]*q[1],H.tilt[0]*u[0]+H.tilt[1]*u[1]];c.humps=H.humps.map(h=>[...to(h),h[2],h[3]]);puttPow=10}
  c.world=w2;return c}
 // how far the sea and sand are along your aim, for the club screen
 function seaTxt(){if(!cur.sea)return'';const a=rad(cur.aim0??-offOf()),run=k=>{let A=0,B=0;for(let d=12;d<Math.min(cur.pin-15,275);d+=2){const v=cur.sea(Math.sin(a)*d,Math.cos(a)*d),on=k?v[1]<0:v[0]<0;if(on){if(!A)A=d;B=d}else if(A)break}return A?[A,B+2]:null},w=run(0),b=run(1);
@@ -900,7 +901,7 @@ function addWild(c,seed){const P0=PICKS[seed]||{},W=c.water,feat=W&&W.feat;Objec
  return c}
 // a daily city hole gets features too, from 31 Dec 2026
 const cityFX=(c,seed)=>since(seed,'2026-12-31')?Object.assign(c,rollFX(rngFrom('wild-'+seed),{city:1,len:c.pin,harbour:!!(c.wat&&c.wat.hw>100),gale:Math.hypot(...c.wind)>9,month:seed.length==10?+seed.slice(5,7):12})):c;
-const fxNames=c=>(c.storm?[c.storm]:[]).concat((c.fx||[]).map(k=>FX[k].name)),fxHint=c=>stormHint(c)+(c.fx||[]).map(k=>FX[k].hint).join('');
+const fxNames=c=>(c.storm||c.gust?[c.storm||c.lh.storm]:[]).concat((c.fx||[]).map(k=>FX[k].name)),fxHint=c=>stormHint(c)+(c.fx||[]).map(k=>FX[k].hint).join('');
 const cupK=()=>has('bucket')?2.4:1;
 const hillTxt=c=>{const u=dropOf(c);return u?`${u>0?'\u25bc Downhill':'\u25b2 Uphill'}, plays ${U(playsLike(c))}`:''};
 const waterCol=c=>has('snow',c)?'#b9dcea':'#2f78a8';
@@ -2052,7 +2053,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
   const DR=cur.drop||0,prG=DR?(x,y,z=0,abs)=>pr(x,y,z-DR,abs):pr;(cur.sky||[]).forEach(b=>drawLandmark(c,prG,b,CH+DR));if(U3)for(const p of cur.parks||[]){quad(bldCorners(p),'#6a9550');quad(bldCorners({...p,hw:p.hw-1.4,hd:p.hd-1.4}),'#73a058')}if(U3)bldShadows(c,prG,(cur.blds||[]).filter(b=>!b.unseen&&(cam||vw(b.x,b.y)[1]>camY-45)).map(b=>DR?{...b,h:b.h+DR}:b));(cur.trees||[]).slice().sort((a,b)=>vw(b.x,b.y)[1]-vw(a.x,a.y)[1]).forEach(tree);NEARY=U3&&!cam?camY+1.7:-1e9;[...(cur.blds||[]),...(cur.peds||[]),...(cur.deco||[]),...(cur.parks||[])].map(b=>[vw(b.x,b.y)[1],b]).filter(d=>cam||d[0]>camY-45).sort((a,b)=>b[0]-a[0]).forEach(([,b])=>{if(b.ped)return drawPed(c,pr,b,pedDown(s,k,b));if(b.lamp)return drawLamp(c,prG,b);if(b.park)return drawPark(c,pr,b,CH);if(b.bollard)return drawBollard(c,pr,b);if(b.wall)return drawSolid(c,pr,b,b.parts,CH);if(b.dtree)return drawDTree(c,prG,b);if(b.unseen)return;const so=U3&&!cam?solidity(b):1;if(so<.02)return;const ga=c.globalAlpha;c.globalAlpha=ga*so;drawBld(c,prG,DR?{...b,h:b.h+DR}:b,CH+DR);if(b.turf)roofTurf(c,pr,b,quad,disc);c.globalAlpha=ga});NEARY=-1e9;
   if(cur.trick&&FS&&!cam){const g=c.createLinearGradient(0,0,0,H*.4);g.addColorStop(0,'rgba(12,38,58,.72)');g.addColorStop(.7,'rgba(12,38,58,.5)');g.addColorStop(1,'rgba(12,38,58,0)');c.fillStyle=g;c.fillRect(0,0,W,H*.4)}}
  if(!SH)sideTrees(c,W,pr,camY);
- if(cur.storm&&FS)stormSky(c,W,H,vC,vA,tm);
+ if((cur.storm||cur.gust)&&FS)stormSky(c,W,H,...(cur.gust?vw(cur.gust[1],cur.gust[0]):[vC,vA]),tm);
  if(has('snow')&&FS){c.fillStyle='rgba(255,255,255,.75)';for(let i=0;i<70;i++){const a=(i*7919%997)/997,b=(i*104729%991)/991,z=1+(i%4)*.5;c.beginPath();c.arc(((a*W+Math.sin(tm*.7+i)*14+vC*tm*9)%W+W)%W,(b*H+tm*(16+z*13))%H,z,0,7);c.fill()}}
  // yardage markers every 50
  if(!SH)for(let n=1,st=D3&&YD?45.72:50,y=st;y<pin-(D3?17:0);n++,y=n*st)for(const sd of[-1,1]){const x=FW.at(y)[0]+sd*(Math.max(8,FW.at(y)[1])+4),v=cur.sea&&inWater(cur,x,y-pin)?null:pr(x,y),t=pr(x,y,1.2);if(v&&t&&solid){if(y-camY<8)continue;const hh=Math.max(5.5,v[2]*1.5),ww=Math.max(2.4,v[2]*.36),Y=n%2,sd2=ww*.42;c.fillStyle='rgba(18,58,30,.5)';c.beginPath();c.ellipse(v[0]+hh*.42,v[1],hh*.46,Math.max(.8,hh*.09),0,0,7);c.fill();c.fillStyle=Y?'#f4f6f2':'#ffd84a';c.fillRect(v[0]-ww/2,v[1]-hh,ww-sd2,hh);c.fillStyle=Y?'#aebab4':'#c99a1c';c.fillRect(v[0]+ww/2-sd2,v[1]-hh,sd2,hh);c.fillStyle=Y?'#fff':'#ffec96';c.fillRect(v[0]-ww/2,v[1]-hh,ww,Math.max(1,hh*.14))}else if(v&&t){c.strokeStyle=y%100?'#fff':'#ffd23f';c.lineWidth=Math.max(1.2,v[2]*.12);c.beginPath();c.moveTo(v[0],v[1]);c.lineTo(t[0],t[1]);c.stroke()}}
