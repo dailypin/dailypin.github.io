@@ -1,4 +1,4 @@
-// Daily pin service worker: only shows the daily reminder. It doesn't cache anything.
+// Daily pin service worker: only shows notifications (the daily reminder and 1v1 matches). It doesn't cache anything.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
@@ -9,7 +9,8 @@ self.addEventListener('push', e => {
     body: d.body || "Today's pin is waiting. You've got one shot.",
     icon: 'icon-192.png',
     badge: 'badge-96.png',
-    tag: 'daily-pin',
+    tag: d.tag || 'daily-pin',
+    renotify: !!d.tag,
     data: { url: d.url || './' }
   }));
 });
@@ -18,7 +19,10 @@ self.addEventListener('notificationclick', e => {
   e.notification.close();
   const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(wins => {
-    for (const w of wins) if (w.url.startsWith(self.registration.scope) && 'focus' in w) return w.focus();
+    for (const w of wins) if (w.url.startsWith(self.registration.scope) && 'focus' in w) {
+      if (/[?&]match=/.test(url)) w.postMessage({ open: url });
+      return w.focus();
+    }
     return clients.openWindow(url);
   }));
 });
