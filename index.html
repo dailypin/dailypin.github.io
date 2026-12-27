@@ -219,7 +219,8 @@ const STYLES={park:{name:'',pars:[3,4,5]},links:{name:'Links',pars:[3,4,5],hint:
  city:{name:'City street',pars:[3,4,5,6],hint:'Play down the street, or go over the rooftops. Off the street costs a shot. '}};
 const splash=()=>`<span class="splash">${isAt('volcano')?'Sizzle!':isAt('space')?'Gone!':'Splash!'}</span>`;
 const COAST0=-90,ROCK=6; // a strip narrower than ROCK between grass and sea is cliff, wider is sand
-const pickStyle=(par,r,not=[])=>{const L=Object.keys(STYLES).filter(k=>STYLES[k].pars.includes(par)&&!not.includes(k));return L.length?L[Math.floor(r()*L.length)]:pickStyle(par,r)};
+const LONG_PLACE=.11; // the chance of each of the moon and the volcano on a whole hole
+const pickStyle=(par,r,not=[],ver=MT_GEN)=>{if(ver>4&&par<6){const u=r(),k=u<LONG_PLACE?'moon':u<LONG_PLACE*2?'volcano':0;if(k&&!not.includes(k))return k}const L=Object.keys(STYLES).filter(k=>STYLES[k].pars.includes(par)&&!not.includes(k));return L.length?L[Math.floor(r()*L.length)]:pickStyle(par,r,[],ver)};
 // how far a point is inland of the sea, and of the beach or cliff edge (minus = past it), and how wide that strip is there
 function shoreAt(C,X,Y){const u=Math.max(0,Math.min(94.999,(Y-COAST0)/6)),i=Math.floor(u),f=u-i,A=C.T[i],B=C.T[i+1],v=k=>{const d=A[k]+(B[k]-A[k])*f-C.side*X,n=d/Math.sqrt(1+((B[k]-A[k])/6)**2);return d>0?Math.max(n,Math.min(A[k],B[k])-C.side*X):Math.min(n,Math.max(A[k],B[k])-C.side*X)};return[v(0),v(1),A[0]-A[1]+(B[0]-B[1]-A[0]+A[1])*f]}
 // F: the hole it runs beside. mid(y) = the fairway's middle and half width, pin = the middle of the green, y1 = where the shot into the green is hit from
@@ -253,10 +254,10 @@ function greenBumps(r,pin,F){const R2=(a,b)=>a+r()*(b-a),ta=R2(0,6.28),tl=R2(.02
  for(let i=0,up=r()<.5;i<200&&humps.length<6;i++){const g=r()*6.28,o=Math.sqrt(r())*12,q=[pin[0]+Math.cos(g)*o,pin[1]+Math.sin(g)*o];if(humps.every(h=>Math.hypot(h[0]-q[0],h[1]-q[1])>5)){const w=R2(4.2,7.5);humps.push([...q,(up?1:-1)*w*R2(.045,.08),w]);up=!up}}
  while(humps.length<6)humps.push([0,0,0,1]);if(big)humps[5]=[...pin,big,14.5];return{tilt:[Math.cos(ta)*tl,Math.sin(ta)*tl],humps}}
 /* a hole of any par, played shot by shot. ver: 5 = now. 4 = before storms. 3 = a landmark could turn up twice in a city, and matches could finish on a par 6. 2 = before features and cities, kept so 1v1 matches that began on those holes finish on them */
-function longHole(par,r=Math.random,style='park',ver=MT_GEN){if(style=='city')return cityHole(par,r,ver);const sg=()=>r()<.5?-1:1,R2=(a,b)=>a+r()*(b-a),turn=()=>r()<.25?R2(-6,6):sg()*R2(14,40);
+function longHole(par,r=Math.random,style='park',ver=MT_GEN){if(style=='city')return cityHole(par,r,ver);const PL=PLACES[style]?style:null;if(PL)style='park';const sg=()=>r()<.5?-1:1,R2=(a,b)=>a+r()*(b-a),turn=()=>r()<.25?R2(-6,6):sg()*R2(14,40);
  // legs: a drive, (a lay-up on a par 5), and the shot in
  const a1=turn(),CO=style=='cliff'||style=='beach',ISL=style=='isle',legs=par==3?[[CO?R2(135,190):ISL?R2(105,155):R2(95,190),0]]:par==4?[[R2(200,235),0],[CO?R2(130,165):R2(95,150),a1]]:[[R2(205,235),0],[R2(115,145),a1],[CO?R2(130,150):R2(105,135),a1+(r()<.6?-1:1)*Math.sign(a1)*R2(10,34)]];
- const F=ver<3?{fx:[]}:rollFX(r,{style:style=='park'||ISL?null:style,coast:CO,links:style=='links',isl:ISL,feat:ISL,len:legs[0][0],month:12}),fxd=k=>F.fx.includes(k);
+ const F=ver<3?{fx:[]}:rollFX(r,{style:style=='park'||ISL?null:style,coast:CO,links:style=='links',isl:ISL,feat:ISL,len:legs[0][0],v2:ver>4,month:12}),fxd=k=>F.fx.includes(k);
  let P=[[0,0]],x=0,y=0;for(const[l,h]of legs)for(let i=0,n=Math.round(l/5);i<n;i++){x+=5*Math.sin(rad(h));y+=5*Math.cos(rad(h));P.push([x,y])}
  for(let k=0;k<3;k++)P=P.map((p,i)=>{const m=Math.min(4,i,P.length-1-i);let a=0,b=0;for(let j=-m;j<=m;j++){a+=P[i+j][0];b+=P[i+j][1]}return[a/(2*m+1),b/(2*m+1)]}); // round the corners
  const n=P.length-1,pin=P[n],ph=R2(0,6),W=P.map((_,i)=>{const t=i*5,e=(n-i)*5;return Math.max(9,14.5+2.2*Math.sin(t*.031+ph)-5.5*ease2((70-e)/60))*ease2((t+6)/30)});
@@ -282,8 +283,8 @@ function longHole(par,r=Math.random,style='park',ver=MT_GEN){if(style=='city')re
  else for(let i=9;i<=n+6;i+=3)for(const k of[-1,1]){const j=Math.min(i,n);tr(at(j,k*(W[j]+R2(8,16))).map((v,a)=>v+(i>n?(P[n][a]-P[n-1][a])*(i-n):0)),R2(8,13),r()<.2);if(r()<.6)tr(at(j,k*(W[j]+R2(20,36))),R2(10,15),false)}
  const GB=greenBumps(r,pin,F);const wk=style=='links'?7.5:style=='park'?5:6;
  const H0={par,P,W,pin,ponds,sand,woods,...GB,...F,putts:0,wind:[R2(-wk,wk),R2(-wk,wk)],style,sea,seed:r()*9,len:n*5,ball:[0,0],lie:'tee',shots:0,pens:0,turn:Math.max(...legs.map(l=>Math.abs(l[1])))};
- if(ver>4&&!ISL&&r()<STORM_P.long){const S=stormWind(r,par==3?Math.hypot(...pin):0);if(S){const D=Math.hypot(...pin),x=pin[0]/D,y=pin[1]/D,[a,b]=S.wind;Object.assign(H0,{storm:S.storm,wind:[a*x+b*y,a*y-b*x]})}}
- if(ver>4&&(PK||ISL)&&!H0.storm){const u=r();const k=ISL?(u<.3?'volcano':u<.65?'space':0):u<.1?'volcano':u<.2?'moon':par==3&&u<.3?'space':0;if(k)placeHole(H0,k,r)}
+ if(ver>4&&!ISL&&!PL&&r()<STORM_P.long){const S=stormWind(r,par==3?Math.hypot(...pin):0);if(S){const D=Math.hypot(...pin),x=pin[0]/D,y=pin[1]/D,[a,b]=S.wind;Object.assign(H0,{storm:S.storm,wind:[a*x+b*y,a*y-b*x]})}}
+ if(PL)placeHole(H0,PL,r);
  return H0}
 // the city as seen from the ball: everything turned round to face the flag. What's behind you or far off is left out, and distant blocks are plain
 function cityView(c,C,L,to,dr){const mv=b=>{const[x,y]=to([b.x,b.y]),o={...b,x,y,sx:b.x,sy:b.y};delete o.see;if(b.tx!=null){[o.tx,o.ty]=dr(b.tx,b.ty)}if(b.nx!=null){[o.nx,o.ny]=dr(b.nx,b.ny)}return o},near=(L2,a,z)=>(L2||[]).map(mv).filter(b=>b.y>a&&Math.hypot(b.x,b.y)<z);
@@ -806,13 +807,15 @@ const GEN={ // chances, in order. Change a number here to make a feature rarer o
  bendSD:.45, // how bendy: about 20% straight, 40% gentle, 30% dogleg, 10% sharp
  cap:3.5}; // the most difficulty one hole can have (see cost below)
 // a hole without special water (an island green, creek and so on) can be one of the STYLES instead of parkland
-GEN.style=[['cliff',.19],['beach',.17],['links',.19]]; // the rest (45%) stay parkland
+GEN.style0=[['cliff',.19],['beach',.17],['links',.19]]; // up to 1 January 2027: the rest (45%) stayed parkland
+GEN.style=[['cliff',.15],['beach',.30],['links',.21]]; // from ODDS_FROM. A beach on a short hole becomes a clifftop, so there are more of those than it looks
 /* a day someone wants to choose: {'2027-01-01':{style:'cliff'}} or {wild:['snow','bowl']} or {hill:'down'} or {storm:150} (mph) or {place:'moon'} (or 'volcano', or 'space' for 90 to 190 m). Everything else about the day still comes from
    the generator, and it needs no other code. Old entries can just be deleted */
 const PICKS={'2026-12-28':{style:'cliff'},'2026-12-30':{style:'beach'},'2027-01-01':{storm:120},'2027-01-05':{place:'volcano'}};
 // when a new rule starts, so that nobody's hole changes halfway through a day. Holes that aren't a day's hole always get the newest rules
 const since=(seed,day)=>seed.length!=10||seed>=day;
-function addStyle(c,seed){if(c.bend==null||c.urban||c.water&&c.water.feat)return c;const r=rngFrom('style-'+seed);let k=pick(r,GEN.style);k=(PICKS[seed]||{}).style||k||(seed[0]=='o'?['cliff','beach','links',null][Math.floor(r()*4)]:null);if(!k)return c; // Odd bag ('o' seeds) gets the new kinds more often
+const ODDS_FROM='2027-01-02'; // the day parkland got rarer, and beaches, cities, the moon, the volcano and the giant trees more common
+function addStyle(c,seed){if(c.bend==null||(PICKS[seed]||{}).place||c.urban||c.water&&c.water.feat)return c;const r=rngFrom('style-'+seed);let k=pick(r,since(seed,ODDS_FROM)?GEN.style:GEN.style0);k=(PICKS[seed]||{}).style||k||(seed[0]=='o'?['cliff','beach','links',null][Math.floor(r()*4)]:null);if(!k)return c; // Odd bag ('o' seeds) gets the new kinds more often
 if(k=='beach'&&c.pin<115)k='cliff'; // a short hole has no room for a beach
  const sp=Math.hypot(...c.wind),q=k=='links'?Math.min(1.3,Math.max(1,10/sp)):Math.min(1,7/sp);c.wind=c.wind.map(w=>w*q); // links are windier, and a gale never blows on the coast
  c.style=k;c.water=null;delete c.water2;c.corr=false;if(k=='links'&&r()<.4)return c; // some links are inland
@@ -874,10 +877,10 @@ function stormWind(r,len,mph){const u=r(),v=r(),go=!len&&r()<.75,sp=(typeof mph=
    volcano: every pond is lava, the green is a rock island in the middle of some, and the ground off the fairway is baked hard */
 const PLACES={moon:{name:'Moon golf',hint:'Clubs go twice as far. Mind the solar wind. '},
  volcano:{name:'Volcano',hint:'Stay out of the lava. '},
- space:{name:'Intergalactic',hint:'Land on the asteroid. '}},PLACE_P={moon:.05,volcano:.06,space:.05};
+ space:{name:'Intergalactic',hint:'Land on the asteroid. '}},PLACE_P={moon:.17,volcano:.15}; // 'place28-' below is the shuffle that spreads these days best over early 2027. the chances on a day that could be one. Space is only in the tester menu for now
 const isAt=(k,c=cur)=>!!c&&c.place==k,wetW=c=>isAt('volcano',c||cur)?'lava':'water',wetIn=c=>isAt('space',c||cur)?'Lost in space':'In the '+wetW(c);
 const moonBag=L=>L.map(([n,d])=>[n,+(d*(1+Math.min(1,d/60))).toFixed(1)]),MOON_FX=['bowl','pots','ring','bucket'],MOON_RUN=16; // MOON_RUN: about how far a shot runs on after landing, for the caddie
-function addPlace(c,seed,force){const u=rngFrom('place-'+seed)(),k=force||(PICKS[seed]||{}).place||(seed[0]=='o'?null:u<PLACE_P.moon?'moon':u<PLACE_P.moon+PLACE_P.volcano?'volcano':u<PLACE_P.moon+PLACE_P.volcano+PLACE_P.space?'space':null);
+function addPlace(c,seed,force){const u=rngFrom('place28-'+seed)(),k=force||(PICKS[seed]||{}).place||(seed[0]=='o'?null:u<PLACE_P.moon?'moon':u<PLACE_P.moon+PLACE_P.volcano?'volcano':null);
  if(!k||c.urban||c.leg||c.style||c.storm||k!='volcano'&&c.pin<90||k=='space'&&c.pin>190)return c;const r=rngFrom(k+'-'+seed);c.place=k;c.corr=false;delete c.water2;
  if(k=='space'){Object.assign(c,{water:null,wind:[0,0],fx:['bowl',...(c.fx||[]).filter(x=>x=='bucket')],...spaceBits(r,c.pin),pads:[[0,0,10],[c.gx||0,c.pin+(c.gy||0),PAD_R]]});delete c.climb;delete c.teeUp}
  else if(k=='moon'){c.water=null;c.pin*=2;c.wind=solarWind(r);c.bag=moonBag(CLUBS);c.fx=(c.fx||[]).filter(x=>MOON_FX.includes(x))}
@@ -939,23 +942,24 @@ const FX={
  dome:{g:'green',p:.12,cost:1,name:'Turtleback green',hint:'The green is a dome. Land it soft or it runs off. ',ok:h=>!h.isl},
  pots:{g:'sand',p:.14,cost:.5,name:'Ring of pot bunkers',hint:'Eight little bunkers right round the green. ',ok:h=>!h.isl},
  ring:{g:'sand',p:.12,cost:1,name:'Sand island',hint:'Sand all the way round the green. ',ok:h=>!h.coast&&!h.isl&&!h.city},
- oak:{g:'trees',p:.15,cost:1.5,name:'The Big Oak',hint:'A giant oak on your line. Go over it, or bend one round. ',ok:h=>!h.style&&!h.city&&!h.leg&&h.len>=115&&!h.feat},
- gate:{g:'trees',p:.15,cost:1,name:'The Goalposts',hint:'Two giant trees. Thread the gap, or go over. ',ok:h=>!h.style&&!h.city&&!h.leg&&h.len>=115&&!h.feat},
- wall:{g:'trees',p:.12,cost:1.5,name:'The Great Hedge',hint:'A row of tall trees right across the hole. Get it up over them. ',ok:h=>!h.style&&!h.city&&!h.leg&&h.len>=125&&!h.feat},
+ oak:{g:'trees',p:.15,p2:.33,cost:1.5,name:'The Big Oak',hint:'A giant oak on your line. Go over it, or bend one round. ',ok:h=>!h.style&&!h.city&&!h.leg&&h.len>=115&&!h.feat},
+ gate:{g:'trees',p:.15,p2:.33,cost:1,name:'The Goalposts',hint:'Two giant trees. Thread the gap, or go over. ',ok:h=>!h.style&&!h.city&&!h.leg&&h.len>=115&&!h.feat},
+ wall:{g:'trees',p:.12,p2:.32,cost:1.5,name:'The Great Hedge',hint:'A row of tall trees right across the hole. Get it up over them. ',ok:h=>!h.style&&!h.city&&!h.leg&&h.len>=125&&!h.feat},
  bucket:{g:'cup',p:.10,cost:-.5,name:'Giant cup',hint:'The cup is more than twice as wide as usual. ',ok:()=>true}};
 const HILLS={down:.24,up:.36}; // the chances of downhill (4 to 10 m) and uphill (3 to 7 m, which often can't fit, so its chance is higher)
 const FX_CAP=3; // the most difficulty the features can add between them
 const has=(k,c=cur)=>!!(c&&c.fx&&c.fx.includes(k));
 // which features a hole gets. want = one it has to have if it can (hand-picked days)
 // (h.harbour = the water is a harbour, too big to freeze)
-function rollFX(r,h,want=[]){const G={},hr=r(),q=r();for(const k in FX){const f=FX[k];(G[f.g]=G[f.g]||[]).push([k,f.p])}
+function rollFX(r,h,want=[]){const G={},hr=r(),q=r();for(const k in FX){const f=FX[k];(G[f.g]=G[f.g]||[]).push([k,h.v2&&f.p2||f.p])} // p2: the chance on newer holes (h.v2)
  let L=[];for(const g in G){const u=pick(r,G[g]),w=G[g].map(x=>x[0]).find(k=>want.includes(k)),k=w||u;if(k&&FX[k].ok(h))L.push(k)}
  let cost=(h.isl?2:0)+(h.gale?1.5:0)+L.reduce((a,k)=>a+FX[k].cost,0);
- for(const k of L.slice().reverse())if(cost>FX_CAP&&FX[k].cost>0&&!want.includes(k)){L=L.filter(x=>x!==k);cost-=FX[k].cost}
+ const drop=L.slice().reverse();if(h.v2)drop.sort((a,b)=>(FX[a].g=='trees')-(FX[b].g=='trees')); // too hard: the giant trees are the last to go
+ for(const k of drop)if(cost>FX_CAP&&FX[k].cost>0&&!want.includes(k)){L=L.filter(x=>x!==k);cost-=FX[k].cost}
  const hill=want.find(k=>HILLS[k])||(hr<HILLS.down?'down':hr<HILLS.down+HILLS.up?'up':null),o={fx:L};
  if(h.city)return o;if(hill=='down')o.teeUp=Math.round(4+q*6);else if(hill=='up'&&!h.coast&&!h.isl&&h.feat!='creek'&&h.len>=85)o.climb=Math.round(3+q*4); // the sea and creeks can't run uphill
  return o}
-function addWild(c,seed){const P0=PICKS[seed]||{},W=c.water,feat=W&&W.feat;Object.assign(c,rollFX(rngFrom('wild-'+seed),{style:c.style,coast:!!c.coast,links:c.style=='links',len:c.pin,feat,isl:!!(W&&W.isl),leg:c.leg,gale:Math.hypot(...c.wind)>9,month:seed.length==10?+seed.slice(5,7):12},[].concat(P0.wild||[],P0.hill||[])));
+function addWild(c,seed){const P0=PICKS[seed]||{},W=c.water,feat=W&&W.feat;Object.assign(c,rollFX(rngFrom('wild-'+seed),{style:c.style,coast:!!c.coast,links:c.style=='links',len:c.pin,feat,isl:!!(W&&W.isl),leg:c.leg,gale:Math.hypot(...c.wind)>9,v2:since(seed,ODDS_FROM),month:seed.length==10?+seed.slice(5,7):12},[].concat(P0.wild||[],P0.hill||[])));
  if((has('ring',c)||has('pots',c))&&W&&!feat&&!c.leg)c.water=null; // the sand goes where the pond was
  const sp=Math.hypot(...c.wind);if(sp>6&&['dome','ring','oak','gate','wall'].some(k=>has(k,c)))c.wind=c.wind.map(v=>v*6/sp); // hard enough without a gale
  return c}
@@ -986,11 +990,11 @@ const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-ti
 const dropOf=c=>c?(c.teeUp||0)-(c.climb||0):0;
 const teeBank=(x,y)=>{const u=cur.teeUp||0;if(!u)return 0;const a=Math.max(0,Math.abs(x)-6),b=Math.max(0,Math.abs(y+1)-9),t=Math.min(1,Math.max(0,(Math.hypot(a,b)-1)/(12+1.8*u)));return u*(1-t*t*(3-2*t))*(cur.sea?ease2(Math.max(0,Math.min(1,cur.sea(x,y)[1]/9))):1)};
 const dropGain=(carry,lh=1)=>{const u=dropOf(cur);return u&&carry>0?u*.85*carry/(4.6*apexOf(carry)*lh):0};
-/* urban days from the generator: from URBAN_FROM, about 1 day in 10 is played round a city. Only days whose pin is 120 m or more
+/* urban days from the generator: from URBAN_FROM, about 1 day in 14 is played round a city (1 in 8 from ODDS_FROM). Only days whose pin is 120 m or more
    (a street needs room), and the day keeps its own pin, so the evening reminder's yardage is right with nothing to add.
    The city goes round all six in turn, and a city day never follows another. Some are trick holes (see trickDay) */
-const URBAN_FROM='2026-12-24',URBAN_P=.16;
-const urbanPick=d=>d>=URBAN_FROM&&course('pin-'+d).pin>=120&&rngFrom('urban-day-'+d)()<URBAN_P,
+const URBAN_FROM='2026-12-24',URBAN_P=.16,URBAN_P2=.27;
+const urbanPick=d=>d>=URBAN_FROM&&course('pin-'+d).pin>=120&&rngFrom('urban-day-'+d)()<(since(d,ODDS_FROM)?URBAN_P2:URBAN_P),
  prevDay=d=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)},
  isUrbanDay=d=>urbanPick(d)&&!urbanPick(prevDay(d)); // never two city days running
 function urbanCity(d){let n=0;for(let t=new Date(URBAN_FROM+'T12:00:00Z');;t.setUTCDate(t.getUTCDate()+1)){const k=t.toISOString().slice(0,10);if(k>=d)break;if(isUrbanDay(k))n++}return CITIES[(n+3)%CITIES.length].n}
@@ -2493,7 +2497,7 @@ const mtPars=m=>{const P=mtPars0(m);if(m.holes>1&&mtGen(m)>2)P[P.length-1]=4+Mat
 const mtPars0=m=>{const r=rngFrom(m.seed+'-pars'),sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a},nine=()=>sh([3,3,4,4,4,4,4,5,5]);
  return m.holes==1?[3+Math.floor(r()*3)]:m.holes==3?sh([3,4,5]):m.holes==9?nine():[...nine(),...nine()]};
 // a style for every hole, never the same as the one before, and every kind turning up over a match
-function mtStyles(m){const P=mtPars(m);const G=mtGen(m);if(G<2)return P.map(()=>'park');const r=rngFrom(m.seed+'-style'),o=[];P.forEach((p,i)=>o.push(G>2&&m.holes>1&&i==P.length-1?'city':pickStyle(p,r,[...o.slice(-2),'city'])));return o}
+function mtStyles(m){const P=mtPars(m);const G=mtGen(m);if(G<2)return P.map(()=>'park');const r=rngFrom(m.seed+'-style'),o=[];P.forEach((p,i)=>o.push(G>2&&m.holes>1&&i==P.length-1?'city':pickStyle(p,r,[...o.slice(-2),'city'],G)));return o}
 const mtThem=m=>m.challenger==user.id?{id:m.opponent,name:m.oname}:{id:m.challenger,name:m.cname},
  mtRow=(m,u,h)=>m.scores.find(s=>s.user_id==u&&s.hole==h),mtDone=(m,u)=>m.scores.filter(s=>s.user_id==u&&s.done).length,
  mtHole=m=>mtDone(m,user.id)+1,
@@ -2568,7 +2572,7 @@ function mtShow(m,err,quiet){const t=mtThem(m),RL=mtRivals(),R=RL.find(r=>r.id==
   if(m.holes==1){head=my?'Your shot':r&&r.done&&!m.turn?'All done':`${n}'s shot`;txt=`${esc(mtBall(m,user.id,'You'))}<br>${esc(mtBall(m,t.id,t.name))}`;if(!my)txt+='<br>This page updates by itself.'}
   else if(my){head=h>1||r?'Your turn':`You're on`;txt=mtDone(m,t.id)>=h?`${n} has finished hole ${h}.`:`Hole ${h} is open.`}
   else{head=`Waiting for ${n}`;txt=h>m.holes?`You've finished your round. ${n} has hole ${m.holes} to go.`:`You've finished hole ${h-1}. Hole ${h} opens when ${n} has too.`}
-  if(my)acts=`<button class="main" id="mgo2">${m.holes==1?(r?'Play your shot':'Tee off'):r?`Carry on with hole ${h}`:`Play hole ${h}, par ${P[h-1]}`}</button>`;const sn=STYLES[mtStyles(m)[Math.min(h,m.holes)-1]].name;if(my&&sn&&!r)txt+=`${m.holes==1?'<br>':' '}Next up: ${sn.toLowerCase()}${m.holes==1?`, par ${P[0]}`:''}.`}
+  if(my)acts=`<button class="main" id="mgo2">${m.holes==1?(r?'Play your shot':'Tee off'):r?`Carry on with hole ${h}`:`Play hole ${h}, par ${P[h-1]}`}</button>`;const sk=mtStyles(m)[Math.min(h,m.holes)-1],sn=(STYLES[sk]||PLACES[sk]).name;if(my&&sn&&!r)txt+=`${m.holes==1?'<br>':' '}Next up: ${sn.toLowerCase()}${m.holes==1?`, par ${P[0]}`:''}.`}
  else if(m.status=='done'){head=m.winner?(m.winner==user.id?'You won!':`${n} won`):'It\'s a draw';txt=m.resigned?(m.resigned==user.id?'You gave up the match.':`${n} gave up the match.`):`${A.n} to ${B.n} over ${m.holes==1?'1 hole':m.holes+' holes'}.`;acts=again('Play again')}
  else{head=m.status=='declined'?(m.opponent==user.id?'You said no':`${n} said no this time`):'Challenge taken back';txt='';acts=again('Challenge')}
  const bell=pushOK()&&Notification.permission=='default'||!pushOK()&&iPhoneTab(),live=m.status=='active',Ld=mtLead(m);
