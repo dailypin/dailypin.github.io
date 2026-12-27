@@ -88,7 +88,7 @@
  /* 1v1 matches. The made-up opponent accepts after a couple of seconds and plays whenever it's allowed to */
  const MS=DB.matches=[{id:'demo-jess',seed:'jess1',holes:3,challenger:'u4',opponent:'u1',status:'pending',winner:null,resigned:null,scores:[],t:now,updated_at:ago(12)}];
  // a month of matches with craig, one of them half way through. S: your shots and craig's, hole by hole
- const past=(id,seed,holes,mins,me,them,status='done')=>{const T=l=>l.reduce((a,b)=>a+b,0),sc=(u,l)=>l.map((n,i)=>({user_id:u,hole:i+1,shots:n,done:true,dist:0,state:{b:[0,0],l:'green',p:1+(n*7+i)%2,c:'Putter',g:2}}));
+ const past=(id,seed,holes,mins,me,them,status='done')=>{const T=l=>l.reduce((a,b)=>a+b,0),sc=(u,l)=>l.map((n,i)=>({user_id:u,hole:i+1,shots:n,done:true,dist:0,state:{b:[0,0],l:'green',p:1+(n*7+i)%2,c:'Putter',g:3}}));
   MS.push({id,seed,holes,challenger:'u2',opponent:'u1',status,winner:status=='done'&&T(me)!=T(them)?T(me)<T(them)?'u1':'u2':null,resigned:null,scores:[...sc('u1',me),...sc('u2',them)],t:now,updated_at:ago(mins)})};
  past('demo-craig1','craig1',9,40,[4,5,3],[5,5,3],'active');past('demo-craig2','craig2',3,1500,[3,4,4],[3,6,4]);past('demo-craig3','craig3',3,4400,[5,3,6],[4,3,5]);past('demo-craig4','craig4',1,9000,[4],[4]);past('demo-craig5','craig5',3,13000,[2,5,4],[4,5,3]);
  const mdone=(m,u,to=99)=>m.scores.filter(s=>s.user_id==u&&s.done&&s.hole<=to).length,mthem=m=>m.challenger=='u1'?m.opponent:m.challenger,mr=(m,u,h)=>m.scores.find(s=>s.user_id==u&&s.hole==h);
@@ -98,7 +98,7 @@
  const mbot=m=>{const o=mthem(m),dt=Date.now()-m.t,go=()=>{m.t=Date.now();m.updated_at=new Date().toISOString()};
   if(m.status=='pending'&&m.challenger=='u1'&&dt>2500){m.status='active';go();return}if(m.status!='active'||dt<3500)return;
   if(m.holes==1){if(mturn(m)!=o)return;let r=mr(m,o,1);if(!r)m.scores.push(r={user_id:o,hole:1,shots:0,done:false,dist:0});r.shots++;const st=[[118,'fairway','Driver'],[6.4,'green','PW'],[.9,'green','Putter'],[0,'green','Putter']][r.shots-1];r.dist=st[0];r.done=!st[0];r.state={l:st[1],c:st[2]};go();mend(m);return}
-  const h=mdone(m,o)+1;if(h>m.holes||mdone(m,'u1')<Math.floor((h-1)/3)*3)return;m.scores.push({user_id:o,hole:h,shots:3+Math.floor(Math.random()*3),done:true,dist:0,state:{b:[0,0],l:'green',p:1+Math.floor(Math.random()*2),c:'Putter',g:2}});go();mend(m)};
+  const h=mdone(m,o)+1;if(h>m.holes||mdone(m,'u1')<Math.floor((h-1)/3)*3)return;m.scores.push({user_id:o,hole:h,shots:3+Math.floor(Math.random()*3),done:true,dist:0,state:{b:[0,0],l:'green',p:1+Math.floor(Math.random()*2),c:'Putter',g:3}});go();mend(m)};
  const mfind=id=>MS.find(m=>m.id==id);
  Object.assign(RPC,{
   match_list:()=>{MS.forEach(mbot);return{data:MS.filter(m=>/pending|active|done/.test(m.status)).map(mj),error:null}},
