@@ -85,6 +85,27 @@
    const tok=uuid();DB.league_scores.push({id:nextId++,league_id:a.p_league,user_id:'u1',day,distance:null,token:tok,water:false,shot:null,retake:null,retake_started:null,created_at:new Date().toISOString()});return{data:tok,error:null}},
   league_retake_shot:a=>retake('league_scores',a.p_league,a.p_via),
   league_submit_shot:a=>submit('league_scores',a.p_league,a)};
+ /* 1v1 matches. The made-up opponent accepts after a couple of seconds and plays whenever it's allowed to */
+ const MS=DB.matches=[{id:'demo-jess',seed:'jess1',holes:3,challenger:'u4',opponent:'u1',status:'pending',winner:null,resigned:null,scores:[],t:now,updated_at:ago(12)}];
+ const mdone=(m,u,to=99)=>m.scores.filter(s=>s.user_id==u&&s.done&&s.hole<=to).length,mthem=m=>m.challenger=='u1'?m.opponent:m.challenger,mr=(m,u,h)=>m.scores.find(s=>s.user_id==u&&s.hole==h);
+ const mturn=m=>{if(m.status!='active'||m.holes!=1)return null;const a=mr(m,m.challenger,1),b=mr(m,m.opponent,1);return!a?m.challenger:!b?m.opponent:a.done&&b.done?null:a.done?m.opponent:b.done?m.challenger:b.dist>a.dist?m.opponent:m.challenger};
+ const mj=m=>JSON.parse(JSON.stringify({...m,cname:prof(m.challenger).name,oname:prof(m.opponent).name,turn:mturn(m)}));
+ const mend=m=>{if(m.scores.filter(s=>s.done).length<2*m.holes)return;const o=mthem(m),T=u=>m.scores.filter(s=>s.user_id==u).reduce((a,s)=>a+s.shots,0),a=T('u1'),b=T(o);m.status='done';m.winner=a<b?'u1':b<a?o:null};
+ const mbot=m=>{const o=mthem(m),dt=Date.now()-m.t,go=()=>{m.t=Date.now();m.updated_at=new Date().toISOString()};
+  if(m.status=='pending'&&m.challenger=='u1'&&dt>2500){m.status='active';go();return}if(m.status!='active'||dt<3500)return;
+  if(m.holes==1){if(mturn(m)!=o)return;let r=mr(m,o,1);if(!r)m.scores.push(r={user_id:o,hole:1,shots:0,done:false,dist:0});r.shots++;const st=[[118,'fairway','Driver'],[6.4,'green','PW'],[.9,'green','Putter'],[0,'green','Putter']][r.shots-1];r.dist=st[0];r.done=!st[0];r.state={l:st[1],c:st[2]};go();mend(m);return}
+  const h=mdone(m,o)+1;if(h>m.holes||mdone(m,'u1')<Math.floor((h-1)/3)*3)return;m.scores.push({user_id:o,hole:h,shots:3+Math.floor(Math.random()*3),done:true,dist:0,state:null});go();mend(m)};
+ const mfind=id=>MS.find(m=>m.id==id);
+ Object.assign(RPC,{
+  match_list:()=>{MS.forEach(mbot);return{data:MS.filter(m=>/pending|active|done/.test(m.status)).map(mj),error:null}},
+  match_get:a=>{const m=mfind(a.p_match);if(!m)return err('That match isn\'t there any more.');mbot(m);return{data:mj(m),error:null}},
+  match_challenge:a=>{const p=DB.profiles.find(x=>x.name==String(a.p_name).trim().toLowerCase());if(!p)return err('There\'s no player with that username.');if(p.id=='u1')return err('You can\'t challenge yourself.');
+   if(MS.some(m=>/pending|active/.test(m.status)&&mthem(m)==p.id))return err(`You already have a match with ${p.name}. Finish that one first.`);const m={id:'demo-'+nextId++,seed:uuid(),holes:a.p_holes,challenger:'u1',opponent:p.id,status:'pending',winner:null,resigned:null,scores:[],t:Date.now(),updated_at:new Date().toISOString()};MS.push(m);return{data:mj(m),error:null}},
+  match_respond:a=>{const m=mfind(a.p_match);m.status=m.challenger=='u1'?'cancelled':a.p_yes?'active':'declined';m.t=Date.now();return{data:mj(m),error:null}},
+  match_shot:a=>{const m=mfind(a.p_match),r=mr(m,'u1',a.p_hole),no=x=>({data:null,error:{code:'P0001',message:x}});if(!m||m.status!='active')return no('This match is over.');if((r?r.shots:0)!=a.p_from)return no('That shot has already been taken.');
+   if(mdone(m,mthem(m),Math.floor((a.p_hole-1)/3)*3)<Math.floor((a.p_hole-1)/3)*3)return no('Those holes open when you\'ve both finished the last three.');if(m.holes==1&&mturn(m)!='u1')return no('It\'s not your shot yet.');
+   const n={user_id:'u1',hole:a.p_hole,shots:a.p_shots,done:a.p_done,dist:a.p_dist,state:a.p_state};if(r)Object.assign(r,n);else m.scores.push(n);m.t=Date.now();m.updated_at=new Date().toISOString();mend(m);return{data:mj(m),error:null}},
+  match_resign:a=>{const m=mfind(a.p_match);m.status='done';m.resigned='u1';m.winner=mthem(m);return{data:mj(m),error:null}}});
  const user={id:'u1'};
  window.supabase={createClient:()=>({from:q,rpc:async(n,a)=>RPC[n]?RPC[n](a||{}):({data:null,error:null}),
   auth:{getSession:async()=>({data:{session:{user}}}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({})},
