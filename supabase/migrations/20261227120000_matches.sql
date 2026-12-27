@@ -3,6 +3,10 @@
 -- For notifications, also deploy the Edge Function supabase/functions/match-push (it uses the same Vault keys as
 -- daily-reminder). Matches work without it; players just aren't told when it's their turn.
 --
+-- Testers only to start with: only players marked as testers see 1v1, and they can only challenge other testers.
+--   Make someone a tester:  update public.profiles set tester = true where name = 'craig';
+--   Open it to everyone:    update public.app_config set matches_open = true;
+--
 -- How it works:
 --   * A player challenges another by username. The other accepts or declines. Unanswered challenges lapse after 7 days.
 --   * 3, 9 and 18 holes: each plays at their own pace, but holes open three at a time. Both must finish 1-3 before 4-6 open.
@@ -12,6 +16,8 @@
 --   * Nobody can read or write the tables directly. Everything goes through the functions below.
 --   * To limit pestering: one open match per pair, 10 unanswered challenges at once, and after a decline that player
 --     can't challenge you again for a day.
+
+alter table public.app_config add column if not exists matches_open boolean not null default false;
 
 create table if not exists public.matches (
   id uuid primary key default gen_random_uuid(),
@@ -50,6 +56,12 @@ alter table public.match_scores enable row level security;
 revoke all on public.matches, public.match_scores from public, anon, authenticated;
 
 /* ---------- helpers, not callable from the game ---------- */
+create or replace function public.can_match(p_user uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select matches_open from public.app_config where id = 1), false)
+      or coalesce((select tester from public.profiles where id = p_user), false);
+$$;
+
 -- whose shot it is in a 1-hole play-off (null once both have holed out)
 create or replace function public.match_turn(m public.matches)
 returns uuid language plpgsql stable security definer set search_path = '' as $$
@@ -99,6 +111,7 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare uid uuid := auth.uid();
 begin
   if uid is null then raise exception 'Sign in first.'; end if;
+  if not public.can_match(uid) then return null; end if;   -- the game hides 1v1
   update public.matches set status = 'cancelled', updated_at = now()
    where status = 'pending' and created_at < now() - interval '7 days' and uid in (challenger, opponent);
   return coalesce((select jsonb_agg(public.match_json(x) order by x.updated_at desc) from (
@@ -123,12 +136,14 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare uid uuid := auth.uid(); me text; other public.profiles; m public.matches;
 begin
   if uid is null then raise exception 'Sign in first.'; end if;
+  if not public.can_match(uid) then raise exception '1v1 is only open to testers for now.'; end if;
   if p_holes is null or p_holes not in (1, 3, 9, 18) then raise exception 'Pick 1, 3, 9 or 18 holes.'; end if;
   select name into me from public.profiles where id = uid;
   if me is null then raise exception 'Pick a username first.'; end if;
   select * into other from public.profiles where lower(name) = lower(btrim(p_name)) limit 1;
   if other.id is null then raise exception 'There''s no player with that username.'; end if;
   if other.id = uid then raise exception 'You can''t challenge yourself.'; end if;
+  if not public.can_match(other.id) then raise exception '% isn''t a tester yet, and 1v1 is only open to testers for now.', other.name; end if;
   update public.matches set status = 'cancelled', updated_at = now()
    where status = 'pending' and created_at < now() - interval '7 days' and uid in (challenger, opponent);
   if (select count(*) from public.matches where challenger = uid and status = 'pending') >= 10 then
@@ -226,7 +241,7 @@ begin
   return public.match_json(m);
 end $$;
 
-revoke execute on function public.match_turn(public.matches), public.match_json(public.matches), public.match_push(uuid, uuid, text, text) from public, anon, authenticated;
+revoke execute on function public.can_match(uuid), public.match_turn(public.matches), public.match_json(public.matches), public.match_push(uuid, uuid, text, text) from public, anon, authenticated;
 revoke execute on function public.match_list(), public.match_get(uuid), public.match_challenge(text, int), public.match_respond(uuid, boolean),
   public.match_shot(uuid, int, int, int, numeric, boolean, jsonb), public.match_resign(uuid) from public, anon;
 grant execute on function public.match_list(), public.match_get(uuid), public.match_challenge(text, int), public.match_respond(uuid, boolean),
