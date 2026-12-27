@@ -208,7 +208,7 @@ function course(seed){const r=rngFrom(seed);return{pin:Math.round(55+r()*165),wi
    longView() turns it so the ball is at [0,0] with the pin straight ahead, which is what the drawing and the physics expect of any hole.
    On the green you putt: pick a power, aim, and swing to hit it */
 let LH=null;
-const isLong=()=>/^par[3456]/.test(mode||''),LIE_K={rough:.88,sand:.7},lieK=()=>cur&&cur.lh?LIE_K[cur.lh.lie]||1:1;
+const isLong=()=>/^par[3456]/.test(mode||''),LIE_K={rough:.88,pave:.88,sand:.7},lieK=()=>cur&&cur.lh?LIE_K[cur.lh.lie]||1:1;
 /* the generator. Every hole in the game is made from the same three lists: STYLES (what kind of place), FX (features) and HILLS, with rollFX() choosing
    the features and stopping them adding up to something unfair. What differs is only the layout: dress(course(seed)) lays out a one-shot hole (the daily
    pin), longHole() a whole hole of any par (1v1 and the par 3 to 6 testers), and urbanCourse() the streets for both.
@@ -234,7 +234,7 @@ function makeCoast(style,par,{mid,pin,y1},r){const R2=(a,b)=>a+r()*(b-a),side=r(
 // a random hole for the tester modes: 'par4' picks the par, and the style is random
 function newLong(){const par=+mode[3];return longHole(par,Math.random,newLong.last=pickStyle(par,Math.random,[newLong.last]))} // never the same kind twice running
 // a whole hole down a city street. A par 3 is laid out like a daily city hole; longer ones turn a corner between shots, with a landmark on the inside of each
-function cityHole(par,r){const R2=(a,b)=>a+r()*(b-a),name=CITIES[Math.floor(r()*CITIES.length)].n,seed='h'+r();let c,road,P;
+function cityHole(par,r,ver){const R2=(a,b)=>a+r()*(b-a),name=CITIES[Math.floor(r()*CITIES.length)].n,seed='h'+r();let c,road,P;
  if(par==3){c=urbanCourse(seed,name);road=[];let q=null;for(let u=0;u<=1.0001;u+=.002){const f=fairAt(c,Math.min(1,u));if(!q||Math.hypot(f.x-q[0],f.y-q[1])>=5)road.push(q=[f.x,f.y])}}
  else for(let t=0;;t++){let h=0,x=0,y=0,g=r()<.5?-1:1;const legs=[[R2(195,220),0]],turn=[];for(let i=1;i<par-2;i++){const d=g*R2(28,44);h+=d;g=Math.abs(h)>30?-Math.sign(h):r()<.5?-1:1;legs.push([i==par-3?R2(110,145):R2(150,180),h])}
   let L=[[0,-6],[0,0]];for(const[l,a]of legs){for(let i=0,n=Math.round(l/5);i<n;i++){x+=5*Math.sin(rad(a));y+=5*Math.cos(rad(a));L.push([x,y])}turn.push(L.length-1)}
@@ -242,7 +242,7 @@ function cityHole(par,r){const R2=(a,b)=>a+r()*(b-a),name=CITIES[Math.floor(r()*
   // the street must never run too far across or back from the line to the flag, wherever you're playing from, or it couldn't be drawn
   const pin=L[L.length-1],ok=L.every((p,i)=>{const dx=pin[0]-p[0],dy=pin[1]-p[1],D=Math.hypot(dx,dy);return D<30||L.slice(i,-1).every((q,j)=>{const z=L[i+j+1],l=Math.hypot(z[0]-q[0],z[1]-q[1])||1;return((z[0]-q[0])*dx+(z[1]-q[1])*dy)/D/l>.5})});
   if(!ok&&t<60)continue;const e=legs[legs.length-1][1],dir=[Math.sin(rad(e)),Math.cos(rad(e))];road=L.slice();for(let i=1;i<4;i++)road.push([pin[0]+dir[0]*5.4*i,pin[1]+dir[1]*5.4*i]);
-  c=urbanCourse(seed,name,true,{road,pin,dir,corners:turn.slice(0,-1).map((i,k)=>[i,Math.sign(legs[k+1][1]-legs[k][1])])});break}
+  c=urbanCourse(seed,name,true,{road,pin,dir,once:ver>3,corners:turn.slice(0,-1).map((i,k)=>[i,Math.sign(legs[k+1][1]-legs[k][1])])});break}
  const pin=pinXY(c);P=road.filter((p,i)=>{const e=road[road.length-1];return i<2||Math.hypot(p[0]-e[0],p[1]-e[1])>17});P.push(pin);const len=P.reduce((a,p,i)=>i?a+Math.hypot(p[0]-P[i-1][0],p[1]-P[i-1][1]):0,0);
  const F=rollFX(r,{city:1,len:pin?len:0,harbour:!!(c.wat&&c.wat.hw>100),month:12}),sand=F.fx.includes('pots')?potRing(pin,'pots').map(b=>b):[];
  return{par,P,W:P.map(()=>11),road,pin,ponds:[],sand,woods:[],...greenBumps(r,pin,F),putts:0,wind:[R2(-5,5),R2(-5,5)],style:'city',city:c,...F,sea:null,seed:r()*9,len,ball:[0,0],lie:'tee',shots:0,pens:0,turn:0}}
@@ -252,8 +252,8 @@ const potRing=([x,y],k)=>Array.from({length:8},(_,i)=>{const a=(i+.5)*Math.PI/4,
 function greenBumps(r,pin,F){const R2=(a,b)=>a+r()*(b-a),ta=R2(0,6.28),tl=R2(.02,.08),humps=[],big=F.fx.includes('bowl')?-.5:F.fx.includes('dome')?.5:0;
  for(let i=0,up=r()<.5;i<200&&humps.length<6;i++){const g=r()*6.28,o=Math.sqrt(r())*12,q=[pin[0]+Math.cos(g)*o,pin[1]+Math.sin(g)*o];if(humps.every(h=>Math.hypot(h[0]-q[0],h[1]-q[1])>5)){const w=R2(4.2,7.5);humps.push([...q,(up?1:-1)*w*R2(.045,.08),w]);up=!up}}
  while(humps.length<6)humps.push([0,0,0,1]);if(big)humps[5]=[...pin,big,14.5];return{tilt:[Math.cos(ta)*tl,Math.sin(ta)*tl],humps}}
-/* a hole of any par, played shot by shot. ver: 3 = now. 2 = before features and cities, kept so 1v1 matches that began on those holes finish on them */
-function longHole(par,r=Math.random,style='park',ver=3){if(style=='city')return cityHole(par,r);const sg=()=>r()<.5?-1:1,R2=(a,b)=>a+r()*(b-a),turn=()=>r()<.25?R2(-6,6):sg()*R2(14,40);
+/* a hole of any par, played shot by shot. ver: 4 = now. 3 = a landmark could turn up twice in a city, and matches could finish on a par 6. 2 = before features and cities, kept so 1v1 matches that began on those holes finish on them */
+function longHole(par,r=Math.random,style='park',ver=MT_GEN){if(style=='city')return cityHole(par,r,ver);const sg=()=>r()<.5?-1:1,R2=(a,b)=>a+r()*(b-a),turn=()=>r()<.25?R2(-6,6):sg()*R2(14,40);
  // legs: a drive, (a lay-up on a par 5), and the shot in
  const a1=turn(),CO=style=='cliff'||style=='beach',ISL=style=='isle',legs=par==3?[[CO?R2(135,190):ISL?R2(105,155):R2(95,190),0]]:par==4?[[R2(200,235),0],[CO?R2(130,165):R2(95,150),a1]]:[[R2(205,235),0],[R2(115,145),a1],[CO?R2(130,150):R2(105,135),a1+(r()<.6?-1:1)*Math.sign(a1)*R2(10,34)]];
  const F=ver<3?{fx:[]}:rollFX(r,{style:style=='park'||ISL?null:style,coast:CO,links:style=='links',isl:ISL,feat:ISL,len:legs[0][0],month:12}),fxd=k=>F.fx.includes(k);
@@ -283,7 +283,7 @@ function longHole(par,r=Math.random,style='park',ver=3){if(style=='city')return 
  const GB=greenBumps(r,pin,F);const wk=style=='links'?7.5:style=='park'?5:6;
  return{par,P,W,pin,ponds,sand,woods,...GB,...F,putts:0,wind:[R2(-wk,wk),R2(-wk,wk)],style,sea,seed:r()*9,len:n*5,ball:[0,0],lie:'tee',shots:0,pens:0,turn:Math.max(...legs.map(l=>Math.abs(l[1])))}}
 // the city as seen from the ball: everything turned round to face the flag. What's behind you or far off is left out, and distant blocks are plain
-function cityView(c,C,L,to,dr){const mv=b=>{const[x,y]=to([b.x,b.y]),o={...b,x,y};delete o.see;if(b.tx!=null){[o.tx,o.ty]=dr(b.tx,b.ty)}if(b.nx!=null){[o.nx,o.ny]=dr(b.nx,b.ny)}return o},near=(L2,a,z)=>(L2||[]).map(mv).filter(b=>b.y>a&&Math.hypot(b.x,b.y)<z);
+function cityView(c,C,L,to,dr){const mv=b=>{const[x,y]=to([b.x,b.y]),o={...b,x,y,sx:b.x,sy:b.y};delete o.see;if(b.tx!=null){[o.tx,o.ty]=dr(b.tx,b.ty)}if(b.nx!=null){[o.nx,o.ny]=dr(b.nx,b.ny)}return o},near=(L2,a,z)=>(L2||[]).map(mv).filter(b=>b.y>a&&Math.hypot(b.x,b.y)<z);
  Object.assign(c,{urban:1,city:C.city,shape:{th:0,el:0},line:L,round:C.round,arch:C.arch,trees:[],bend:null,wat:C.wat&&mv(C.wat),deco:near(C.deco,-20,170),peds:near(C.peds,-15,230).filter(b=>Math.hypot(b.x,b.y)>9),parks:near(C.parks,-40,230)});
  c.blds=near(C.blds,-55,330).map(b=>!b.lm&&!b.veh&&Math.hypot(b.x,b.y)>150?{...b,extra:null,frames:0,plain:Math.hypot(b.x,b.y)>220?1:b.plain}:b);
  if(C.sky)c.sky=C.sky.map(b=>{const y=Math.max(c.pin+140,4.6*b.h*b.sc);return{...b,x:-.04*(y+70),y}})}
@@ -302,7 +302,7 @@ function longView(){const H=LH,[bx,by]=H.ball,D=Math.hypot(H.pin[0]-bx,H.pin[1]-
  // out of reach: aim down the fairway at a full shot's distance, not through the trees at the flag
  const reach=225*(LIE_K[H.lie]||1);c.aim0=0;
  // in the city, also when the straight line leaves the street and it's more than a short pitch: then the caddie plays to the far end of what you can see (c.lay)
- const open=p=>[.1,.2,.3,.4,.5,.6,.7,.8,.9].every(t=>L.some(z=>Math.hypot(z[0]-p[0]*t,z[1]-p[1]*t)<10)),bent=CT&&D>115&&(H.par>3||H.lie!='tee')&&!open([0,D]);
+ const open=p=>[.1,.2,.3,.4,.5,.6,.7,.8,.9].every(t=>L.some(z=>Math.hypot(z[0]-p[0]*t,z[1]-p[1]*t)<10+(H.lie=='pave'?6*(1-t):0))),bent=CT&&D>(H.lie=='pave'?50:115)&&(H.par>3||H.lie!='tee')&&!open([0,D]);
  if(D>reach+12||bent){let b=null;for(const p of L)if(p[1]>0&&Math.hypot(...p)<=reach&&(!sea||sea(...p)[1]>7)&&(!CT||open(p)))b=p;if(b)c.aim0=Math.max(-40,Math.min(40,Math.round(Math.atan2(b[0],b[1])*180/Math.PI)));if(b&&CT)c.lay=Math.max(20,Math.hypot(...b)*.83)}
  // a hill: the tee is raised for the first shot only, and the climb is on the shot up to the green
  if(H.teeUp&&H.lie=='tee')c.teeUp=H.teeUp;if(H.climb&&D>85&&D<235)c.climb=H.climb;
@@ -358,7 +358,7 @@ async function puttGo(){phase='result';const a=rad(aimDeg),dist=puttDist(),R=put
  fullPage({s,label:'The putt',info:`<div id="msg">${H.picked?'Picked up':H.over?longName(H.shots,H.par):R.water?'In the water: 1 shot penalty':R.lip?'Too fast for the hole!':lie=='green'?'Missed':'Off the green'}</div><p>${H.over?tot+(H.picked?' · double par is the most you can take':tap?' · tapped in':''):`${R.lip?'It caught the lip and ran on. ':''}${by} · ${H.shots} shots so far`}</p>`,back:mtBack,acts:`${bar([B_WATCH])}<button class="main" id="ag">${mode=='match'&&mtWord()?mtWord():H.over?longMore():'Next '+(lie=='green'?'putt':'shot')}</button>`});
  $('ag').onclick=longNext;$('rp').onclick=()=>fsWatch(s)}
 const LIE_TXT={street:'on the street',pave:'on the pavement',baked:'on the baked ground',ice:'on the ice',green:'on the green',tee:'on the tee',fairway:'on the fairway',rough:'in the rough',sand:'in the sand'},
- longTxt=()=>{const H=cur.lh;return`${mode=='match'?`Hole ${MT.h} · `:''}Par ${H.par}${H.city?` · ${H.city.city}`:STYLES[H.style].name?` · ${STYLES[H.style].name}`:''}${H.lie=='tee'?fxNames(cur).map(n=>' · '+n).join(''):''} · ${U(H.len)} hole · Shot ${H.shots+1}${H.lie=='tee'?'':', '+LIE_TXT[H.lie]}`},
+ longTxt=()=>{const H=cur.lh;return`${mode=='match'?`Hole ${MT.h} · `:''}Par ${H.par}${H.city?` · ${H.city.city}`:STYLES[H.style].name?` · ${STYLES[H.style].name}`:''}${H.lie=='tee'?fxNames(cur).map(n=>' · '+n).join(''):has('bucket')?' · Giant cup':''} · ${U(H.len)} hole · Shot ${H.shots+1}${H.lie=='tee'?'':', '+LIE_TXT[H.lie]}`},
  longName=(n,par)=>n==1?'Hole in one!':({'-4':'Condor!','-3':'Albatross!','-2':'Eagle!','-1':'Birdie!',0:'Par',1:'Bogey',2:'Double bogey',3:'Triple bogey'})[n-par]||`${n-par} over`;
 // a shot has finished: count it, work out the lie, and move the ball there. Returns what to say and what the button does
 const longMore=()=>`Another par ${LH.par}`;
@@ -369,28 +369,32 @@ const cap1=t=>t.replace(/^./,c=>c.toUpperCase());
 function longDone(s){const H=LH;H.shots++;let x=s.X,y=s.Y,putts=0,lie;
  if(s.water){H.shots++;H.pens++;const T=s.path||flightOut(s,rad(s.dir)).P;let i=T.length-1;while(i>0&&inWater(cur,T[i][0],T[i][1]-cur.pin))i--;const[x0,y0]=T[i],l=Math.hypot(x0,y0)||1;for(const b of[3,1.5,0]){x=x0-x0/l*Math.min(l,b);y=y0-y0/l*Math.min(l,b);if(!inWater(cur,x,y-cur.pin))break}lie=holeSurf(x,y);if(lie=='water'||lie=='green')lie='rough'} // dropped just short of where it went in
  else lie=s.distance<.6?'holed':holeSurf(x,y);
- // in the city: a ball that's left the street, or is up on a roof, is put back on the road for a shot
- let lost=0;if(cur.urban&&!s.water&&lie!='holed'&&lie!='green'){let b=null;for(const p of cur.line){const d=Math.hypot(p[0]-x,p[1]-y);if(!b||d<b[0])b=[d,p]}if(s.roof||b[0]>16&&Math.hypot(x,y-cur.pin)>30){lost=s.roof?2:1;[x,y]=b[1];lie='street';H.shots++;H.pens++}
+ // in the city: a ball that's left the street, or is up on a roof, costs a shot and is dropped on the pavement on that side, up against the buildings: a poor lie and a poor angle
+ let lost=0;if(cur.urban&&!s.water&&lie!='holed'&&lie!='green'){let b=null;for(const p of cur.line){const d=Math.hypot(p[0]-x,p[1]-y);if(!b||d<b[0])b=[d,p]}if(s.roof||b[0]>16&&Math.hypot(x,y-cur.pin)>30){lost=s.roof?2:1;const l=b[0]||1;[x,y]=[b[1][0]+(x-b[1][0])/l*15,b[1][1]+(y-b[1][1])/l*15];if(cityWat(cur,x,y))[x,y]=b[1];H.shots++;H.pens++}
   // never right up against a wall or a parked car, or the next shot couldn't get away: it's moved out towards the road
   const hit=()=>cur.blds.some(b=>inBld({...b,hw:b.hw+1.5/(b.sc||1),hd:b.hd+1.5/(b.sc||1),gap:null},x,y,0));for(let i=0;i<40&&hit();i++){const l=Math.hypot(b[1][0]-x,b[1][1]-y);if(l<1){const n=cur.line.findIndex(p=>p===b[1]),q=cur.line[Math.max(0,n-1)];b[1]=q;continue}x+=(b[1][0]-x)/l*.7;y+=(b[1][1]-y)/l*.7}lie=holeSurf(x,y)}
  const left=Math.hypot(x,y-cur.pin),PT=look3D(),end=lie=='holed'||lie=='green'&&!PT;if(lie=='green'&&!PT)putts=left<3?1:left<14?2:3;H.shots+=putts;H.ball=cur.world(x,y);H.lie=lie;H.over=end;
  if(end)return{over:1,head:longName(H.shots,H.par),sub:`${H.shots} on a par ${H.par}${putts?` · on in ${H.shots-putts}, plus ${putts} putt${putts>1?'s':''}`:' · holed it!'}`,btn:longMore()};
- return{head:cap1(s.water?'In the water: 1 shot penalty':lost?`${lost>1?'On a roof':'Off the street'}: 1 shot penalty`:s.ped?'Hit a pedestrian!':s.tree?'Hit a tree':(s.thru&&lie!='sand'?'Through the arch, ':s.walls?'Off the wall, ':'')+(LIE_TXT[lie]||LIE_TXT.rough)),sub:`${lie=='green'?FT(left):U(left)} to go · ${H.shots} shot${H.shots>1?'s':''} so far${s.water?' · dropped by the water':lost?' · dropped on the road':''}`,btn:lie=='green'?'Putt':'Next shot'}}
+ return{head:cap1(s.water?'In the water: 1 shot penalty':lost?`${lost>1?'On a roof':'Off the street'}: 1 shot penalty`:s.ped?'Hit a pedestrian!':s.tree?'Hit a tree':(s.thru&&lie!='sand'?'Through the arch, ':s.walls?'Off the wall, ':'')+(LIE_TXT[lie]||LIE_TXT.rough)),sub:`${lie=='green'?FT(left):U(left)} to go · ${H.shots} shot${H.shots>1?'s':''} so far${s.water?' · dropped by the water':lost?' · dropped on the '+(lie=='pave'?'pavement':'street'):''}`,btn:lie=='green'?'Putt':'Next shot'}}
 // in a 1v1 the shot is also saved, and a hole stops at double par
 function longEnd(s,club){const D=longDone(s);if(mode!='match')return D;mtSave(club);if(LH.picked){D.head='Picked up';D.sub=`${LH.shots} on a par ${LH.par} · double par is the most you can take`}D.btn=mtWord()||D.btn;return D}
 function longNext(){if(mode=='match')return mtNext();if(!LH||LH.over)return startMode(mode);cur=longView();aimDeg=cur.aim0;loftLv=0;spinLv=0;clubs()}
-/* tester modes. 'mix' = any hole a day could have, 'trick' = a random trick hole, 'par3' to 'par6' = a whole hole, played shot by shot */
+/* tester modes. 'mix' = any hole a day could have, 'odd' = Odd bag: 3 random clubs, none close to what the hole needs, 'trick' = a random trick hole, 'par3' to 'par6' = a whole hole, played shot by shot */
 let mode=null,aimDeg=0,loftLv=0,spinLv=0,psw=false;
 /* practice swing: one a day, before your real shot, on today's hole with the wind switched off. Nothing is saved; the ball is a see-through ghost */
 const pswLeft=()=>LS('dp_pswing')!=DAY,PSW_BTN=()=>pswLeft()?'<button id="psw">Practice swing <small>1 a day · no wind · not saved</small></button>':'';
 function practiceSwing(){if(!pswLeft())return;psw=true;mode=null;begin(true)}
 const bindPsw=()=>{const b=document.getElementById('psw');if(b)b.onclick=practiceSwing};
 const isTrick=()=>!!mode&&mode.startsWith('trick:');
-const modeName=()=>mode=='mix'?'Random daily':isTrick()?TRICKS.find(x=>x.id==mode.slice(6)).name:isLong()?'Par '+mode[3]:mode=='match'?`1v1, hole ${MT.h}`:mode=='range'?'Driving range':'';
+const modeName=()=>mode=='odd'?'Odd bag':mode=='mix'?'Random daily':isTrick()?TRICKS.find(x=>x.id==mode.slice(6)).name:isLong()?'Par '+mode[3]:mode=='match'?`1v1, hole ${MT.h}`:mode=='range'?'Driving range':'';
 const bag=()=>cur&&cur.bag?cur.bag:CLUBS;
 const rad=d=>d*Math.PI/180;
 // turn a shot's x (sideways) and y (along) by the aim angle A
 const rot=(x,y,A)=>[y*Math.sin(A)+x*Math.cos(A),y*Math.cos(A)-x*Math.sin(A)];
+function oddCourse(seed){const c=course(seed),r=rngFrom('bag'+seed),need=c.pin/(1+c.wind[0]*.012*windK(c.pin)),gap=15*.9144;
+ const ok=BAG9.filter(([,d])=>Math.abs(d-need)>gap),longer=ok.filter(([,d])=>d>need).sort((a,b)=>a[1]-b[1])[0]||BAG9[0],rest=ok.filter(x=>x!==longer);
+ for(let i=rest.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
+ c.bag=[longer,...rest.slice(0,2)].sort((a,b)=>b[1]-a[1]);return c}
 /* city holes: a sharp dogleg down a street. Tall blocks fill the inside of the bend, so the straight
    line to the pin runs into a wall: aim down the street and curve it round, or go over a low one. */
 const CITIES=[
@@ -427,19 +431,22 @@ function urbanCourse(seed,cityName,keepPin,LN){const c=course(seed),r=rngFrom('u
  const sl=city.slim||1,k=city.tall||1;
  // the city's landmark stands on the inside of the corner, across the straight line from the tee to the flag.
  // Go over it, bend one round it, or play safe down the street. The flag is drawn on top, so you always know where it is
- if(LN){LN.corners.forEach(([i,g],n)=>{const m=city.lm[n%city.lm.length],L=LMK[m],z=L.sc||1,f=fairAt(c,i/(LN.road.length-1)),o=f.w+4+L.hw*z+1,b={x:f.x+f.nx*g*o,y:f.y+f.ny*g*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw:L.hw,hd:L.hd,h:L.h,col:city.cols[0],lm:m,name:L.name,sc:z,corner:1,gap:L.gap};
+ if(LN){LN.corners.forEach(([i,g],n)=>{if(LN.once&&n>=city.lm.length)return; // there's only one Arc de Triomphe: later corners get ordinary buildings
+   const m=city.lm[n%city.lm.length],L=LMK[m],z=L.sc||1,f=fairAt(c,i/(LN.road.length-1)),o=f.w+4+L.hw*z+1,b={x:f.x+f.nx*g*o,y:f.y+f.ny*g*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw:L.hw,hd:L.hd,h:L.h,col:city.cols[0],lm:m,name:L.name,sc:z,corner:1,gap:L.gap};
    if(bldCorners(b).some(([x,y])=>wetBy(x,y)<3||LN.road.some(q=>Math.hypot(q[0]-x,q[1]-y)<14)))return;c.blds.push(b);c.round=c.round||L.name;if(L.dome)c.blds.push({...b,lm:null,parts:[],unseen:1,x:b.x+b.tx*2*z,y:b.y+b.ty*2*z,sc:z,hw:L.dome[0]*.85,hd:L.dome[0]*.85,h:L.dome[1],corner:0})})}
  else{const L=LMK[city.lm[0]];let z=L.sc||1,best=null;for(let u=.25;u<.8;u+=.01){const f=fairAt(c,u),t=(f.x*dir[0]+f.y*dir[1]),gx=dir[0]*t-f.x,gy=dir[1]*t-f.y,d=Math.hypot(gx,gy);if(!best||d>best.d)best={d,f}}
   if(L.gap)z=Math.max(.38,Math.min(z,(best.d-best.f.w-2.5)/L.hw));const hw=L.hw*z,f=best.f,o=L.gap?best.d:Math.max(f.w+4+hw,best.d-hw*.25),b={x:f.x+f.nx*sd*o,y:f.y+f.ny*sd*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw:L.hw,hd:L.hd,h:L.h,col:city.cols[0],lm:city.lm[0],name:L.name,sc:z,corner:1,gap:L.gap};c.blds.push(b);c.round=L.name;c.arch=!!L.gap;
   if(L.dome)c.blds.push({...b,lm:null,parts:[],unseen:1,x:b.x+b.tx*2*z,y:b.y+b.ty*2*z,sc:z,hw:L.dome[0]*.85,hd:L.dome[0]*.85,h:L.dome[1],corner:0})}
  // then fill the gaps: blocks that touch along both sides of the street, and a taller row behind, so it feels like a city
  const inB=(q,x,y,m)=>{const dx=x-q.x,dy=y-q.y,z=q.sc||1;return Math.abs(dx*q.tx+dy*q.ty)<q.hd*z+m&&Math.abs(dx*q.nx+dy*q.ny)<q.hw*z+m};
- const clash=b=>c.blds.some(q=>inB(q,b.x,b.y,.1)||bldCorners(b).some(([x,y])=>inB(q,x,y,.1))||bldCorners(q).some(([x,y])=>inB(b,x,y,.1)));
+ const far2=(q,b)=>Math.hypot(q.x-b.x,q.y-b.y)>Math.hypot(q.hw,q.hd)*(q.sc||1)+Math.hypot(b.hw,b.hd)*(b.sc||1)+1; // too far apart to touch, so there's no need to look closer
+ const clash=b=>c.blds.some(q=>!far2(q,b)&&(inB(q,b.x,b.y,.1)||bldCorners(b).some(([x,y])=>inB(q,x,y,.1))||bldCorners(q).some(([x,y])=>inB(b,x,y,.1))));
  const adv=(u,L)=>{let p=fairAt(c,u),d=0;while(d<L&&u<1.4){const v=u+(LN?DU/10:.002),q=fairAt(c,v);d+=Math.hypot(q.x-p.x,q.y-p.y);p=q;u=v}return u};
  for(const m of LN?[]:city.lm.slice(1)){const L=LMK[m],z=L.sc||1,f=fairAt(c,.5),o=f.w+4+L.hw*z+1,b={x:f.x-f.nx*sd*o,y:f.y-f.ny*sd*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw:L.hw,hd:L.hd,h:L.h,col:city.cols[0],lm:m,name:L.name,sc:z};if(!clash(b)&&bldCorners(b).every(([x,y])=>wetBy(x,y)>3))c.blds.push(b)}
  const r2=rngFrom('terrace'+seed),BACK=['#a7adb3','#8f969d','#c4c0b6','#7d848c','#b3aa9c'],TR=city.style=='terrace',
   haze=(hex,t)=>{const n=parseInt(hex.slice(1),16),H=[176,191,204];return'#'+[n>>16,n>>8&255,n&255].map((v,i)=>Math.round(v*(1-t)+H[i]*t).toString(16).padStart(2,'0')).join('')};
- const onRoad=b=>{for(let u=0;u<=1.05;u+=DU){const f=fairAt(c,u);if(Math.hypot(b.x-f.x,b.y-f.y)<f.w+3+Math.min(b.hw,b.hd)||bldCorners(b).some(([x,y])=>Math.hypot(x-f.x,y-f.y)<f.w+3))return true}return false};
+ const RP=[];for(let u=0;u<=1.05;u+=DU)RP.push(fairAt(c,u));
+ const onRoad=b=>{const K=bldCorners(b),R0=Math.hypot(b.hw,b.hd)*(b.sc||1);for(const f of RP){const d=Math.hypot(b.x-f.x,b.y-f.y);if(d>f.w+4+R0)continue;if(d<f.w+3+Math.min(b.hw,b.hd)||K.some(([x,y])=>Math.hypot(x-f.x,y-f.y)<f.w+3))return true}return false};
  const put=(u,side,back,hw,hd,h)=>{const f=fairAt(c,u),o=f.w+4+[0,21,44][back]+hw,b={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw,hd,h,
    col:back?haze((TR?city.cols:BACK)[Math.floor(r2()*(TR?city.cols:BACK).length)],back==2?.5:TR?.2:.16):city.cols[Math.floor(r2()*city.cols.length)]};if(back)b.back=1;b.extra=bldExtra(city.style,b,side,r2);if(city.style=='terrace'&&!back)b.frames=1;
   if(!blocks(b)&&!nearCam(b)&&!onRoad(b)&&!c.parks.some(q=>inB(q,b.x,b.y,1)||bldCorners(b).some(([x,y])=>inB(q,x,y,1)))&&Math.hypot(b.x-px,b.y-py)>hw+hd+(back?22:16)&&bldCorners(b).every(([x,y])=>wetBy(x,y)>3)&&!clash(b))c.blds.push(b)};
@@ -670,15 +677,15 @@ function lmParts(m){const P=(pts,z0,z1,col,o)=>Object.assign({pts,z0,z1,col},o),
   return[B(0,-31,4,4,0,30,'#b9ad93'),B(0,31,4,4,0,30,'#b9ad93'),B(0,0,3.2,35,24,27,'#4a8a59'),...A]}
  return[B(0,0,8,8,0,40,'#999')]}
 // draw solid parts in perspective: far parts first, each part's walls far side first, then its top if the camera is above it
-function drawSolid(c,pr,b,parts,camH){const sc=b.sc||1,W=(a,w)=>[b.x+(b.tx*a+b.nx*w)*sc,b.y+(b.ty*a+b.ny*w)*sc],hz=b.haze!=null?b.haze:fogOf(b);
+function drawSolid(c,pr,b,parts,camH){const clear=c.globalAlpha<.99,SW=c.canvas.width/(c.getTransform().a||1),sc=b.sc||1,W=(a,w)=>[b.x+(b.tx*a+b.nx*w)*sc,b.y+(b.ty*a+b.ny*w)*sc],hz=b.haze!=null?b.haze:fogOf(b);
  const sh=(hex,k)=>day(hex,k,hz);
  const fill=(S,col)=>{c.fillStyle=col;c.beginPath();S.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()};
  const items=parts.map(p=>{const n=p.pts.length,ca=p.pts.reduce((t,q)=>t+q[0],0)/n,cw=p.pts.reduce((t,q)=>t+q[1],0)/n,t=p.taper??1;
   const top=p.pts.map(([a,w])=>[ca+(a-ca)*t+(p.da||0),cw+(w-cw)*t+(p.dw||0)]);return{p,bot:p.pts.map(q=>W(q[0],q[1])),top:top.map(q=>W(q[0],q[1])),d:W(ca,cw)[1],c0:W(ca,cw)}});
  items.sort((x,y)=>(y.d-x.d)||(x.p.z0-y.p.z0));
- for(const{p,bot,top,c0}of items){const z0=p.z0*sc,z1=p.z1*sc,n=bot.length,slope=(p.taper??1)<1||p.da||p.dw?1.06:1,faces=[];
+ for(const{p,bot,top,c0}of items){const z0=p.z0*sc,z1=p.z1*sc,n=bot.length,wo=windOf(bot),slope=(p.taper??1)<1||p.da||p.dw?1.06:1,faces=[];
   for(let i=0;i<n;i++){const j=(i+1)%n;faces.push({i,j,d:-(bot[i][1]+bot[j][1])/2})}faces.sort((x,y)=>x.d-y.d);if(b.round)faces.splice(0,3); // the far side of a round post never shows
-  for(const{i,j}of faces){const S=[pr(bot[i][0],bot[i][1],z0),pr(bot[j][0],bot[j][1],z0),pr(top[j][0],top[j][1],z1),pr(top[i][0],top[i][1],z1)];if(S.some(v=>!v))continue;
+  for(const{i,j}of faces){const S=[pr(bot[i][0],bot[i][1],z0),pr(bot[j][0],bot[j][1],z0),pr(top[j][0],top[j][1],z1),pr(top[i][0],top[i][1],z1)];if(S.some(v=>!v)||!clear&&facesAway(S,wo)||offSide(S,SW))continue;
    const dx=bot[j][0]-bot[i][0],dy=bot[j][1]-bot[i][1],k=wallLight(bot[i],bot[j],c0[0],c0[1])*slope;fill(S,sh(p.col,k));
    const hgt=Math.abs(S[0][1]-S[3][1]),wid=Math.abs(S[1][0]-S[0][0]),L=(f,A,Bp)=>[A[0]+(Bp[0]-A[0])*f,A[1]+(Bp[1]-A[1])*f];
    if(p.bands&&hgt>p.bands*3&&wid>4){c.strokeStyle=`rgba(40,56,60,${.2*(1-hz)})`;c.lineWidth=.7;c.beginPath();for(let q=1;q<p.bands;q++){const f=q/p.bands,u=L(f,S[0],S[3]),v=L(f,S[1],S[2]);c.moveTo(u[0],u[1]);c.lineTo(v[0],v[1])}c.stroke()}
@@ -710,18 +717,26 @@ function drawLandmark(c,pr,b,camH){drawSolid(c,pr,b,lmParts(b.lm),camH)}
 function drawBld(c,pr,b,camH){if(b.lm)return drawLandmark(c,pr,b,camH);if(b.parts)return drawSolid(c,pr,b,b.parts,camH);drawBox(c,pr,b,camH);if(b.extra)drawSolid(c,pr,b,b.extra,camH)}
 let NEARY=-1e9; // the 3D street view sets this just in front of the camera: walls are cut there, so blocks beside the camera still show
 const SHOP=['#7a1f2b','#1f4d3a','#1d3557','#c9922e','#33373d','#8a3b1f','#2a6f77'];
-function drawBox(c,pr,b,camH){const B=bldCorners(b),ctr=pr(b.x,b.y);if(!ctr&&NEARY<-1e8)return;
- const walls=[0,1,2,3].map(i=>[B[i],B[(i+1)%4]]).map(([p,q])=>({p,q,d:-((p[1]+q[1])/2)}));walls.sort((a,b2)=>a.d-b2.d);
- const hz0=fogOf(b),sh=(hex,k)=>day(hex,k,hz0);let seed=Math.abs(Math.round(b.x*7+b.y*13));const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+// does a wall face away from the camera? Those are hidden behind the block's own front, so they aren't drawn (unless the block is see-through).
+// S = the wall's corners on screen, o = which way round the block's corners go on the ground
+const windOf=B=>{let a=0;for(let i=0;i<B.length;i++){const p=B[i],q=B[(i+1)%B.length];a+=p[0]*q[1]-q[0]*p[1]}return a<0?-1:1};
+const facesAway=(S,o)=>{let a=0;for(let i=0;i<4;i++){const p=S[i],q=S[(i+1)%4];a+=p[0]*q[1]-q[0]*p[1]}return a*o>.01};
+const offSide=(S,W)=>S.every(v=>v[0]<-2)||S.every(v=>v[0]>W+2);
+function drawBox(c,pr,b,camH){const B=bldCorners(b),wo=windOf(B),clear=c.globalAlpha<.99,SW=c.canvas.width/(c.getTransform().a||1),ctr=pr(b.x,b.y);if(!ctr&&NEARY<-1e8)return;
+ const walls=[0,1,2,3].map(i=>{const p=B[i],q=B[(i+1)%4];return{i,p,q,d:-((p[1]+q[1])/2)}});walls.sort((a,b2)=>a.d-b2.d);
+ const hz0=fogOf(b),sh=(hex,k)=>day(hex,k,hz0);let seed=1;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  for(const w0 of walls){let p=w0.p,q=w0.q;if(p[1]<NEARY&&q[1]<NEARY)continue;if(p[1]<NEARY||q[1]<NEARY){const t=(NEARY-p[1])/(q[1]-p[1]),m=[p[0]+(q[0]-p[0])*t,NEARY];if(p[1]<NEARY)p=m;else q=m}const w={p,q};
-  const P=[pr(w.p[0],w.p[1],0),pr(w.q[0],w.q[1],0),pr(w.q[0],w.q[1],b.h),pr(w.p[0],w.p[1],b.h)];if(P.some(v=>!v))continue;
+  const P=[pr(w.p[0],w.p[1],0),pr(w.q[0],w.q[1],0),pr(w.q[0],w.q[1],b.h),pr(w.p[0],w.p[1],b.h)];if(P.some(v=>!v)||!clear&&facesAway(P,wo)||offSide(P,SW))continue;
+  seed=1+(Math.abs(Math.round((b.sx??b.x)*7+(b.sy??b.y)*13))+w0.i*7919)%99991; // each wall keeps its own windows, whichever way you look at it
   const k=wallLight(w0.p,w0.q,b.x,b.y);c.fillStyle=sh(b.col,k);c.beginPath();P.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill();
   // windows: a grid on the wall, skipped when it's tiny on screen. Faint on the blocks behind the street, so they stay in the background
   if(b.plain)continue;const len=Math.hypot(w.q[0]-w.p[0],w.q[1]-w.p[1]),tl=b.glass?6:4,nx=Math.floor(len/tl),ny=Math.floor(b.h/(b.glass?5.4:b.h>90?5.4:3.6));if(nx<1||ny<1||Math.abs(P[1][0]-P[0][0])<nx*2.2)continue;
   const L=(u,v)=>{const a=[P[0][0]+(P[1][0]-P[0][0])*u,P[0][1]+(P[1][1]-P[0][1])*u],t=[P[3][0]+(P[2][0]-P[3][0])*u,P[3][1]+(P[2][1]-P[3][1])*u];return[a[0]+(t[0]-a[0])*v,a[1]+(t[1]-a[1])*v]};
   // daytime glass: mostly darker panes, a few catching the sky
-  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){if(b.frames){const fq=[L((i+.26)/nx,(j+.29)/ny),L((i+.74)/nx,(j+.29)/ny),L((i+.74)/nx,(j+.76)/ny),L((i+.26)/nx,(j+.76)/ny)];c.fillStyle=sh('#f2eee4',k);c.beginPath();fq.forEach((v,ii)=>ii?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.fill()}const r0=rnd();c.fillStyle=b.back?'rgba(70,92,108,.17)':r0<.16?'rgba(214,236,242,.45)':`rgba(26,50,64,${(.24+.12*(1.1-k)).toFixed(3)})`;const u0=(i+.32)/nx,u1=(i+.68)/nx,v0=(j+.35)/ny,v1=(j+.7)/ny,q=[L(u0,v0),L(u1,v0),L(u1,v1),L(u0,v1)];c.beginPath();q.forEach((v,ii)=>ii?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.fill();
-   if(b.frames){const t0=v1-(v1-v0)*.24,qq=[L(u0,t0),L(u1,t0),L(u1,v1),L(u0,v1)];c.fillStyle='rgba(18,22,30,.3)';c.beginPath();qq.forEach((v,ii)=>ii?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.fill()}}
+  // all the panes of one colour on a wall are painted in one go, which is much quicker than one at a time
+  const FR=[],SK=[],GL=[],SI=[],lay=(A,col)=>{if(!A.length)return;c.fillStyle=col;c.beginPath();for(const[u0,v0,u1,v1]of A){const m=L(u0,v0),n=L(u1,v0),o=L(u1,v1),r=L(u0,v1);c.moveTo(m[0],m[1]);c.lineTo(n[0],n[1]);c.lineTo(o[0],o[1]);c.lineTo(r[0],r[1]);c.closePath()}c.fill()};
+  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const u0=(i+.32)/nx,u1=(i+.68)/nx,v0=(j+.35)/ny,v1=(j+.7)/ny;if(b.frames){FR.push([(i+.26)/nx,(j+.29)/ny,(i+.74)/nx,(j+.76)/ny]);SI.push([u0,v1-(v1-v0)*.24,u1,v1])}(!b.back&&rnd()<.16?SK:GL).push([u0,v0,u1,v1])}
+  lay(FR,sh('#f2eee4',k));lay(GL,b.back?'rgba(70,92,108,.17)':`rgba(26,50,64,${(.24+.12*(1.1-k)).toFixed(3)})`);lay(SK,'rgba(214,236,242,.45)');lay(SI,'rgba(18,22,30,.3)');
   // street level: shop windows under a painted sign, and a pale cornice along the roof line
   if(!b.back){const Q=(u0,v0,u1,v1,col)=>{c.fillStyle=col;c.beginPath();[L(u0,v0),L(u1,v0),L(u1,v1),L(u0,v1)].forEach((v,ii)=>ii?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.fill()},H=b.h,n=Math.max(1,Math.round(len/5.5));
    Q(0,0,1,3.9/H,sh('#cfc6b4',k*.9));for(let i=0;i<n;i++){const a=i/n,e=1/n;Q(a+e*.07,.5/H,a+e*.93,2.8/H,sh('#2b3a44',k));Q(a+e*.1,1.5/H,a+e*.5,2.7/H,'rgba(255,226,160,.5)');Q(a+e*.04,2.9/H,a+e*.96,3.7/H,sh(SHOP[Math.floor(rnd()*SHOP.length)],k))}
@@ -742,7 +757,7 @@ function streetShape(c){if(c.lh)return c.fw;if(c._st&&c._st.c===c)return c._st;c
  return c._st={c,at(y){if(y>S[N][0])return[S[N][1],-20];if(y<=S[0][0])return[S[0][1],S[0][2]];let i=1;while(i<N&&S[i][0]<y)i++;const a=S[i-1],b=S[i],dy=(b[0]-a[0])||1,t=(y-a[0])/dy,sl=(b[1]-a[1])/dy;return[a[1]+(b[1]-a[1])*t,(a[2]+(b[2]-a[2])*t)*Math.sqrt(1+sl*sl)]}}}
 const playsLike=c=>c.trick?c.trick.len||c.pin:c.lh?((c.lay||c.pin)-dropOf(c))/lieK():c.pin-dropOf(c);
 const holeDesc=c=>{if(!c.shape)return'';const{th,el}=c.shape,a=Math.abs(th)<3?'Straight':`${c.urban?'dogleg':'Dogleg'} ${th>0?'right':'left'}`,b=Math.abs(el)<1.5?'flat':`${el>0?'uphill':'downhill'} ${U(Math.abs(el))}`;if(c.trick)return`${c.city} · ${c.trick.name}`;if(c.city)return`${c.city} · ${a} round ${c.round}`;return`${a}, ${b} · plays like ${U(playsLike(c))}${c.pond?` · water ${c.pond.where}`:''}`};
-const testerHTML=()=>(isTester()&&online)||TESTCOPY?`<h2 style="margin-top:22px">Tester modes</h2><p class="note">${TESTCOPY?'Shown on test copies so you can try them.':'Only testers can see these.'} Unlimited goes on random holes, nothing is saved.</p><button data-go="mix">Random daily: any hole a day could have</button><button data-go="trick">Trick hole: play it off the walls</button>${[3,4,5,6].map(p=>`<button data-go="par${p}">Par ${p}: play the whole hole${p==6?' (always a city)':''}</button>`).join('')}`:'';
+const testerHTML=()=>(isTester()&&online)||TESTCOPY?`<h2 style="margin-top:22px">Tester modes</h2><p class="note">${TESTCOPY?'Shown on test copies so you can try them.':'Only testers can see these.'} Unlimited goes on random holes, nothing is saved.</p><button data-go="mix">Random daily: any hole a day could have</button><button data-go="odd">Odd bag: 3 random clubs</button><button data-go="trick">Trick hole: play it off the walls</button>${[3,4,5,6].map(p=>`<button data-go="par${p}">Par ${p}: play the whole hole${p==6?' (always a city)':''}</button>`).join('')}`:'';
 function startMode(m){if(m=='trick'){const L=TRICKS.filter(t=>'trick:'+t.id!=startMode.last);m=startMode.last='trick:'+L[Math.floor(Math.random()*L.length)].id}mode=m; // 'trick' = any of them, but not the same one twice running
  psw=false;begin(true)}
 /* water: a pond somewhere around the green. x = metres right of the pin, y = metres past it */
@@ -785,7 +800,7 @@ GEN.style=[['cliff',.19],['beach',.17],['links',.19]]; // the rest (45%) stay pa
 const PICKS={'2026-12-28':{style:'cliff'},'2026-12-30':{style:'beach'}};
 // when a new rule starts, so that nobody's hole changes halfway through a day. Holes that aren't a day's hole always get the newest rules
 const since=(seed,day)=>seed.length!=10||seed>=day;
-function addStyle(c,seed){if(c.bend==null||c.urban||c.water&&c.water.feat)return c;const r=rngFrom('style-'+seed);let k=pick(r,GEN.style);k=(PICKS[seed]||{}).style||k;if(!k)return c;
+function addStyle(c,seed){if(c.bend==null||c.urban||c.water&&c.water.feat)return c;const r=rngFrom('style-'+seed);let k=pick(r,GEN.style);k=(PICKS[seed]||{}).style||k||(seed[0]=='o'?['cliff','beach','links',null][Math.floor(r()*4)]:null);if(!k)return c; // Odd bag ('o' seeds) gets the new kinds more often
 if(k=='beach'&&c.pin<115)k='cliff'; // a short hole has no room for a beach
  const sp=Math.hypot(...c.wind),q=k=='links'?Math.min(1.3,Math.max(1,10/sp)):Math.min(1,7/sp);c.wind=c.wind.map(w=>w*q); // links are windier, and a gale never blows on the coast
  c.style=k;c.water=null;delete c.water2;c.corr=false;if(k=='links'&&r()<.4)return c; // some links are inland
@@ -1415,12 +1430,12 @@ function deleteView(){away();P(`<div id="msg">Delete your account?</div><p style
   for(const k of['dp_tok','dp_prac'])try{localStorage.removeItem(k)}catch(e){}
   user=profile=mine=null;token=pending=null;league=null;leagues=[];LSset('dp_league','');flash='<div class="good">Your account and all your scores have been deleted.</div>';home()}}
 /* playing */
-async function begin(pr){practice=pr;if(!pr)psw=false;loftLv=0;spinLv=0;cur=pr&&psw?{...TODAY,wind:[0,0],ghost:1}:pr?(mode=='range'?{pin:rangeT()[2],wind:[0,0],range:1,noFlag:1}:isTrick()?trickCourse(mode.slice(6)):isLong()?(LH=newLong(),longView()):wildCourse()):TODAY;aimDeg=cur.aim0||-offOf();await askMotion();clubs();if(!canPerfect())motionCheck(pr)}
+async function begin(pr){practice=pr;if(!pr)psw=false;loftLv=0;spinLv=0;cur=pr&&psw?{...TODAY,wind:[0,0],ghost:1}:pr?(mode=='range'?{pin:rangeT()[2],wind:[0,0],range:1,noFlag:1}:mode=='odd'?(k=>dress(oddCourse(k),k))('o'+Math.random()):isTrick()?trickCourse(mode.slice(6)):isLong()?(LH=newLong(),longView()):wildCourse()):TODAY;aimDeg=cur.aim0||-offOf();await askMotion();clubs();if(!canPerfect())motionCheck(pr)}
 // pick a club (and aim) for the current hole. Back leaves the hole; a started daily shot stays open to carry on
 function clubs(){const pr=practice;phase='idle';closeHow();if(cur.range){cur.noFlag=1;cur.pin=rangeT()[2]}header();away();viewTag='clubs';if(cur.putt)return puttScreen();
  const RG=mode=='range';
- if(look3D())fullPage({aim:true,info:`<div id="msg">${RG?'Pick a club':cur.ghost?'Practice swing':cur.lh?`Shot ${cur.lh.shots+1}`:mode?modeName():mine&&mine.retake?'Your retake':"Today's shot"}</div><p>${RG?`A flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.`:cur.ghost?`No wind and nothing is saved. ${cur.off?`The green is to the ${cur.off>0?'right':'left'}. `:''}Drag to aim, then pick your club.`:(mode&&mode!='match'?'Testing, not saved. ':'')+(cur.trick?cur.trick.hint:cur.lh?({rough:'The rough takes about 12% off. ',sand:'The sand takes about 30% off. ',tee:(STYLES[cur.lh.style].hint||'')+fxHint(cur)}[cur.lh.lie]||'')+seaTxt()+(cur.bag?'Pick how far it should go, then swing as normal.':Math.abs(cur.aim0)>5?`You're lined up with the ${cur.urban?'street':'fairway'}. The flag is further round.`:'Drag to aim, then pick your club.'):cur.urban?`The green is round the corner to the ${cur.shape.th>0?'right':'left'}, behind ${cur.round}. Go over it, ${cur.arch?'bend one round it, or hit it low through the arch':'or bend one round it'}. ${fxHint(cur)}`:fxHint(cur)+(cur.style?STYLES[cur.style].hint+seaTxt():'')+(cur.off?`The green is to the ${cur.off>0?'right':'left'}. Drag to aim at it, then pick your club.`:'Drag to aim, then pick your club.'))}</p>${RG?handBtn():''}`,acts:`<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>`,back:leaveShot});
- else P(`<p>${mode=='range'?`<b style="color:var(--gold)">Driving range</b>: pick a club and a flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.</p><p>${handBtn()}`:cur.ghost?`<b style="color:var(--gold)">Practice swing</b>: today's hole with the wind switched off. Nothing is saved.`:mode?`<b style="color:var(--gold)">${modeName()}</b> ${mode=='match'?'':'(testing, not saved)'}. Drag the dashed line to aim, then pick a club.`:(mine&&mine.retake?'Your retake.':'Today\'s shot.')+' Drag the dashed line to aim, then pick your club.'}</p>${holePreview(1)}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div><button id="bk">${mode=='range'?'Leave the range':'Back'}</button>${!pr&&token?'<p class="note" style="text-align:center">Your shot stays open for 10 minutes if you go back.</p>':''}`);bindFlight();bindFlight();
+ if(look3D())fullPage({aim:true,info:`<div id="msg">${RG?'Pick a club':cur.ghost?'Practice swing':cur.lh?`Shot ${cur.lh.shots+1}`:mode?modeName():mine&&mine.retake?'Your retake':"Today's shot"}</div><p>${RG?`A flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.`:cur.ghost?`No wind and nothing is saved. ${cur.off?`The green is to the ${cur.off>0?'right':'left'}. `:''}Drag to aim, then pick your club.`:(mode&&mode!='match'?'Testing, not saved. ':'')+(cur.trick?cur.trick.hint:cur.lh?({rough:'The rough takes about 12% off. ',pave:'The pavement takes about 12% off. ',sand:'The sand takes about 30% off. ',tee:(STYLES[cur.lh.style].hint||'')+fxHint(cur)}[cur.lh.lie]||'')+seaTxt()+(cur.bag?'Pick how far it should go, then swing as normal.':Math.abs(cur.aim0)>5?`You're lined up with the ${cur.urban?'street':'fairway'}. The flag is further round.`:'Drag to aim, then pick your club.'):cur.urban?`The green is round the corner to the ${cur.shape.th>0?'right':'left'}, behind ${cur.round}. Go over it, ${cur.arch?'bend one round it, or hit it low through the arch':'or bend one round it'}. ${fxHint(cur)}`:fxHint(cur)+(cur.style?STYLES[cur.style].hint+seaTxt():'')+(cur.off?`The green is to the ${cur.off>0?'right':'left'}. Drag to aim at it, then pick your club.`:'Drag to aim, then pick your club.'))}</p>${RG?handBtn():''}`,acts:`<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div>`,back:leaveShot});
+ else P(`<p>${mode=='range'?`<b style="color:var(--gold)">Driving range</b>: pick a club and a flag goes in at its full distance. ${rangeLeft()} of your ${RANGE_FREE} balls left today.</p><p>${handBtn()}`:cur.ghost?`<b style="color:var(--gold)">Practice swing</b>: today's hole with the wind switched off. Nothing is saved.`:mode?`<b style="color:var(--gold)">${modeName()}</b> ${mode=='match'?'':'(testing, not saved)'}. ${mode=='odd'?'Only these clubs in the bag:':'Drag the dashed line to aim, then pick a club.'}`:(mine&&mine.retake?'Your retake.':'Today\'s shot.')+' Drag the dashed line to aim, then pick your club.'}</p>${holePreview(1)}<div class="clubs">${bag().map(([n,d],i)=>`<button data-i="${i}">${n}<small>${U(d)}</small></button>`).join('')}</div><button id="bk">${mode=='range'?'Leave the range':'Back'}</button>${!pr&&token?'<p class="note" style="text-align:center">Your shot stays open for 10 minutes if you go back.</p>':''}`);bindFlight();bindFlight();
  document.querySelectorAll('.clubs button').forEach(b=>b.onclick=()=>address(+b.dataset.i));if($('bk'))$('bk').onclick=leaveShot;
  aimDrag()}
 async function leaveShot(){if(mode=='match')return mtBack();phase='idle';closeHow();if(!practice&&token){token=null;if(online)await loadMine()}home()}
@@ -1492,7 +1507,7 @@ async function shoot(){phase='result';
   d=s.distance}
  beep(220,.15,.25);buzz(40);$('big').style.fontSize='';$('big').innerHTML=`${cn}`;$('sub').textContent=`Swing ${Math.round(Math.min(p/.85,1.05)*100)}%`;
  const LD=cur.lh?longEnd(s,cn):null,verdict=LD?LD.head:s.ped?'Hit a pedestrian!':s.thru&&!s.water&&d>=.6&&!cur.trick?(d<13.5?'Through the arch and on!':'Through the arch!'):s.fell?'Fell off the roof':s.roof?(cur.drop?'Stuck on the wrong roof':'Stuck on the roof'):s.offRoof&&d>=.6&&d<13.5?'Off the roof and on!':s.walls&&d>=13.5?'Off the wall':s.walls&&d>=.6?'Off the wall and on!':s.hitB?'Hit a building':s.hitT?'Hit the trees':s.tree&&!s.water&&d>=3?'Hit a tree':s.water?(mode?'In the water: no score':'In the water'):d<.6?'In the hole!':d<3?'Stiff!':(cur.gx!=null&&s.X!=null?holeSurf(s.X,s.Y)=='green':d<13.5)?'On the green':d<25?'Missed the green':'Way off';
- const reveal=()=>{$('big').innerHTML=s.water?SPLASH:d<.6?(LD?'Holed!':'Ace!'):`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${cn} · ${s.tree?'hit a tree':`carried ${U(carry)}`}${s.roll>=1?` · rolled ${U(s.roll)}`:s.roll<=-1?` · spun back ${U(-s.roll)}`:''} · swing ${Math.round(Math.min(p/.85,1.05)*100)}%`};
+ const reveal=()=>{$('big').innerHTML=s.water?SPLASH:d<.6?(LD?'Holed!':'Ace!'):`${(YD?d*1.0936:d).toFixed(1)}<small>${US()}</small>`;$('sub').textContent=`${has('bucket')?'Giant cup · ':''}${cn} · ${s.tree?'hit a tree':`carried ${U(carry)}`}${s.roll>=1?` · rolled ${U(s.roll)}`:s.roll<=-1?` · spun back ${U(-s.roll)}`:''} · swing ${Math.round(Math.min(p/.85,1.05)*100)}%`};
  if(view)LSset('dp_swing_view',JSON.stringify(view));
  if(mode=='range'){if(look3D()){await fullFlight(s,`${cn} · swing ${Math.round(Math.min(p/.85,1.05)*100)}%`);await new Promise(r=>setTimeout(r,700))}else{P(`<div id="msg">${shapeName(s)}</div>${flightSVG(s)}`);await flyBall(s)}reveal();return rangeResult(s,NEW?SA:null,view)}
  if((practice||!online)&&look3D()){await fullFlight(s,`${s.ghost?'Practice · ':''}${cn} · swing ${Math.round(Math.min(p/.85,1.05)*100)}%`);await new Promise(r=>setTimeout(r,700));reveal();if(TESTCOPY&&!s.ghost&&!mode)setTimeout(appCard,2500); // test copies post nothing, so show the Get the app card here to try it
@@ -2012,7 +2027,8 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  }
  if(cam)c.globalAlpha=1-up2;
  // flag: a little bigger, and it flies harder in more wind
- rangeMarks(c,pr);if(!cur.noFlag){const b=pr(PX,PY,EL);if(b){if(PU&&!cam)disc(PX,PY,PCUP*cupK(),'#0c2415',EL);else if(cupK()>1&&!cam)disc(PX,PY,CUP_R*cupK()*.8,'#0c2415',EL);const h=Math.max(b[2]*(PU?1.9:2.6),24),sd=vC<-.4?-1:1,A=h*.55,F=h*.32,am=F*(.06+Math.min(1,ws/8)*.14),sag=Math.max(0,1-ws/4)*F,y=b[1]-h;c.fillStyle='#111';c.beginPath();c.ellipse(b[0],b[1],Math.max(1.5,b[2]*.12),Math.max(.8,b[2]*.04),0,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=Math.max(1.3,h*.035);c.beginPath();c.moveTo(b[0],b[1]);c.lineTo(b[0],y);c.stroke();
+ rangeMarks(c,pr);if(!cur.noFlag){const b=pr(PX,PY,EL);if(b){if(cupK()>1&&!cam)disc(PX,PY,PU?PCUP*cupK()*1.22:CUP_R*cupK()*.98,'#ffd84a',EL);if(PU&&!cam)disc(PX,PY,PCUP*cupK(),'#0c2415',EL);else if(cupK()>1&&!cam)disc(PX,PY,CUP_R*cupK()*.8,'#0c2415',EL); // the giant cup has a gold rim, so it looks meant
+  const h=Math.max(b[2]*(PU?1.9:2.6),24),sd=vC<-.4?-1:1,A=h*.55,F=h*.32,am=F*(.06+Math.min(1,ws/8)*.14),sag=Math.max(0,1-ws/4)*F,y=b[1]-h;c.fillStyle='#111';c.beginPath();c.ellipse(b[0],b[1],Math.max(1.5,b[2]*.12),Math.max(.8,b[2]*.04),0,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=Math.max(1.3,h*.035);c.beginPath();c.moveTo(b[0],b[1]);c.lineTo(b[0],y);c.stroke();
   const p=(t,v)=>[b[0]+sd*A*t,y+F*v*(1-t*.25)+F*.12*t+sag*t*t+Math.sin(t*4-tm*(2+ws*.6))*am*t];if(D3){const q=[0,.3,.62,1],C=['#ff5a58','#d92f3f','#f5484e'];for(let i=0;i<3;i++){c.fillStyle=C[i];c.beginPath();c.moveTo(...p(q[i],0));c.lineTo(...p(q[i+1]+(i<2?.02:0),0));c.lineTo(...p(q[i+1]+(i<2?.02:0),1));c.lineTo(...p(q[i],1));c.fill()}}else{c.fillStyle='#ff4250';c.beginPath();for(let i=0;i<=10;i++)c.lineTo(...p(i/10,0));for(let i=10;i>=0;i--)c.lineTo(...p(i/10,1));c.fill()}}}
  if(PU&&!cam)tiltArrows(c,pr,tm);
  if(!SH)windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm);
