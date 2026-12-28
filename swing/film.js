@@ -154,5 +154,30 @@
     }
     return { stop: run(cv, frame) };
   }
-  root.SwingFilm = { play, strike, speed, move };
+  /* ---------- how to hold it, stand, use the circle and swing ---------- */
+  function teach(cv, step, o = {}) {
+    const hand = o.hand || 1, g = G(), c0 = g.at(2.2), c1 = g.at(2.38), N = nrm(cross(nrm(c0.slice(11, 14)), nrm(c1.slice(11, 14)))); let c = still() ? 2600 : 0;
+    function frame(dt) {
+      if (!still()) c += dt; const F = fit(cv); if (!F) return; const [x, W, H] = F, go = step == 2 ? c % 7600 : c % 4900;
+      let t = .4, yaw = -24, zoom = 1, foc = null, size = [300, 300];
+      if (step == 0) { yaw = 30 + 22 * Math.sin(c / 1500); zoom = 3.5; size = null; }
+      if (step == 1) yaw = -24 - 60 * ease((1 - Math.cos(c / 6800 * 2 * Math.PI)) * .9 - .4);
+      if (step == 2) t = go < 3900 ? .4 : Math.min(3.2, .8 + (go - 3900) / 1000 * .95); if (step == 3) t = go < 500 ? .5 : Math.min(3.4, .8 + (go - 500) / 1000 * .85);
+      if (step > 1) size = [step == 2 ? 390 : 340, 374];
+      const k = g.at(t), club = nrm(k.slice(11, 14)), B = { k, club, face: cross(N, club), raw: 1, pitch: step == 1 ? 12 : 7 }, r = g.draw(t, yaw, g.PAL, B), pr = r.pr; if (step == 0) foc = pr([3, 62, 33]);
+      scene(x, W, H); stage(x, W, H, hand, zoom, foc, size); if (step == 2) x.translate(46, 0); turf(x, pr);
+      if (step == 1) { const a = pr([330, 0, 68]), b = pr([330, 62, 68]); x.strokeStyle = '#fff'; x.lineWidth = 2.6; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); x.fillStyle = '#ff4250'; x.beginPath(); x.moveTo(b[0], b[1]); x.lineTo(b[0] + 17, b[1] + 6); x.lineTo(b[0], b[1] + 12); x.fill(); }
+      const gone = t > 2.38 ? (t - 2.38) * 700 : 0, q = pr([BALL[0] + gone, BALL[1] + gone * .3, BALL[2]]); x.fillStyle = '#fff'; if (yaw > -60) { x.beginPath(); x.arc(q[0], q[1], 4.6, 0, 7); x.fill(); } parts(x, r.parts); if (yaw <= -60) { x.fillStyle = '#fff'; x.beginPath(); x.arc(q[0], q[1], 4.6, 0, 7); x.fill(); }
+      if (step == 1) path(x, pr, [r.s.H.map((v, i) => v + r.s.club[i] * 24), BALL], '#ffd23f', 3, [2, 7]); // the phone points at the ball
+      x.restore();
+      if (step == 2) { // the circle, as it looks on the phone
+        const R = Math.min(62, W * .175), X = hand > 0 ? 16 + R : W - 16 - R, Y = 18 + R, f = cl((go - 1900) / 1500, 0, 1), gold = go > 3400; x.fillStyle = 'rgba(8,26,17,.9)'; x.beginPath(); x.arc(X, Y, R + 5, 0, 7); x.fill();
+        x.lineWidth = 9; x.strokeStyle = '#17402a'; x.beginPath(); x.arc(X, Y, R - 5, 0, 7); x.stroke(); if (f) { x.strokeStyle = gold ? '#ffd23f' : '#fff'; x.beginPath(); x.arc(X, Y, R - 5, -Math.PI / 2, -Math.PI / 2 + f * 2 * Math.PI - .001); x.stroke(); }
+        const T = gold ? ['Swing!'] : go > 1900 ? ['Hold', 'still'] : go > 900 ? ['Point it', 'at the ball'] : ['Tap to', 'start']; x.fillStyle = '#f3fff6'; x.textAlign = 'center'; x.font = `800 ${T[1] == 'at the ball' ? 14 : 17}px Archivo, sans-serif`; T.forEach((s, i) => x.fillText(s, X, Y + 6 + (i - (T.length - 1) / 2) * 19));
+        if (go < 900) { const u = cl((go - 250) / 500, 0, 1); x.strokeStyle = `rgba(255,210,63,${1 - u})`; x.lineWidth = 4; x.beginPath(); x.arc(X, Y, (R - 14) * u, 0, 7); x.stroke(); }
+      }
+    }
+    return { stop: run(cv, frame) };
+  }
+  root.SwingFilm = { play, strike, speed, move, teach };
 })(typeof self !== 'undefined' ? self : this);

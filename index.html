@@ -54,7 +54,7 @@ button.dday{display:inline;width:auto;min-height:0;margin:0;padding:2px 4px;back
 <script src="config.js?v=3"></script>
 <script src="swing-guide.js?v=2" defer></script>
 <script src="swing/swing.js?v=7" defer></script>
-<script src="swing/film.js?v=4" defer></script>
+<script src="swing/film.js?v=5" defer></script>
 <script src="swing/coach.js?v=7" defer></script>
 </head><body>
 <style>
@@ -94,9 +94,9 @@ tr.tap{cursor:pointer}tr.tap td.n::after{content:' ▶';color:var(--dim);font-si
 #pv h2{margin:0}#pv p{margin:0;color:var(--dim)}
 .howto{position:fixed;inset:0;z-index:9;background:rgba(6,20,12,.88);display:flex;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));overflow:auto}
 .howto .bx{margin:auto;width:min(390px,100%);background:var(--bg);border-radius:20px;box-shadow:0 0 0 2px var(--line);overflow:hidden}
-.howto svg{display:block;width:100%;height:min(360px,44vh);height:min(360px,44dvh);background:#0d2a1a}
-.howto .tx{padding:18px;display:flex;flex-direction:column;gap:10px}.howto h2{font-size:27px;margin:0;text-wrap:balance}.howto p{margin:0 0 6px;color:var(--dim);font-size:17px}
-@media (max-height:640px){.howto svg{height:36vh}.howto .tx{padding:12px 14px;gap:8px}.howto h2{font-size:21px}.howto p{font-size:15px;margin:0}.howto button{min-height:46px}}
+.hst{position:relative;height:min(350px,40dvh)}.hst canvas{position:absolute;inset:0;width:100%;height:100%}.htb{display:grid;grid-template-columns:repeat(4,1fr)}.htb button{min-height:52px;padding:0 2px;border-radius:0;background:none;color:var(--dim);font-size:14px;font-weight:700;box-shadow:inset 0 -2px 0 var(--line)}.htb i{font-style:normal;color:var(--gold);margin-right:5px}.htb button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--gold)}
+.howto .tx{padding:14px 18px 10px;display:flex;flex-direction:column;gap:8px}.howto h2{font-size:25px;margin:0}.howto ul{list-style:none;margin:0 0 4px;padding:0;display:flex;flex-direction:column;gap:7px;min-height:136px}.howto li{position:relative;padding-left:18px;font-size:16px;line-height:1.35;color:var(--dim)}.howto li::before{content:'';position:absolute;left:0;top:.5em;width:7px;height:7px;border-radius:50%;background:var(--gold)}#howoff{background:none;color:var(--dim);min-height:44px}
+@media (max-height:700px){.hst{height:33dvh}.howto .tx{padding:10px 14px 6px;gap:6px}.howto h2{font-size:21px}.howto li{font-size:15px}.howto ul{gap:4px;min-height:109px}}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}.tabs button{min-height:44px;font-size:15px}.tabs button.on{background:#fff;color:#0d2a1a}
 .rank{font:20px/1.2 'Archivo Black',sans-serif;color:var(--ink)!important;text-align:center;margin:8px 0!important}.rank b{color:var(--gold)}
 .note{font-size:13px;color:var(--dim)}
@@ -1679,8 +1679,10 @@ async function reminderSheet(intro){document.getElementById('pv')?.remove();cons
    const {error}=await savePush(s2);if(!error)LSset('dp_remindon','1');show(error?`<p>Couldn't turn reminders on: ${esc(error.message)}</p>${close}`:`<p>Reminders are on. If you haven't played by the evening, you'll get a nudge. 1v1s too, when it's your turn.</p><button class="main" id="rcl">Done</button>`);bellState()}
   catch(e){show(`<p>Couldn't turn reminders on on this phone.</p>${close}`)}}}
 /* sensors */
-let lin=0,motOK=false,grav=null;
-addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
+let lin=0,motOK=false,grav=null,gNow=null;
+// is the phone being held like a club? The end points down and the screen faces to the side, not up at the player
+const inPos=()=>{if(!gNow)return true;const l=Math.hypot(...gNow)||1;return Math.abs(gNow[1])/l>.4&&Math.abs(gNow[2])/l<.62};
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;{const q=[g.x,g.y,g.z];gNow=gNow?gNow.map((v,i)=>v*.8+q[i]*.2):q}const a=e.acceleration;let L;
  if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
  lin=Math.hypot(...L);recPush(e,lin);if((phase=='swing'||phase=='ready')&&cur&&cur.putt){const r=e.rotationRate,iv=Math.min(.05,(e.interval||16)/(e.interval>1?1000:1)),q=r&&r.alpha!=null?[r.alpha||0,r.beta||0,r.gamma||0]:null;if(phase=='ready')dryStroke(q,lin,iv);else if(!sw.done)sw.done=strokeDone(sw,q,lin,iv)}else if(phase=='swing'){const rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);if(rr){sw.ia+=(rr.alpha||0)*dt;sw.ib+=(rr.beta||0)*dt;sw.ig+=(rr.gamma||0)*dt;if(lin>sw.lpk){sw.lpk=lin;sw.atPk=[sw.ia,sw.ib,sw.ig]}}const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=performance.now();if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=performance.now();if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
 let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
@@ -1724,8 +1726,8 @@ function tabPage(title,sub,h){practice=false;loftLv=0;spinLv=0;mode=null;psw=fal
 const tRow=(attr,ico,name,sub,v)=>`<button ${attr}>${ico?fsIco(ico):''}<span class="t">${name}${sub?`<small>${sub}</small>`:''}</span>${v!=null?`<span class="v">${v}</span>`:`<span class="go">${chev}</span>`}</button>`;
 const lRow=(href,name)=>`<a href="${href}"><span class="t">${name}</span><span class="go">${chev}</span></a>`;
 function pracTab(){const L=window.SwingCoach?SwingCoach.load():[],n=rangeLeft();
- tabPage('Practice','None of this counts towards your scores',`<div class="tls">${tRow('id="rng"',NI.prac[1],'Driving range',n?`${n} balls left today`:'Out of balls. More tomorrow')}${pswLeft()&&!(mine&&mine.distance!=null)?tRow('id="psw"',NI.day[1],'Practice today\'s hole','One go a day, with no wind'):''}${tRow('id="msw"',MI.swing,'My swing',L.length?'Every swing broken down, and how to improve':'Your swings, broken down once you play')}</div>`);
- $('msw').onclick=()=>swingPage();bindPsw()}
+ tabPage('Practice','None of this counts towards your scores',`<div class="tls">${tRow('id="rng"',NI.prac[1],'Driving range',n?`${n} balls left today`:'Out of balls. More tomorrow')}${pswLeft()&&!(mine&&mine.distance!=null)?tRow('id="psw"',NI.day[1],'Practice today\'s hole','One go a day, with no wind'):''}${tRow('id="hwt"',NI.set[1].replace(/.*/,'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>'),'How to hold and swing','Grip, position, the circle and the swing')}${tRow('id="msw"',MI.swing,'My swing',L.length?'Every swing broken down, and how to improve':'Your swings, broken down once you play')}</div>`);
+ $('hwt').onclick=()=>howTo(true);$('msw').onclick=()=>swingPage();bindPsw()}
 function setTab(){const me=online&&user&&profile;
  tabPage('Settings',me?`Signed in as ${profile.name}`:'',`<div class="tls">${me?tRow('id="sac"',MI.league,'Account','Your photo, sign out and delete account'):online?tRow('id="sac"',MI.league,'Sign in','Post your scores and join the leaderboard'):''}${tRow('id="hd"','','Which hand you play with','',myHand()>0?'Right':'Left')}${tRow('id="mun"','','Units','',YD?'Yards':'Metres')}</div><div class="tls">${lRow('how-to-play.html','How to play')}${lRow('privacy.html','Privacy')}${lRow('https://movement-games.github.io','More games')}</div>`);
  if($('sac'))$('sac').onclick=me?accountView:signInView;$('mun').onclick=()=>{YD=!YD;LSset('dp_units',YD?'yd':'m');setTab()}}
@@ -2019,7 +2021,7 @@ const away=(n=1)=>{if(popSkip)return;for(let d=navDepth();d<n;)history.pushState
 document.addEventListener('click',()=>setTimeout(()=>atHome()?unwind():away(4),0));
 addEventListener('popstate',()=>{const d=navDepth(),fwd=d>navAt;navAt=d;if(popSkip)popSkip=false;else if(!fwd){navSeq++;backStep()}
  if(atHome())unwind();else if(!d)away()});
-function backStep(){const pv=document.getElementById('pv');if(pv){pv.remove();return}
+function backStep(){const pv=document.getElementById('pv');if(pv){pv.remove();return}if($('how')&&phase=='idle'){closeHow();return}
  if(flying||pending!=null||phase=='swing'||phase=='result'&&mode!='range'&&mode!='match'&&!practice&&online)return;
  if(calib){calib=null;phase='idle';home();return}
  if(phase=='address'||phase=='ready'||phase=='howto'){clubs();return}
@@ -2141,14 +2143,14 @@ function motionCheck(pr){
 const RING='<svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>';
 let tapped=false;
 function address(i){club=i;const RG=mode=='range';if(RG){cur.pin=Math.round(bag()[i][1]);cur.noFlag=0;header()}phase='ready';tapped=false;steady=0;
- if(look3D()&&!calib)fullPage({zoom:false,aim:RG,info:`<div class="fst">${bag()[i][0]}</div><p>${RG?'Drag to aim if you want. ':''}${cur.putt?`Your stroke sets the power. Flat, this putt would be <b>${flatPow()}%</b>.<br><span id="pst">Try a few strokes first, then tap the circle.</span>`:'Grip the phone like a club. Tap the circle, hold still, and when the ring fills, swing.'}</p>`,more:`<div id="fsr"><div class="in" id="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<div id="msg" role="status">Tap to start</div></div></div>`,acts:cur.putt?'<button class="alt" id="hs" hidden></button><button class="alt" id="ab">Change aim</button>':'<button class="alt" id="hs">How do I swing?</button><button class="alt" id="ab">Change club</button>'});
- else P(`<div id="msg">${bag()[i][0]}</div>${RG?holePreview():''}<p style="text-align:center">${RG?'Drag to aim if you want. ':''}Grip the phone like a club, tap the circle, then hold still.</p><div id="rdy" class="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<b>Tap to start</b></div>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}<button id="ab">${calib?'Cancel':'Change club'}</button>`);away();$('ab').onclick=()=>{if(calib){calib=null;phase='idle';home()}else clubs()};
+ if(look3D()&&!calib)fullPage({zoom:false,aim:RG,info:`<div class="fst">${bag()[i][0]}</div><p>${RG?'Drag to aim if you want. ':''}${cur.putt?`Your stroke sets the power. Flat, this putt would be <b>${flatPow()}%</b>.<br><span id="pst">Try a few strokes first, then tap the circle.</span>`:'Tap the circle, then point your phone at the ball and hold still. Swing when it turns gold.'}</p>`,more:`<div id="fsr"><div class="in" id="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<div id="msg" role="status">Tap to start</div></div></div>`,acts:cur.putt?'<button class="alt" id="hs" hidden></button><button class="alt" id="ab">Change aim</button>':'<button class="alt" id="hs">How to hold it</button><button class="alt" id="ab">Change club</button>'});
+ else P(`<div id="msg">${bag()[i][0]}</div>${RG?holePreview():''}<p style="text-align:center">${RG?'Drag to aim if you want. ':''}Tap the circle, then point your phone at the ball and hold still. Swing when it turns gold.</p><div id="rdy" class="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<b>Tap to start</b></div>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How to hold it</button>'}<button id="ab">${calib?'Cancel':'Change club'}</button>`);away();$('ab').onclick=()=>{if(calib){calib=null;phase='idle';home()}else clubs()};
  if(canPerfect()&&!calib){const b=$(cur.putt?'ab':'hs'),d=document.createElement('div');d.className='duo';b.replaceWith(d);d.append(b);d.insertAdjacentHTML('beforeend',`<button class="main" id="pf">Perfect ${cur.putt?'putt':'shot'}</button>`);$('pf').onclick=perfect} // shares a row, so the screen looks the same with or without it
  // tap the circle to start the hold-still timer
- const go=()=>{if(phase!='ready')return;tapped=true;phase='address';steady=0;const r=$('rdy'),m=$('msg');if(m&&m.closest('#fsr'))m.textContent='Hold still';const b=r&&r.querySelector('b');if(b)b.textContent='Hold still';if(r){r.removeAttribute('role');r.removeAttribute('tabindex');r.classList.add('on')}};
+ const go=()=>{if(phase!='ready')return;tapped=true;phase='address';steady=0;posOK=null;posCue=false;const r=$('rdy'),m=$('msg');if(m&&m.closest('#fsr'))m.textContent='Hold still';const b=r&&r.querySelector('b');if(b)b.textContent='Hold still';if(r){r.removeAttribute('role');r.removeAttribute('tabindex');r.classList.add('on')}};
  $('rdy').onclick=go;$('rdy').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();go()}};
  if(mode=='range')aimDrag();
- if(!calib){$('hs').onclick=()=>{if(phase=='address'||phase=='ready')howTo()};if(LS('dp_howto')!='off'&&!cur.putt&&!(mode=='range'&&rangeShots.length))howTo()}}
+ if(!calib){$('hs').onclick=()=>{if(phase=='address'||phase=='ready')howTo()};if(LS('dp_howto')!='2'&&!cur.putt&&!(mode=='range'&&rangeShots.length))howTo()}}
 // tester modes (nothing is saved there) and test copies: hit it without swinging. A dead straight swing at full power along your aim, or a putt at the best power for your aim
 let autoHit=false;
 const canPerfect=()=>TESTCOPY||practice&&!!mode&&mode!='range'&&mode!='match';
@@ -2156,10 +2158,16 @@ function perfect(){if(phase=='result'||!canPerfect())return;closeHow();if(cur.pu
 /* how-to-swing pop-up: the game waits (phase 'howto') until it's closed, so the ring can't fill while someone is reading */
 let howStop=null;
 function closeHow(){const o=$('how');if(howStop){howStop();howStop=null}if(o)o.remove()}
-function howTo(){closeHow();phase='howto';steady=0;const a=$('arc');if(a)a.style.strokeDashoffset=276.5;const o=document.createElement('div');o.id='how';o.className='howto';
- o.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-labelledby="howh"><svg viewBox="-6 -20 322 324" role="img" aria-label="A golfer holding a phone in both hands and making a full golf swing"></svg><div class="tx"><h2 id="howh">Swing your phone like a golf club</h2><p>Get your phone into position, then tap the circle. Hold still until the ring fills. When it says Swing, make this move and keep a firm grip on your phone.</p><button class="main" id="howok">Okay, I'm ready</button><button id="howoff">Don't show me again</button></div></div>`;
- document.body.appendChild(o);if(window.SwingGuide)howStop=SwingGuide.play(o.querySelector('svg'));
- const done=()=>{closeHow();if(phase=='howto'){phase=tapped?'address':'ready';steady=0}};$('howok').onclick=done;$('howoff').onclick=()=>{LSset('dp_howto','off');done()};$('howok').focus({preventScroll:true})}
+const HOW=[['Grip','Hold it like a club',['Two hands on the top half, one below the other','Screen facing your target, like a club face','Hold on tight: it\'s your real phone']],
+ ['Position','Stand side-on',['Turn sideways, so your target is off to one side','Lean over a little and let your arms hang','Point the end of the phone at the ball']],
+ ['Circle','Tap, hold still, swing',['Tap the circle, then get into position','Low beep: you\'re set, so hold still while it fills','Gold and a high beep: swing. You have 6 seconds']],
+ ['Swing','One smooth swing',['Hands back to shoulder height, then through','Finish high, all in one go','Check there\'s clear space all round you']]];
+// idle: opened from the Practice tab, with no shot waiting
+function howTo(idle){closeHow();idle=idle===true;if(!idle){phase='howto';steady=0;const a=$('arc');if(a)a.style.strokeDashoffset=276.5}const o=document.createElement('div');o.id='how';o.className='howto';let at=-1,film=null;
+ o.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-label="How to hold and swing your phone"><div class="htb" role="tablist">${HOW.map((h,i)=>`<button role="tab" data-hw="${i}"><i>${i+1}</i>${h[0]}</button>`).join('')}</div><div class="hst"><canvas role="img"></canvas></div><div class="tx"><h2></h2><ul></ul><button class="main" id="howok"></button><button id="howoff">${idle?'Close':'Skip'}</button></div></div>`;
+ document.body.appendChild(o);if(idle)away();const cv=o.querySelector('canvas'),show=i=>{at=i;if(film)film.stop();o.querySelectorAll('[data-hw]').forEach((b,j)=>b.setAttribute('aria-selected',i==j));o.querySelector('h2').textContent=HOW[i][1];o.querySelector('ul').innerHTML=HOW[i][2].map(t=>`<li>${t}</li>`).join('');cv.setAttribute('aria-label',HOW[i][1]);$('howok').textContent=i<HOW.length-1?'Next':idle?'Done':'Okay, I\'m ready';film=window.SwingFilm&&window.SwingGuide?SwingFilm.teach(cv,i,{hand:myHand()}):null;howStop=()=>film&&film.stop()};
+ const done=()=>{LSset('dp_howto','2');closeHow();if(!idle&&phase=='howto'){phase=tapped?'address':'ready';steady=0;posOK=null;posCue=false}};
+ $('howok').onclick=()=>at<HOW.length-1?show(at+1):done();$('howoff').onclick=done;o.querySelectorAll('[data-hw]').forEach(b=>b.onclick=()=>show(+b.dataset.hw));show(0);$('howok').focus({preventScroll:true})}
 const getCal=()=>null;
 function swingPower(s){const c=getCal(),g=s.gpk||0;const p=c?.85*Math.max(s.peak/c.a,g/c.g):Math.max((s.peak-6)/19,(g-150)/950);return Math.max(0,p)}
 let calib=null;
@@ -3424,11 +3432,14 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=D
  refreshHome()});
 setInterval(()=>{if(!document.hidden)refreshHome()},60000);
 /* loop */
-let pt=performance.now();
+let pt=performance.now(),posOK=null,posCue=false;
 function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
- if(phase=='address'){steady=lin<1?steady+dt:Math.max(0,steady-dt*2);const a=$('arc');if(a)a.style.strokeDashoffset=276.5*(1-Math.min(1,steady/1.2));
+ if(phase=='address'){
+  // it fills in about a second once the phone's in position. If it never looks right (an unusual grip) it still fills, just slowly, so nobody is stuck
+  const ok=cur.putt||calib||inPos();if(ok!==posOK){posOK=ok;const m=$('msg');if(m&&m.closest('#fsr'))m.textContent=ok?'Hold still':'Point it at the ball';if(ok&&!cur.putt&&!posCue){posCue=true;beep(440,.12);buzz(30)}}
+  steady=lin<1?steady+dt*(ok?1:.3):Math.max(0,steady-dt*2);const a=$('arc');if(a)a.style.strokeDashoffset=276.5*(1-Math.min(1,steady/1.2));
   if(steady>1.2){phase='swing';armT=now;swArmT=mbuf.length?mbuf[mbuf.length-1].t:0;sw={t:0,peak:0,gpk:0,yaw:0,ia:0,ib:0,ig:0,lpk:0,atPk:[0,0,0]};$('msg').textContent=cur.putt?'Putt!':'Swing!';if(a)a.style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
- else if(phase=='swing'){if(cur.putt?sw.done:sw.t&&((now-sw.t>350&&now-(sw.act||sw.t)>250)||now-sw.t>2500))cur.putt?puttGo():shoot();else if(now-armT>6000){phase='address';steady=0;$('msg').textContent='Too slow. Hold still again';const a=$('arc');if(a)a.style.stroke='#fff'}}
+ else if(phase=='swing'){if(cur.putt?sw.done:sw.t&&((now-sw.t>350&&now-(sw.act||sw.t)>250)||now-sw.t>2500))cur.putt?puttGo():shoot();else if(now-armT>6000){phase='address';steady=0;posOK=null;posCue=false;$('msg').textContent='Too slow. Hold still again';const a=$('arc');if(a)a.style.stroke='#fff'}}
  requestAnimationFrame(loop)}
 (async()=>{header();requestAnimationFrame(loop);
  if(online){let session=null;try{const {data}=await sb.auth.getSession();session=data.session}catch(e){try{await sb.auth.signOut({scope:'local'})}catch(_){}}
