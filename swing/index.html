@@ -92,7 +92,7 @@ function renderNums() {
     ['Face to path', dirWord(h * A.faceToPath, 'open', 'closed'), 'Open fades it, closed draws it'],
     ['Shot shape', shapeName(S), 'Before the wind'],
     ['Club speed', `${(A.clubSpeed * (YD ? 2.237 : 3.6)).toFixed(0)} ${YD ? 'mph' : 'km/h'}`, 'At the clubhead'],
-    ['Power', `${Math.round(Math.min(A.old.power / .85, 1.1) * 100)}%`, '100% hits the club its full distance'],
+    ['Power', `${Math.round(Math.min(A.old.power / .85, 1.05) * 100)}%`, '100% hits the club its full distance'],
   ];
   $('nums').innerHTML = cards.map(([k, v, s]) => `<div class="card"><span>${k}</span><b>${v}</b><span>${s}</span></div>`).join('');
 }
