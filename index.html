@@ -54,7 +54,7 @@ button.dday{display:inline;width:auto;min-height:0;margin:0;padding:2px 4px;back
 <script src="config.js?v=3"></script>
 <script src="swing-guide.js?v=2" defer></script>
 <script src="swing/swing.js?v=7" defer></script>
-<script src="swing/film.js?v=4" defer></script>
+<script src="swing/film.js?v=5" defer></script>
 <script src="swing/coach.js?v=7" defer></script>
 </head><body>
 <style>
@@ -94,9 +94,9 @@ tr.tap{cursor:pointer}tr.tap td.n::after{content:' ▶';color:var(--dim);font-si
 #pv h2{margin:0}#pv p{margin:0;color:var(--dim)}
 .howto{position:fixed;inset:0;z-index:9;background:rgba(6,20,12,.88);display:flex;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));overflow:auto}
 .howto .bx{margin:auto;width:min(390px,100%);background:var(--bg);border-radius:20px;box-shadow:0 0 0 2px var(--line);overflow:hidden}
-.howto svg{display:block;width:100%;height:min(360px,44vh);height:min(360px,44dvh);background:#0d2a1a}
-.howto .tx{padding:18px;display:flex;flex-direction:column;gap:10px}.howto h2{font-size:27px;margin:0;text-wrap:balance}.howto p{margin:0 0 6px;color:var(--dim);font-size:17px}
-@media (max-height:640px){.howto svg{height:36vh}.howto .tx{padding:12px 14px;gap:8px}.howto h2{font-size:21px}.howto p{font-size:15px;margin:0}.howto button{min-height:46px}}
+.hst{position:relative;height:min(350px,40dvh)}.hst canvas{position:absolute;inset:0;width:100%;height:100%}.htb{display:grid;grid-template-columns:repeat(4,1fr)}.htb button{min-height:52px;padding:0 2px;border-radius:0;background:none;color:var(--dim);font-size:14px;font-weight:700;box-shadow:inset 0 -2px 0 var(--line)}.htb i{font-style:normal;color:var(--gold);margin-right:5px}.htb button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -3px 0 var(--gold)}
+.howto .tx{padding:14px 18px 10px;display:flex;flex-direction:column;gap:8px}.howto h2{font-size:25px;margin:0}.howto ul{list-style:none;margin:0 0 4px;padding:0;display:flex;flex-direction:column;gap:7px;min-height:136px}.howto li{position:relative;padding-left:18px;font-size:16px;line-height:1.35;color:var(--dim)}.howto li::before{content:'';position:absolute;left:0;top:.5em;width:7px;height:7px;border-radius:50%;background:var(--gold)}#howoff{background:none;color:var(--dim);min-height:44px}
+@media (max-height:700px){.hst{height:33dvh}.howto .tx{padding:10px 14px 6px;gap:6px}.howto h2{font-size:21px}.howto li{font-size:15px}.howto ul{gap:4px;min-height:109px}}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0}.tabs button{min-height:44px;font-size:15px}.tabs button.on{background:#fff;color:#0d2a1a}
 .rank{font:20px/1.2 'Archivo Black',sans-serif;color:var(--ink)!important;text-align:center;margin:8px 0!important}.rank b{color:var(--gold)}
 .note{font-size:13px;color:var(--dim)}
@@ -273,13 +273,13 @@ const isLong=()=>/^par[3456]/.test(mode||''),LIE_K={rough:.88,pave:.88,sand:.7},
    across the beach or cliff edge starts. An inlet is just that line cutting across the fairway. The ground shader reads the same table */
 const STYLES={park:{name:'',pars:[3,4,5]},links:{name:'Links',pars:[3,4,5],hint:'Pot bunkers and wind. '},cliff:{name:'Clifftop',pars:[3,4,5],hint:'Sea all down one side. '},beach:{name:'Beach crossing',pars:[3,4,5],hint:'The beach cuts across the hole. '},isle:{name:'Island green',pars:[3],hint:'Water all round the green. '},
  rig:{name:'North Sea',pars:[],hint:'Play from deck to deck. They move with the waves, so pick your moment. '}, // from RIG_P
- train:{name:'Runaway Train',pars:[],hint:'Play down the carriages. The wind turns as the track does. '}, // testers only, see TRAIN_P
+ train:{name:'Runaway Train',pars:[],hint:'Play down the carriages. The wind turns as the track does. '}, // from TRAIN_P
  trick:{name:'Trick hole',pars:[]}, // par 3s only, from TRICK_LONG
  city:{name:'City street',pars:[3,4,5,6],hint:'Play down the street, or go over the rooftops. Off the street costs a shot. '}};
 const splash=()=>`<span class="splash">${isAt('volcano')?'Sizzle!':isAt('moon')||cur&&cur.train?'Gone!':'Splash!'}</span>`;
 const COAST0=-90,ROCK=6; // a strip narrower than ROCK between grass and sea is cliff, wider is sand
 const LONG_PLACE=.11,TRICK_LONG=.18; // the chance of each of the moon and the volcano on a whole hole, and of a trick hole on a par 3
-const pickStyle=(par,r,not=[],ver=MT_GEN)=>{if(ver>4&&par<6){const u=r(),k=u<LONG_PLACE?'moon':u<LONG_PLACE*2?'volcano':ver>5&&par==3&&u<LONG_PLACE*2+TRICK_LONG?'trick':ver>6&&u>1-RIG_P.long?'rig':0;if(k&&!not.includes(k))return k}const L=Object.keys(STYLES).filter(k=>STYLES[k].pars.includes(par)&&!not.includes(k));return L.length?L[Math.floor(r()*L.length)]:pickStyle(par,r,[],ver)};
+const pickStyle=(par,r,not=[],ver=MT_GEN)=>{if(ver>4&&par<6){const u=r(),k=u<LONG_PLACE?'moon':u<LONG_PLACE*2?'volcano':ver>5&&par==3&&u<LONG_PLACE*2+TRICK_LONG?'trick':ver>6&&u>1-RIG_P.long?'rig':ver>8&&u>1-RIG_P.long-TRAIN_P.long?'train':0;if(k&&!not.includes(k))return k}const L=Object.keys(STYLES).filter(k=>STYLES[k].pars.includes(par)&&!not.includes(k));return L.length?L[Math.floor(r()*L.length)]:pickStyle(par,r,[],ver)};
 // how far a point is inland of the sea, and of the beach or cliff edge (minus = past it), and how wide that strip is there
 function shoreAt(C,X,Y){const u=Math.max(0,Math.min(94.999,(Y-COAST0)/6)),i=Math.floor(u),f=u-i,A=C.T[i],B=C.T[i+1],v=k=>{const d=A[k]+(B[k]-A[k])*f-C.side*X,n=d/Math.sqrt(1+((B[k]-A[k])/6)**2);return d>0?Math.max(n,Math.min(A[k],B[k])-C.side*X):Math.min(n,Math.max(A[k],B[k])-C.side*X)};return[v(0),v(1),A[0]-A[1]+(B[0]-B[1]-A[0]+A[1])*f]}
 // F: the hole it runs beside. mid(y) = the fairway's middle and half width, pin = the middle of the green, y1 = where the shot into the green is hit from
@@ -1133,7 +1133,7 @@ const slopeFn=()=>{if(isAt('volcano')&&!cur.putt&&(cur.climb||cur.teeUp)){const 
 function greenSlope(x,y){const w=has('bowl')?'bowl':has('dome')?'dome':0;if(!w||holeSurf(x,y)!='green')return null;const[PX,PY]=cur.shape?pinXY(cur):[0,cur.pin],dx=x-PX,dy=y-PY,d=Math.hypot(dx,dy)||1,a=w=='bowl'?-5.6:d>3?3.2:1.5;if(w=='bowl'&&d<6.5)return null;return{x:a*dx/d,y:a*dy/d,fr:.55}}
 function forcedCourse(f){for(;;){const k='m'+Math.random(),c=dress(course(k),k,f);if(f===true?c.storm:c.place==f)return c}}
 // 'Random daily' in the tester modes: any hole a day could have
-function wildCourse(){if(Math.random()<RIG_P.day)return rigCourse(Math.random);if(Math.random()<.2){return Math.random()<TRICK_P?anyTrick(Math.random):(k=>cityFX(urbanCourse(k),k))('u'+Math.random())}const k='m'+Math.random();return dress(course(k),k)}
+function wildCourse(){if(Math.random()<RIG_P.day)return rigCourse(Math.random);if(Math.random()<TRAIN_P.day)return trainCourse(Math.random);if(Math.random()<.2){return Math.random()<TRICK_P?anyTrick(Math.random):(k=>cityFX(urbanCourse(k),k))('u'+Math.random())}const k='m'+Math.random();return dress(course(k),k)}
 const bendTxt=c=>{if(c.name)return c.name;if(c.bend==null)return'';const a=Math.abs(c.bend),d=c.bend>0?'right':'left';return a<.12?'Straight hole':a<.4?`Gentle dogleg ${d}`:a<.75?`Dogleg ${d}`:`Sharp dogleg ${d}`};
 // the pond's edge is an oval, or lumpy like the bunkers when w.ph is set. The land shader's pondS draws this same edge, so keep the two in step
 const pondS=(w,a)=>w.ph==null?1:1+.09*Math.sin(2*a+w.ph)+.075*Math.sin(3*a+2*w.ph);
@@ -1327,7 +1327,7 @@ function seaPath(sb,a,c,T0){const T=airT(sb.carry)*Math.sqrt(sb.lh||1),P=[],du=1
    1v1 and replays are the same code. The carriages stand still in a straight line for the rules (fleet), and railShift() says how far the track's bends have
    pushed each point sideways at a given moment. The one you're standing on and the green never move, the carriages between them swing. The world is a long
    winding track that slides backwards at c.train.v metres a second, with a bridge over it every c.train.sp metres. */
-const TRAIN_P={day:0,long:0}, // testers only for now. To put it in the generator: about {day:.05,long:.07}, and MT_GEN 9
+const TRAIN_P={day:.05,long:.07}, // the chance of a train on a daily hole, and on each par 3, 4 or 5 of a match
  RAILS={alps:{name:'Alpine',hz:[158,190,212],sky:['#2b6aa6','#79acd2','#d6e6ee'],gnd:['#6c9e4e','#3f7440'],hill:['#4a8a3e','#6f7f80'],cap:'#f3f7fa',far:[[150,172,196],[116,142,166]],tree:['#2f6b45','#3f7f4c'],stone:'#b9b0a0'},
   canyon:{name:'Canyon',hz:[232,196,164],sky:['#2f6f9f','#9cb9c4','#f2d3ae'],gnd:['#dda070','#a9532d'],hill:['#b85a2e','#d27f47'],far:[[206,150,122],[180,108,80]],tree:['#4f7a4a','#5f8a52'],stone:'#c99a6c'},
   winter:{name:'Winter',hz:[204,216,226],sky:['#5c86a8','#a4bfd2','#e8eff3'],gnd:['#e2eaf0','#cfdbe4'],hill:['#dfe8ee','#8f9ba6'],cap:'#ffffff',far:[[186,200,214],[156,174,192]],tree:['#3c6656','#dfe9ee'],stone:'#a9a8a6'},
@@ -1352,7 +1352,7 @@ const railNear=(c,x,y,f)=>{let b=null;for(const d of c.fleet){const p=f(d),[a,w]
 function railPath(s,t=SEAT??seaNow()){if(!cur.train||!s.path||s.putt||cur.putt||s.sea==null)return s.path;const nF=s.nFlight||121,L=s.path[nF-1],tl=s.sea+seaSec(s,nF-1);if(t<=tl||s.path.length<=nF)return s.path;
  const l=railOut(cur,...railIn(cur,L[0],L[1],tl),t),dx=l[0]-L[0],dy=l[1]-L[1];return s.path.map((p,i)=>{if(i>=nF)return[...railOut(cur,p[0],p[1],t),p[2]];const q=(i/(nF-1))**3;return[p[0]+dx*q,p[1]+dy*q,p[2]]})}
 // the wind on the train right now: its own headwind, plus a wind that keeps blowing the same way over the land while the track turns under it
-function railWind(c,t){const T=c.train,R=railOf(c),W=T.air,h=T.A*Math.sin(railPh(T,t)+T.k*T.fix[3])*2.2,a=W.gust*Math.cos(W.a-h)-W.head,x=W.gust*Math.sin(W.a-h);c.wind=[R.t[1]*a+R.n[1]*x,R.t[0]*a+R.n[0]*x]}
+function railWind(c,t){if(c.ghost)return;const T=c.train,R=railOf(c),W=T.air,h=T.A*Math.sin(railPh(T,t)+T.k*T.fix[3])*2.2,a=W.gust*Math.cos(W.a-h)-W.head,x=W.gust*Math.sin(W.a-h);c.wind=[R.t[1]*a+R.n[1]*x,R.t[0]*a+R.n[0]*x]}
 // keeps the wind, and the distances that depend on it, up to date on the screen until you hit
 let railShown='',railShownAt=0;
 function railLive(){if(phase=='result'||cur.putt)return;railWind(cur);const e=$('rsig');if(e){const L=railSays(),x=L.join('. ');if(e.textContent!=x){e.textContent=x;e.style.color=railRed(cur)?'#ff8a7a':'#74eb9c'}}const n=performance.now(),k=[Math.round(Math.atan2(...cur.wind)*12),Math.round(Math.hypot(...cur.wind)*2)].join();if(k!=railShown&&n-railShownAt>160){railShown=k;railShownAt=n;windAim=null;syncAim()}}
@@ -1361,6 +1361,11 @@ const gateS=(T,t)=>{const m=T.off-T.v*(t??SEAT??seaNow()),b=170;return(((m-T.s0+
 // the signal by the tee: red if a shot hit in the next second or two could meet the bridge
 const railRed=c=>{const T=c.train,g=gateS(T)-T.s0;if(railOf(c).t[1]<0)return false;const D=Math.min(c.pin,c.lay||c.pin,230);return g>-3&&g<D+T.v*(airT(D)+1.6)};
 // does this step of a shot's flight hit the bridge? x and y are where it really is
+// what the train hides from the camera at (ex, ey, ez): a test for any point, giving 0 if you can see it, 1 if a carriage, its load or a bridge is in the way, and 2 if it's out of sight below the train
+function railHider(ex,ey,ez){const c=cur,R=railOf(c),T=c.train,B=[],es=railS(c,ex,ey),gs=gateS(T),gf=gs-es,gate=gf>(T.gate.kind=='rock'?44:24);
+ for(const d0 of c.fleet){const d=railPose(c,d0),u=swell(d,d.x,d.y),[a,w]=onDeck(d,ex,ey);B.push({d,a,w,x:0,y:0,l:d.L,b:d.W,z0:-7,z1:u-.3});if(Math.hypot(d.x-ex,d.y-ey)>d.L+16)for(const o of d.obs)B.push({d,a,w,x:o.a,y:o.w,l:o.l*(1+(o.taper??1))/2-.15,b:o.b*(1+(o.taper??1))/2-.15,z0:u+(o.z0||0),z1:u+o.h-.3})}
+ return(x,y,z)=>{const below=z<-1.2?2:1;if(gate){const ps=railS(c,x,y);if(ps>gs+T.gate.th){const f=gf/(ps-es);if(gateHit(c,ex+(x-ex)*f,ey+(y-ey)*f,ez+(z-ez)*f))return below}}
+  let L=null,pa,pw;for(const b of B){if(b.d!==L){L=b.d;[pa,pw]=onDeck(L,x,y)}let lo=0,hi=.985;for(const[p,q,m,M]of[[b.a,pa,b.x-b.l,b.x+b.l],[b.w,pw,b.y-b.b,b.y+b.b],[ez,z,b.z0,b.z1]]){const v=q-p;if(Math.abs(v)<1e-6){if(p<m||p>M)lo=2;continue}const i=(m-p)/v,j=(M-p)/v;lo=Math.max(lo,Math.min(i,j));hi=Math.min(hi,Math.max(i,j))}if(lo<hi)return below}return 0}}
 function gateHit(c,x,y,z,t){const T=c.train,G=T.gate,s=railS(c,x,y),g=gateS(T,t),R=railOf(c),e=s-g;if(Math.abs(e)>G.th+.8)return false;const w=Math.abs((x-R.o[0])*R.n[0]+(y-R.o[1])*R.n[1]-railShift(c,g,t));
  return G.kind=='rock'?z<rockTop(G,w)&&(w>16||z>G.h+(16-w)*.12-(w*w)*.03):z<G.top&&z>G.h&&w<(G.kind=='steel'?22:70)||w>17.5&&w<22&&z<G.top}
 const rockTop=(G,w)=>G.top*(1-Math.min(1,w/150)*.75);
@@ -1664,7 +1669,9 @@ function fleetBits(c,M,sc,marks){const poly=(ps,col)=>{c.fillStyle=col;c.beginPa
   const p=M(x1,y1);c.strokeStyle='rgba(10,34,46,.75)';c.lineWidth=3;c.strokeText(n,p[0]+8,p[1]+.5);c.fillStyle='#fff';c.fillText(n,p[0]+8,p[1]+.5)}c.restore()}}
 // a day at sea, instead of whatever the day would have been
 const seaDay=k=>{const r=rngFrom('rig-day50231-'+k);return r()<RIG_P.day?rigCourse(r):null};
-const dayHole=d=>{const k=dayKey(d);return seaDay(k)||(isUrbanDay(d)?trickDay(k)||cityFX(urbanCourse('pin-'+d,urbanCity(d),true),k):dress(course('pin-'+d),k))};
+// or a day on the train
+const trainDay=k=>{const r=rngFrom('train-day15057-'+k);return r()<TRAIN_P.day?trainCourse(r):null};
+const dayHole=d=>{const k=dayKey(d);return seaDay(k)||trainDay(k)||(isUrbanDay(d)?trickDay(k)||cityFX(urbanCourse('pin-'+d,urbanCity(d),true),k):dress(course('pin-'+d),k))};
 const TODAY=dayHole(DAY);
 
 $('date').textContent=new Date(DAY+'T12:00:00Z').toLocaleDateString(undefined,{day:'numeric',month:'short'});
@@ -1896,8 +1903,10 @@ async function reminderSheet(intro){document.getElementById('pv')?.remove();cons
    const {error}=await savePush(s2);if(!error)LSset('dp_remindon','1');show(error?`<p>Couldn't turn reminders on: ${esc(error.message)}</p>${close}`:`<p>Reminders are on. If you haven't played by the evening, you'll get a nudge. 1v1s too, when it's your turn.</p><button class="main" id="rcl">Done</button>`);bellState()}
   catch(e){show(`<p>Couldn't turn reminders on on this phone.</p>${close}`)}}}
 /* sensors */
-let lin=0,motOK=false,grav=null;
-addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;const a=e.acceleration;let L;
+let lin=0,motOK=false,grav=null,gNow=null;
+// is the phone being held like a club? The end points down and the screen faces to the side, not up at the player
+const inPos=()=>{if(!gNow)return true;const l=Math.hypot(...gNow)||1;return Math.abs(gNow[1])/l>.4&&Math.abs(gNow[2])/l<.62};
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g||g.x==null)return;motOK=true;{const q=[g.x,g.y,g.z];gNow=gNow?gNow.map((v,i)=>v*.8+q[i]*.2):q}const a=e.acceleration;let L;
  if(a&&a.x!=null)L=[a.x,a.y,a.z];else{const q=[g.x,g.y,g.z];grav=grav?grav.map((x,i)=>x*.9+q[i]*.1):q;L=q.map((x,i)=>x-grav[i])}
  lin=Math.hypot(...L);recPush(e,lin);if((phase=='swing'||phase=='ready')&&cur&&cur.putt){const r=e.rotationRate,iv=Math.min(.05,(e.interval||16)/(e.interval>1?1000:1)),q=r&&r.alpha!=null?[r.alpha||0,r.beta||0,r.gamma||0]:null;if(phase=='ready')dryStroke(q,lin,iv);else if(!sw.done)sw.done=strokeDone(sw,q,lin,iv)}else if(phase=='swing'){const rr=e.rotationRate,dt=(e.interval||16)/(e.interval>1?1000:1);if(rr){sw.ia+=(rr.alpha||0)*dt;sw.ib+=(rr.beta||0)*dt;sw.ig+=(rr.gamma||0)*dt;if(lin>sw.lpk){sw.lpk=lin;sw.atPk=[sw.ia,sw.ib,sw.ig]}}const gy=rr?Math.hypot(rr.alpha||0,rr.beta||0,rr.gamma||0):0;if(!sw.t&&(lin>8||gy>300))sw.t=performance.now();if(sw.t){sw.peak=Math.max(sw.peak,lin);sw.gpk=Math.max(sw.gpk||0,gy);if(lin>3||gy>120)sw.act=performance.now();if(rr&&rr.gamma!=null)sw.yaw+=rr.gamma*dt}}});
 let ac=null;const beep=(f,d,v=.12)=>{try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),gg=ac.createGain();o.frequency.value=f;gg.gain.setValueAtTime(v,ac.currentTime);gg.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(gg).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}};
@@ -1941,8 +1950,8 @@ function tabPage(title,sub,h){practice=false;loftLv=0;spinLv=0;mode=null;psw=fal
 const tRow=(attr,ico,name,sub,v)=>`<button ${attr}>${ico?fsIco(ico):''}<span class="t">${name}${sub?`<small>${sub}</small>`:''}</span>${v!=null?`<span class="v">${v}</span>`:`<span class="go">${chev}</span>`}</button>`;
 const lRow=(href,name)=>`<a href="${href}"><span class="t">${name}</span><span class="go">${chev}</span></a>`;
 function pracTab(){const L=window.SwingCoach?SwingCoach.load():[],n=rangeLeft();
- tabPage('Practice','None of this counts towards your scores',`<div class="tls">${tRow('id="rng"',NI.prac[1],'Driving range',n?`${n} balls left today`:'Out of balls. More tomorrow')}${pswLeft()&&!(mine&&mine.distance!=null)?tRow('id="psw"',NI.day[1],'Practice today\'s hole','One go a day, with no wind'):''}${tRow('id="msw"',MI.swing,'My swing',L.length?'Every swing broken down, and how to improve':'Your swings, broken down once you play')}</div>`);
- $('msw').onclick=()=>swingPage();bindPsw()}
+ tabPage('Practice','None of this counts towards your scores',`<div class="tls">${tRow('id="rng"',NI.prac[1],'Driving range',n?`${n} balls left today`:'Out of balls. More tomorrow')}${pswLeft()&&!(mine&&mine.distance!=null)?tRow('id="psw"',NI.day[1],'Practice today\'s hole','One go a day, with no wind'):''}${tRow('id="hwt"',NI.set[1].replace(/.*/,'<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>'),'How to hold and swing','Grip, position, the circle and the swing')}${tRow('id="msw"',MI.swing,'My swing',L.length?'Every swing broken down, and how to improve':'Your swings, broken down once you play')}</div>`);
+ $('hwt').onclick=()=>howTo(true);$('msw').onclick=()=>swingPage();bindPsw()}
 function setTab(){const me=online&&user&&profile;
  tabPage('Settings',me?`Signed in as ${profile.name}`:'',`<div class="tls">${me?tRow('id="sac"',MI.league,'Account','Your photo, sign out and delete account'):online?tRow('id="sac"',MI.league,'Sign in','Post your scores and join the leaderboard'):''}${tRow('id="hd"','','Which hand you play with','',myHand()>0?'Right':'Left')}${tRow('id="mun"','','Units','',YD?'Yards':'Metres')}</div><div class="tls">${lRow('how-to-play.html','How to play')}${lRow('privacy.html','Privacy')}${lRow('https://movement-games.github.io','More games')}</div>`);
  if($('sac'))$('sac').onclick=me?accountView:signInView;$('mun').onclick=()=>{YD=!YD;LSset('dp_units',YD?'yd':'m');setTab()}}
@@ -2236,7 +2245,7 @@ const away=(n=1)=>{if(popSkip)return;for(let d=navDepth();d<n;)history.pushState
 document.addEventListener('click',()=>setTimeout(()=>atHome()?unwind():away(4),0));
 addEventListener('popstate',()=>{const d=navDepth(),fwd=d>navAt;navAt=d;if(popSkip)popSkip=false;else if(!fwd){navSeq++;backStep()}
  if(atHome())unwind();else if(!d)away()});
-function backStep(){const pv=document.getElementById('pv');if(pv){pv.remove();return}
+function backStep(){const pv=document.getElementById('pv');if(pv){pv.remove();return}if($('how')&&phase=='idle'){closeHow();return}
  if(flying||pending!=null||phase=='swing'||phase=='result'&&mode!='range'&&mode!='match'&&!practice&&online)return;
  if(calib){calib=null;phase='idle';home();return}
  if(phase=='address'||phase=='ready'||phase=='howto'){clubs();return}
@@ -2358,14 +2367,14 @@ function motionCheck(pr){
 const RING='<svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="#17402a" stroke-width="8"/><circle id="arc" cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="276.5" stroke-dashoffset="276.5" transform="rotate(-90 50 50)"/></svg>';
 let tapped=false;
 function address(i){club=i;const RG=mode=='range';if(RG){cur.pin=Math.round(bag()[i][1]);cur.noFlag=0;header()}phase='ready';tapped=false;steady=0;
- if(look3D()&&!calib)fullPage({zoom:false,aim:RG,info:`<div class="fst">${bag()[i][0]}</div><p>${RG?'Drag to aim if you want. ':''}${cur.putt?`Your stroke sets the power. Flat, this putt would be <b>${flatPow()}%</b>.<br><span id="pst">Try a few strokes first, then tap the circle.</span>`:'Grip the phone like a club. Tap the circle, hold still, and when the ring fills, swing.'}${cur.train&&!cur.putt?'<br><b id="rsig"></b>':''}</p>`,more:`<div id="fsr"><div class="in" id="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<div id="msg" role="status">Tap to start</div></div></div>`,acts:cur.putt?'<button class="alt" id="hs" hidden></button><button class="alt" id="ab">Change aim</button>':'<button class="alt" id="hs">How do I swing?</button><button class="alt" id="ab">Change club</button>'});
- else P(`<div id="msg">${bag()[i][0]}</div>${RG?holePreview():''}<p style="text-align:center">${RG?'Drag to aim if you want. ':''}Grip the phone like a club, tap the circle, then hold still.</p><div id="rdy" class="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<b>Tap to start</b></div>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How do I swing?</button>'}<button id="ab">${calib?'Cancel':'Change club'}</button>`);away();$('ab').onclick=()=>{if(calib){calib=null;phase='idle';home()}else clubs()};
+ if(look3D()&&!calib)fullPage({zoom:false,aim:RG,info:`<div class="fst">${bag()[i][0]}</div><p>${RG?'Drag to aim if you want. ':''}${cur.putt?`Your stroke sets the power. Flat, this putt would be <b>${flatPow()}%</b>.<br><span id="pst">Try a few strokes first, then tap the circle.</span>`:'Tap the circle, then point your phone at the ball and hold still. Swing when it turns gold.'}${cur.train&&!cur.putt?'<br><b id="rsig"></b>':''}</p>`,more:`<div id="fsr"><div class="in" id="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<div id="msg" role="status">Tap to start</div></div></div>`,acts:cur.putt?'<button class="alt" id="hs" hidden></button><button class="alt" id="ab">Change aim</button>':'<button class="alt" id="hs">How to hold it</button><button class="alt" id="ab">Change club</button>'});
+ else P(`<div id="msg">${bag()[i][0]}</div>${RG?holePreview():''}<p style="text-align:center">${RG?'Drag to aim if you want. ':''}Tap the circle, then point your phone at the ball and hold still. Swing when it turns gold.</p><div id="rdy" class="rdy" role="button" tabindex="0" aria-label="Tap to start, then hold still">${RING}<b>Tap to start</b></div>${calib?'':'<button id="hs" style="width:auto;min-height:44px;padding:0 18px;align-self:center;margin-top:8px">How to hold it</button>'}<button id="ab">${calib?'Cancel':'Change club'}</button>`);away();$('ab').onclick=()=>{if(calib){calib=null;phase='idle';home()}else clubs()};
  if(canPerfect()&&!calib){const b=$(cur.putt?'ab':'hs'),d=document.createElement('div');d.className='duo';b.replaceWith(d);d.append(b);d.insertAdjacentHTML('beforeend',`<button class="main" id="pf">Perfect ${cur.putt?'putt':'shot'}</button>`);$('pf').onclick=perfect} // shares a row, so the screen looks the same with or without it
  // tap the circle to start the hold-still timer
- const go=()=>{if(phase!='ready')return;tapped=true;phase='address';steady=0;const r=$('rdy'),m=$('msg');if(m&&m.closest('#fsr'))m.textContent='Hold still';const b=r&&r.querySelector('b');if(b)b.textContent='Hold still';if(r){r.removeAttribute('role');r.removeAttribute('tabindex');r.classList.add('on')}};
+ const go=()=>{if(phase!='ready')return;tapped=true;phase='address';steady=0;posOK=null;posCue=false;const r=$('rdy'),m=$('msg');if(m&&m.closest('#fsr'))m.textContent='Hold still';const b=r&&r.querySelector('b');if(b)b.textContent='Hold still';if(r){r.removeAttribute('role');r.removeAttribute('tabindex');r.classList.add('on')}};
  $('rdy').onclick=go;$('rdy').onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();go()}};
  if(mode=='range')aimDrag();
- if(!calib){$('hs').onclick=()=>{if(phase=='address'||phase=='ready')howTo()};if(LS('dp_howto')!='off'&&!cur.putt&&!(mode=='range'&&rangeShots.length))howTo()}}
+ if(!calib){$('hs').onclick=()=>{if(phase=='address'||phase=='ready')howTo()};if(LS('dp_howto')!='2'&&!cur.putt&&!(mode=='range'&&rangeShots.length))howTo()}}
 // tester modes (nothing is saved there) and test copies: hit it without swinging. A dead straight swing at full power along your aim, or a putt at the best power for your aim
 let autoHit=false;
 const canPerfect=()=>TESTCOPY||practice&&!!mode&&mode!='range'&&mode!='match';
@@ -2373,10 +2382,16 @@ function perfect(){if(phase=='result'||!canPerfect())return;closeHow();if(cur.pu
 /* how-to-swing pop-up: the game waits (phase 'howto') until it's closed, so the ring can't fill while someone is reading */
 let howStop=null;
 function closeHow(){const o=$('how');if(howStop){howStop();howStop=null}if(o)o.remove()}
-function howTo(){closeHow();phase='howto';steady=0;const a=$('arc');if(a)a.style.strokeDashoffset=276.5;const o=document.createElement('div');o.id='how';o.className='howto';
- o.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-labelledby="howh"><svg viewBox="-6 -20 322 324" role="img" aria-label="A golfer holding a phone in both hands and making a full golf swing"></svg><div class="tx"><h2 id="howh">Swing your phone like a golf club</h2><p>Get your phone into position, then tap the circle. Hold still until the ring fills. When it says Swing, make this move and keep a firm grip on your phone.</p><button class="main" id="howok">Okay, I'm ready</button><button id="howoff">Don't show me again</button></div></div>`;
- document.body.appendChild(o);if(window.SwingGuide)howStop=SwingGuide.play(o.querySelector('svg'));
- const done=()=>{closeHow();if(phase=='howto'){phase=tapped?'address':'ready';steady=0}};$('howok').onclick=done;$('howoff').onclick=()=>{LSset('dp_howto','off');done()};$('howok').focus({preventScroll:true})}
+const HOW=[['Grip','Hold it like a club',['Two hands on the top half, one below the other','Screen facing your target, like a club face','Hold on tight: it\'s your real phone']],
+ ['Position','Stand side-on',['Turn sideways, so your target is off to one side','Lean over a little and let your arms hang','Point the end of the phone at the ball']],
+ ['Circle','Tap, hold still, swing',['Tap the circle, then get into position','Low beep: you\'re set, so hold still while it fills','Gold and a high beep: swing. You have 6 seconds']],
+ ['Swing','One smooth swing',['Hands back to shoulder height, then through','Finish high, all in one go','Check there\'s clear space all round you']]];
+// idle: opened from the Practice tab, with no shot waiting
+function howTo(idle){closeHow();idle=idle===true;if(!idle){phase='howto';steady=0;const a=$('arc');if(a)a.style.strokeDashoffset=276.5}const o=document.createElement('div');o.id='how';o.className='howto';let at=-1,film=null;
+ o.innerHTML=`<div class="bx" role="dialog" aria-modal="true" aria-label="How to hold and swing your phone"><div class="htb" role="tablist">${HOW.map((h,i)=>`<button role="tab" data-hw="${i}"><i>${i+1}</i>${h[0]}</button>`).join('')}</div><div class="hst"><canvas role="img"></canvas></div><div class="tx"><h2></h2><ul></ul><button class="main" id="howok"></button><button id="howoff">${idle?'Close':'Skip'}</button></div></div>`;
+ document.body.appendChild(o);if(idle)away();const cv=o.querySelector('canvas'),show=i=>{at=i;if(film)film.stop();o.querySelectorAll('[data-hw]').forEach((b,j)=>b.setAttribute('aria-selected',i==j));o.querySelector('h2').textContent=HOW[i][1];o.querySelector('ul').innerHTML=HOW[i][2].map(t=>`<li>${t}</li>`).join('');cv.setAttribute('aria-label',HOW[i][1]);$('howok').textContent=i<HOW.length-1?'Next':idle?'Done':'Okay, I\'m ready';film=window.SwingFilm&&window.SwingGuide?SwingFilm.teach(cv,i,{hand:myHand()}):null;howStop=()=>film&&film.stop()};
+ const done=()=>{LSset('dp_howto','2');closeHow();if(!idle&&phase=='howto'){phase=tapped?'address':'ready';steady=0;posOK=null;posCue=false}};
+ $('howok').onclick=()=>at<HOW.length-1?show(at+1):done();$('howoff').onclick=done;o.querySelectorAll('[data-hw]').forEach(b=>b.onclick=()=>show(+b.dataset.hw));show(0);$('howok').focus({preventScroll:true})}
 const getCal=()=>null;
 function swingPower(s){const c=getCal(),g=s.gpk||0;const p=c?.85*Math.max(s.peak/c.a,g/c.g):Math.max((s.peak-6)/19,(g-150)/950);return Math.max(0,p)}
 let calib=null;
@@ -3090,16 +3105,19 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  // full screen: the flight fades out below your numbers, and goes altogether on the leaderboard
  const ink=(col,clear)=>{if(!FS||fsWatching)return col;const g=c.createLinearGradient(0,fsFade,0,fsFade+70);g.addColorStop(0,clear);g.addColorStop(1,col);return g};
  if(FS){const to=fsV!='r'?1:0;fsT=Math.abs(to-fsT)<.04?to:fsT+(to-fsT)*.16;c.globalAlpha=1-fsT}
- const path=(air,col,w)=>{c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const g=SF?0:moundAt(x,y),v=air?pr(x,y,cur.fleet&&SF?h:Math.max(h,g+lift(y)),1):pr(x,y,g);if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
+ const HID=cur.train&&U3&&!cam&&SF&&s.path?railHider(...vw(camX,camY,-yaw),CH):null,path=(air,col,w)=>{if(HID&&air){const V=pts.map(([x,y,h])=>[pr(x,y,h,1),HID(x,y,h)]),ga=c.globalAlpha;c.strokeStyle=col;c.lineWidth=w;for(const q of[1,0]){c.globalAlpha=q?ga*.2:ga;c.beginPath();for(let i=1;i<V.length;i++){const[a,h]=V[i-1],[b,h2]=V[i];if(!a||!b||Math.max(h,h2)!=q)continue;if(i==1||Math.max(V[i-2][1],h)!=q||!V[i-2][0])c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}c.stroke()}c.globalAlpha=ga;return}
+  c.strokeStyle=col;c.lineWidth=w;c.beginPath();let on=false;for(const[x,y,h]of pts){const g=SF?0:moundAt(x,y),v=air?pr(x,y,cur.fleet&&SF?h:Math.max(h,g+lift(y)),1):pr(x,y,g);if(!v){on=false;continue}on?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]);on=true}c.stroke()};
  c.lineCap='round';if(!SH)path(false,'rgba(0,0,0,.3)',1.5);
  if(Math.abs(s.drift)>=1&&!s.tree&&!(cur.urban&&s.path)){const keep=pts.slice();pts.length=0;for(let i=0;i<=N;i++)pts.push(W3(ball3({...sb,drift:0},k*i/N),k*i/N));c.setLineDash([4,4]);const ga=c.globalAlpha;c.globalAlpha=ga*(1-e);path(true,ink('rgba(255,255,255,.55)','rgba(255,255,255,0)'),FS?2:1.4);c.globalAlpha=ga;c.setLineDash([]);pts.length=0;pts.push(...keep)}
  if(s.ghost)c.setLineDash([7,6]);path(true,s.ghost?ink('rgba(255,255,255,.6)','rgba(255,255,255,0)'):ink('#ffd23f','rgba(255,210,63,0)'),FS?4-1.2*e:2.4);c.setLineDash([]);
  if(k>=1&&cur.train&&SF&&s.path){const E=s.path[s.path.length-1];pts[pts.length-1]=[...railOut(cur,E[0],E[1]),E[2]]} // it stays on its carriage, wherever that goes
  const[bx,by,bz]=pts[pts.length-1],on=!cur.fleet||deckNow(bx,by),sh=pr(bx,by,cur.fleet&&SF&&!on?-cur.drop:cur.urban&&s.path&&SF?0:SF?(s.path?EL*Math.min(1,k*(s.path.length-1)/((s.nFlight||121)-1)):s.hitT!=null&&k>s.hitT?0:EL*k):moundAt(bx,by)),bv=pr(bx,by,cur.fleet&&SF?(k>=1&&!s.water||sinkAt(s,k)?lift(by,bx):bz):Math.max(bz,(SF?0:moundAt(bx,by))+lift(by)),1);
- if(sh&&!sinkAt(s,k)&&!(cur.fleet?!on:cur.drop&&!cur.blds.some(b=>b.turf&&inBld(b,bx,by,-1)))){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35*BS),Math.max(.8,sh[2]*.12*BS),0,0,7);c.fill()}
- if(bv){const r=mixE(Math.max(2.2,bv[2]*.3*BS),4.4),g=sinkAt(s,k);if(g>0)drawSink(c,bv,r,g);else ghostBall(c,bv[0],bv[1],r,s.ghost)}
+ const hb=HID&&!sinkAt(s,k)?HID(bx,by,k>=1&&!s.water?lift(by,bx)+.4:bz+.4):0,gb=c.globalAlpha;if(hb==1)c.globalAlpha=gb*.35;
+ if(sh&&hb<2&&!sinkAt(s,k)&&!(cur.fleet?!on:cur.drop&&!cur.blds.some(b=>b.turf&&inBld(b,bx,by,-1)))){c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(sh[0],sh[1],Math.max(1.5,sh[2]*.35*BS),Math.max(.8,sh[2]*.12*BS),0,0,7);c.fill()}
+ if(bv&&hb<2){const r=mixE(Math.max(2.2,bv[2]*.3*BS),4.4),g=sinkAt(s,k);if(g>0)drawSink(c,bv,r,g);else ghostBall(c,bv[0],bv[1],r,s.ghost)}
+ c.globalAlpha=gb;
  if(!FS)windBadge(c,vA,vC,ws);
- if(k>=1&&sh){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],mixE(Math.max(6,sh[2]*1.2*(PU?.3:1)),9)*m,mixE(Math.max(2.5,sh[2]*.4*(PU?.3:1)),9)*m,0,0,7);c.stroke()}}else{c.strokeStyle=s.holed?'#ffd23f':'#fff';c.lineWidth=s.holed?2.4:1.5;c.beginPath();c.ellipse(sh[0],sh[1],mixE(Math.max(6,sh[2]*1.2*(PU?.3:1)),9),mixE(Math.max(2.5,sh[2]*.4*(PU?.3:1)),9),0,0,7);c.stroke()}}
+ if(k>=1&&sh&&hb<2){if(s.water){c.strokeStyle='rgba(255,255,255,.85)';for(const m of[1,1.9,2.8]){c.lineWidth=1.6/m;c.beginPath();c.ellipse(sh[0],sh[1],mixE(Math.max(6,sh[2]*1.2*(PU?.3:1)),9)*m,mixE(Math.max(2.5,sh[2]*.4*(PU?.3:1)),9)*m,0,0,7);c.stroke()}}else{c.strokeStyle=s.holed?'#ffd23f':'#fff';c.lineWidth=s.holed?2.4:1.5;c.beginPath();c.ellipse(sh[0],sh[1],mixE(Math.max(6,sh[2]*1.2*(PU?.3:1)),9),mixE(Math.max(2.5,sh[2]*.4*(PU?.3:1)),9),0,0,7);c.stroke()}}
  if(FS){c.globalAlpha=1;fsMarks(c,pr,W)}
  if(cur&&cur.ghost)dreamEdge(c,W,H)}
 // everyone gets the 3D hole. Phones without WebGL2 get the classic one
@@ -3451,8 +3469,8 @@ async function rdWatch(r,h,p){clearTimeout(mtTimer);const q=navSeq;let L=null;tr
    Changing longHole() changes the holes of matches already being played, so give a new version its own number, see mtGen() */
 let MT=null,MTL=[],mtOK=false,mtFriends=null,mtTimer=0;
 // which generator a match's holes come from: its saved shots say (state.g), so one that began before a change finishes on the holes it started on.
-// 1 = plain parkland, 2 = hole styles, 3 = features, and the last hole of 3, 9 or 18 is a par 4 or 5 in a city. 8 = biodomes on the moon
-const MT_GEN=8,mtGen=m=>{const G=m.scores.filter(s=>s.state).map(s=>s.state.g||1);return !G.length||G.includes(MT_GEN)?MT_GEN:Math.min(...G)}; // one shot on the newest holes settles it, so a friend's out-of-date page can't switch them mid-match
+// 1 = plain parkland, 2 = hole styles, 3 = features, and the last hole of 3, 9 or 18 is a par 4 or 5 in a city. 8 = biodomes on the moon, 9 = Runaway Train
+const MT_GEN=9,mtGen=m=>{const G=m.scores.filter(s=>s.state).map(s=>s.state.g||1);return !G.length||G.includes(MT_GEN)?MT_GEN:Math.min(...G)}; // one shot on the newest holes settles it, so a friend's out-of-date page can't switch them mid-match
 const mtPars=m=>{const P=mtPars0(m);if(m.holes>1&&mtGen(m)>2)P[P.length-1]=4+Math.floor(rngFrom(m.seed+'-city')()*(mtGen(m)>3?2:3)); // version 3 could finish on a par 6
  return P};
 const mtPars0=m=>{const r=rngFrom(m.seed+'-pars'),sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a},nine=()=>sh([3,3,4,4,4,4,4,5,5]);
@@ -3652,11 +3670,14 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=D
  refreshHome()});
 setInterval(()=>{if(!document.hidden)refreshHome()},60000);
 /* loop */
-let pt=performance.now();
+let pt=performance.now(),posOK=null,posCue=false;
 function loop(now){const dt=Math.min(.05,(now-pt)/1000);pt=now;
- if(phase=='address'){steady=lin<1?steady+dt:Math.max(0,steady-dt*2);const a=$('arc');if(a)a.style.strokeDashoffset=276.5*(1-Math.min(1,steady/1.2));
+ if(phase=='address'){
+  // it fills in about a second once the phone's in position. If it never looks right (an unusual grip) it still fills, just slowly, so nobody is stuck
+  const ok=cur.putt||calib||inPos();if(ok!==posOK){posOK=ok;const m=$('msg');if(m&&m.closest('#fsr'))m.textContent=ok?'Hold still':'Point it at the ball';if(ok&&!cur.putt&&!posCue){posCue=true;beep(440,.12);buzz(30)}}
+  steady=lin<1?steady+dt*(ok?1:.3):Math.max(0,steady-dt*2);const a=$('arc');if(a)a.style.strokeDashoffset=276.5*(1-Math.min(1,steady/1.2));
   if(steady>1.2){phase='swing';armT=now;swArmT=mbuf.length?mbuf[mbuf.length-1].t:0;sw={t:0,peak:0,gpk:0,yaw:0,ia:0,ib:0,ig:0,lpk:0,atPk:[0,0,0]};$('msg').textContent=cur.putt?'Putt!':'Swing!';if(a)a.style.stroke='#ffd23f';beep(880,.15);buzz(80)}}
- else if(phase=='swing'){if(cur.putt?sw.done:sw.t&&((now-sw.t>350&&now-(sw.act||sw.t)>250)||now-sw.t>2500))cur.putt?puttGo():shoot();else if(now-armT>6000){phase='address';steady=0;$('msg').textContent='Too slow. Hold still again';const a=$('arc');if(a)a.style.stroke='#fff'}}
+ else if(phase=='swing'){if(cur.putt?sw.done:sw.t&&((now-sw.t>350&&now-(sw.act||sw.t)>250)||now-sw.t>2500))cur.putt?puttGo():shoot();else if(now-armT>6000){phase='address';steady=0;posOK=null;posCue=false;$('msg').textContent='Too slow. Hold still again';const a=$('arc');if(a)a.style.stroke='#fff'}}
  requestAnimationFrame(loop)}
 (async()=>{header();requestAnimationFrame(loop);
  if(online){let session=null;try{const {data}=await sb.auth.getSession();session=data.session}catch(e){try{await sb.auth.signOut({scope:'local'})}catch(_){}}
