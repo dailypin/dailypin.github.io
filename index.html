@@ -1376,7 +1376,8 @@ function drawFleet(c,pr,camY,camH,o={}){const drop=cur.drop,y0=o.cam?-1e9:camY+1
   if(d.obs.length&&!PW){c.save();if(poly(inset(.3))){c.clip();const sa=(SUNSH[0]*d.t[0]+SUNSH[1]*d.t[1])*.42,sw=(SUNSH[0]*d.n[0]+SUNSH[1]*d.n[1])*.42;for(const q of d.obs){const P=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>[q.a+x*q.l,q.w+y*q.b]);poly(hullOf([...P,...P.map(([x,y])=>[x+sa*q.h,y+sw*q.h])]).map(e=>[...e,0]),`rgba(20,40,60,${.26-.1*dk})`)}}c.restore()}
   if(d.green){const[px,py]=pinXY(cur),rg=r=>Array.from({length:44},(_,i)=>{const x=px+r*Math.cos(i*Math.PI/22),y=py+r*Math.sin(i*Math.PI/22);return[x,y,swell(d,x,y)]});
    if(PW){c.save();if(fill(rg(15))){c.clip();o.putt()}c.restore()}else{fill(rg(16),col('#5fb060',1.05));fill(rg(14.4),col('#7cc566',1.08));fill(rg(9),col('#86cd6e',1.08))}}
-  if(d.tee){const m=(r,z)=>[[-r,-r+.6],[r,-r+.6],[r,r+.6],[-r,r+.6]].map(([x,y])=>[x,y,z+swell(d,x,y)]);fill(m(4.6,0),col('#e9e6da',1));fill(m(4.2,0),col('#4f9a57',1.05));fill(m(3.2,0),col('#7cc566',1.05))}
+  // the tee mat sits where your ball is, so only while you're still on that ship
+  if(d.tee&&inPoly(d.P,...onDeck(d,0,0))){const m=(r,z)=>[[-r,-r+.6],[r,-r+.6],[r,r+.6],[-r,r+.6]].map(([x,y])=>[x,y,z+swell(d,x,y)]);fill(m(4.6,0),col('#e9e6da',1));fill(m(4.2,0),col('#4f9a57',1.05));fill(m(3.2,0),col('#7cc566',1.05))}
   // fittings that never get in the way: pipes, bollards and winches along the edges
   const T=[],add=(a,w,f,q)=>T.push({a,w,f,q});rail(false);
   if(far<260){if(d.kind=='tanker'){for(const s of[-1,1])add(-2,s*(d.W-1.4),()=>{for(let j=0;j<3;j++)lines([[[-d.L+14,s*(d.W-1-j*.42),.35+j*.05],[d.L*.66,s*(d.W-1-j*.42),.35+j*.05]]],.28,['#d9d6c8','#c9503a','#5d8d6d'][j],1.05)});add(d.L*.86,0,()=>{cyl(d.L*.84,-1.8,.9,0,1.4,'#e8e6dc');cyl(d.L*.84,1.8,.9,0,1.4,'#e8e6dc');lines([[[d.L*.9,0,0],[d.L*.9,0,9]],[[d.L*.9,-1.2,7],[d.L*.9,1.2,7]]],.3,'#eceae2')})}
