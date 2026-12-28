@@ -1,18 +1,34 @@
-/* The swing coach: keeps a short log of your swings on this phone, finds what's costing you most and says how to fix it.
+/* The swing coach: keeps a catalogue of your swings on this phone (the last 100, the newest 40 with their full recording), finds what's costing you most and says how to fix it.
    Used by the game (index.html) and the swing analysis page (swing/index.html). Nothing here is sent anywhere.
 
    Every swing is scored the same way whatever club you hit: where a 7 iron would have finished with no wind.
    x = metres right (+) or left (-) of the target, y = metres short (+) or long (-) */
 (function (root) {
   'use strict';
-  const KEY = 'dp_swings', MAX = 60, M7 = 165 * .9144;
+  const KEY = 'dp_swings', MAX = 100, RECS = 40, M7 = 165 * .9144;
   const SIDE = 6, WEAK = .9; // a straight ball finishes within SIDE metres of the line; a full one uses WEAK or more of its power
   const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.filter(s => s && isFinite(s.x) && isFinite(s.y) && isFinite(s.w) && isFinite(s.e)) : []; } catch (e) { return []; } };
-  const add = s => { const L = [...load(), s].slice(-MAX); try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) {} return L; };
+  // rec: the phone's readings (SwingLab's rec), kept beside the log so the breakdown and replay can be opened again
+  function add(s, rec, iEnd) {
+    const L = [...load(), s].slice(-MAX), keep = new Set(L.slice(-RECS).map(x => 'dp_sw_' + x.t));
+    try { for (const k of Object.keys(localStorage)) if (/^dp_sw_\d/.test(k) && !keep.has(k)) localStorage.removeItem(k); } catch (e) {}
+    const put = (k, v) => { for (let i = 0; i < L.length; i++) { try { localStorage.setItem(k, v); return; } catch (e) { try { localStorage.removeItem('dp_sw_' + L[i].t); } catch (_) {} } } }; // full up: the oldest recordings go first
+    put(KEY, JSON.stringify(L)); if (rec) put('dp_sw_' + s.t, JSON.stringify(pack(rec, iEnd))); return L;
+  }
+  const rd = (v, k) => Math.round(v * k) / k;
+  // about 12 KB a swing: rounded readings, from just before the swing to just after it. Works out to the same numbers
+  function pack(rec, iEnd) {
+    const S = rec.samples.slice(0, iEnd ? iEnd + 20 : undefined), t0 = S[0].t;
+    return { v: 1, hand: rec.hand, tArm: rec.tArm - t0, tEnd: S[S.length - 1].t - t0, at: rec.at, ua: rec.ua, gravitySign: rec.gravitySign,
+      s: S.map(x => [rd(x.t - t0, 10), rd(x.iv || 0, 100), x.g.map(v => rd(v, 100)), x.a ? x.a.map(v => rd(v, 100)) : 0, x.r ? x.r.map(v => rd(v, 10)) : 0, rd(x.lin || 0, 100)]) };
+  }
+  function recOf(s) {
+    try { const q = JSON.parse(localStorage.getItem('dp_sw_' + s.t)); if (!q || !Array.isArray(q.s)) return null; const { s: S, ...o } = q; return { ...o, samples: S.map(a => ({ t: a[0], iv: a[1], g: a[2], a: a[3] || null, r: a[4] || null, lin: a[5] })) }; } catch (e) { return null; }
+  }
   // A: SwingLab.analyze's answer. S: SwingLab.shot for any club. power: 1 = a full swing. o: {club, src, day}
   function entry(A, S, hand, power, o = {}) {
     const eff = Math.max(0, Math.min(power, 1.05)), r = v => Math.round(v * 10) / 10;
-    return { t: Date.now(), h: hand, e: r(hand * S.error), p: r(hand * A.path), w: Math.round(eff * 100), x: r(S.carry ? S.side * M7 / S.carry : 0), y: r(M7 * (1 - Math.pow(eff, .9))), ...o };
+    return { t: Date.now(), h: hand, e: r(hand * S.error), p: r(hand * A.path), w: Math.round(eff * 100), x: r(S.carry ? S.side * M7 / S.carry : 0), y: r(M7 * (1 - Math.pow(eff, .9))), s: r(M7 * Math.sin(S.start * Math.PI / 180)), ...o };
   }
   const miss = s => Math.hypot(s.x, s.y), mean = L => L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0, avgMiss = L => mean(L.map(miss));
   const fault = s => Math.abs(s.x) > SIDE && Math.abs(s.x) >= s.y * .6 ? (s.x > 0 ? 'right' : 'left') : s.w < WEAK * 100 ? 'short' : 'good';
@@ -45,6 +61,6 @@
     const ok = Math.abs(s.x) <= SIDE, open = s.e > 0;
     return { ok, head: ok ? 'Straight' : s.x > 0 ? 'Right' : 'Left', say: ok ? 'The screen came back to where it started. Same again.' : `Face ${Math.round(Math.abs(s.e))}° too ${open ? 'open. Roll your forearms sooner.' : 'closed. Keep your wrists quieter.'}` };
   }
-  const api = { load, add, entry, miss, avgMiss, fault, tip, drillBall, SIDE };
+  const api = { load, add, pack, recOf, entry, miss, avgMiss, fault, tip, drillBall, SIDE, WEAK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SwingCoach = api;
 })(typeof self !== 'undefined' ? self : this);

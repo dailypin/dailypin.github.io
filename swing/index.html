@@ -151,7 +151,7 @@ try {
   if (A.error) throw A.error;
   const c = CLUBS.find(c => c[0] === v.club) || CLUBS[4];
   S = L.shot(A, c[1], v.tune || {});
-  $('note').textContent = `${v.club}, ${hand > 0 ? 'right' : 'left'}-handed. Angles are measured from the line you aimed down.`;
+  $('note').textContent = (v.note ? v.note + '. ' : '') + `${v.club}, ${hand > 0 ? 'right' : 'left'}-handed. Angles are measured from the line you aimed down.`;
   $('res').hidden = false; renderNums();
   // what this swing did, and how to improve it (swing/coach.js)
   { const T = SwingCoach.tip([SwingCoach.entry(A, S, hand, A.old.power / .85)]);
