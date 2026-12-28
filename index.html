@@ -422,9 +422,9 @@ const CITIES=[
  {n:'London',cols:['#8e4a3a','#9b5442','#7f4334','#e6dcc6','#ddd2b8','#a65d48'],sky:'shard',lm:['stpauls','bigben'],style:'terrace',water:'thames',props:['bus','bcab','phone','post']},
  {n:'Paris',cols:['#e3d6bd','#d9c9a8','#cfc2a6','#e8dcc4'],sky:'eiffel',lm:['arc'],style:'mansard'},
  {n:'New York',cols:['#7b4b3a','#8c5a44','#a3a7ad','#6f7780'],sky:'empire',lm:['flatiron'],style:'nyc',props:['ycab','ycab']},
- {n:'Sydney',cols:['#c9c2b6','#a9b4bd','#d8cfc0','#9aa7b1'],sky:'harbourbr',lm:['opera'],water:'harbour'},
+ {n:'Sydney',cols:['#c9c2b6','#a9b4bd','#d8cfc0','#9aa7b1'],sky:'harbourbr',lm:['opera'],style:'modern',water:'harbour'},
  {n:'Hong Kong',cols:['#9fb3c4','#7f95a8','#c6ccd2','#5e6f80'],tall:1.5,slim:.65,style:'neon',sky:'bochk',lm:['tower'],water:'harbour'},
- {n:'Newcastle upon Tyne',cols:['#b89c7a','#a68a6a','#8e7b68','#c2a886'],sky:'tyne',lm:['theatre','grey'],water:'river'}];
+ {n:'Newcastle upon Tyne',cols:['#b89c7a','#a68a6a','#8e7b68','#c2a886'],sky:'tyne',lm:['theatre','grey'],style:'tyne',water:'river'}];
 // landmark sizes (metres): footprint half-widths and height, roughly to game scale
 const LMK={bigben:{name:'Elizabeth Tower',hw:5.3,hd:5.3,h:103,sc:.6},stpauls:{name:"St Paul's",hw:11,hd:23,h:21,dome:[9,42],sc:.74},theatre:{name:'the Theatre Royal',hw:13,hd:16,h:23},tower:{name:'the towers',hw:11,hd:13,h:27,sc:.85},shard:{name:'The Shard',hw:14,hd:14,h:150},eiffel:{name:'Eiffel Tower',hw:22,hd:22,h:160},
  empire:{name:'Empire State Building',hw:16,hd:16,h:170},opera:{name:'the Opera House',hw:26,hd:14,h:39,sc:.68},bochk:{name:'Bank of China Tower',hw:14,hd:14,h:180},
@@ -469,7 +469,7 @@ function urbanCourse(seed,cityName,keepPin,LN){const c=course(seed),r=rngFrom('u
  const RP=[];for(let u=0;u<=1.05;u+=DU)RP.push(fairAt(c,u));
  const onRoad=b=>{const K=bldCorners(b),R0=Math.hypot(b.hw,b.hd)*(b.sc||1);for(const f of RP){const d=Math.hypot(b.x-f.x,b.y-f.y);if(d>f.w+4+R0)continue;if(d<f.w+3+Math.min(b.hw,b.hd)||K.some(([x,y])=>Math.hypot(x-f.x,y-f.y)<f.w+3))return true}return false};
  const put=(u,side,back,hw,hd,h)=>{const f=fairAt(c,u),o=f.w+4+[0,21,44][back]+hw,b={x:f.x+f.nx*side*o,y:f.y+f.ny*side*o,tx:-f.ny,ty:f.nx,nx:f.nx,ny:f.ny,hw,hd,h,
-   col:back?haze((TR?city.cols:BACK)[Math.floor(r2()*(TR?city.cols:BACK).length)],back==2?.5:TR?.2:.16):city.cols[Math.floor(r2()*city.cols.length)]};if(back)b.back=1;b.extra=bldExtra(city.style,b,side,r2);if(city.style=='terrace'&&!back)b.frames=1;
+   col:back?haze((TR?city.cols:BACK)[Math.floor(r2()*(TR?city.cols:BACK).length)],back==2?.5:TR?.2:.16):city.cols[Math.floor(r2()*city.cols.length)]};if(back)b.back=1;else b.facet=bldParts(city.style,b,side);b.extra=bldExtra(city.style,b,side,r2);if(city.style=='terrace'&&!back)b.frames=1;
   if(!blocks(b)&&!nearCam(b)&&!onRoad(b)&&!c.parks.some(q=>inB(q,b.x,b.y,1)||bldCorners(b).some(([x,y])=>inB(q,x,y,1)))&&Math.hypot(b.x-px,b.y-py)>hw+hd+(back?22:16)&&bldCorners(b).every(([x,y])=>wetBy(x,y)>3)&&!clash(b))c.blds.push(b)};
  // London squares: small grass pockets in the gaps, with black railings and a low hedge, and a plane tree. Scenery: the ball goes past them
  c.parks=[];if(TR){const rp=rngFrom('parks'+seed);for(const side of[-1,1])for(let u=.12+rp()*.1;u<.95;u+=.07){if(c.parks.length>=(LN?9:4))break;const f=fairAt(c,u),hw=5+rp()*1.5,hd=6+rp()*3,o=f.w+4+hw,
@@ -733,9 +733,104 @@ function drawPark(c,pr,p,camH){drawSolid(c,pr,p,p.parts,camH);const B=bldCorners
   c.lineWidth=1;for(const R2 of[top,low]){c.beginPath();R2.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.stroke()}}}
 // a playable roof: grass to the edge with a pale kerb, and the green where the flag is
 function roofTurf(c,pr,b,quad,disc){const q=m=>bldCorners({...b,hw:b.hw-m,hd:b.hd-m});quad(q(0),'#e7e0d0');quad(q(.7),'#3f9c5a');if(b.hw>15){disc(b.x,b.y,16.5,'#3aa860');disc(b.x,b.y,14.6,'#4cc36e')}}
-function drawLandmark(c,pr,b,camH){drawSolid(c,pr,b,lmParts(b.lm),camH)}
+/* faceted buildings, cut from the same cloth as the trees: cut corners, real roofs, and walls broken into big flat triangles that each catch the light a little differently.
+   A part is a footprint (a along the street, w across it, in metres) pushed up from z0 to z1. ta/tw (or taper for both) shrink the top each way, da/dw lean it, slope tilts it,
+   win adds windows, lay says what is drawn over what (0 the main mass, higher = fixed to it), on = the way it faces: hidden when that side is turned away.
+   A part with tris is a free shape: a list of triangles [[a,w,z] x3] */
+const cut=(ha,hw,k)=>[[-ha+k,-hw],[ha-k,-hw],[ha,-hw+k],[ha,hw-k],[ha-k,hw],[-ha+k,hw],[-ha,hw-k],[-ha,-hw+k]];
+const fRnd=(i,j,s)=>{let h=Math.imul(i*73856093^j*19349663^s*83492791,2654435761);h^=h>>>15;h=Math.imul(h,2246822519);h^=h>>>13;return(h>>>0)/4294967296};
+// glass: each pane is two triangles, one catching the sky and one in shade, like the pond
+const GLASS={day:['#8fb6c1','#648f9c'],warm:['#ead09a','#cfa970'],deep:['#648f9d','#466f7d'],shop:['#7d9ea3','#5b7f87']};
+function bldParts(style,b,side){const r=rngFrom('bld'+b.x.toFixed(1)+b.y.toFixed(1)),A=b.hd,W=b.hw,h=b.h,o=[],st=-side,tall=h>26,
+  P=(pts,z0,z1,col,x)=>o.push(Object.assign({pts,z0,z1,col},x)),B=(ca,cw,ha,hw,z0,z1,col,x)=>P(rct(ca-ha,cw-hw,ca+ha,cw+hw),z0,z1,col,x),
+  stack=(a,w,z,hh,col)=>{B(a,w,1.3,.8,z,z+hh,col,{lay:2});B(a,w,.9,.45,z+hh,z+hh+1,'#b86a45',{lay:3})},
+  // a little window that sticks out of the roof on the street side
+  dormer=(a,w,z,col)=>{B(a,w,1.15,1.2,z,z+2.1,col,{lay:2,on:[0,st],win:{n:1,m:1,g:'deep'}});B(a,w,1.4,1.4,z+2.1,z+3.2,'#56666f',{lay:3,on:[0,st],ta:.1})};
+ if(style=='mansard'){const e=h*.8,k=Math.min(1.6,W*.2);P(cut(A,W,k),0,4.2,'#cdbb98',{win:{w:5,m:1,g:'shop',big:1}});P(cut(A+.35,W+.35,k),4.2,4.9,'#efe4ca');
+  P(cut(A,W,k),4.9,e,b.col,{win:{w:3.7,f:3.9,tall:1}});P(cut(A+.6,W+.6,k),e,e+.8,'#f1e7cf');P(cut(A,W,k),e+.8,h-.2,'#74899a',{taper:.83});P(cut(A*.83,W*.83,k),h-.2,h+1.6,'#8fa2b0',{ta:.7,tw:.12});
+  const n=Math.max(2,Math.floor(A/3.6));for(let i=0;i<n;i++)dormer(-A+2*A*(i+.5)/n,st*(W-1.1),e+.9,'#e9dcc0');stack(A*.55,0,h-.3,3,'#c9b48f');stack(-A*.5,0,h-.3,2.6,'#c9b48f')}
+ else if(style=='nyc'){const z1=tall?h*.62:h;P(cut(A,W,1),0,5,'#b5a893',{win:{w:4.6,m:1,g:'shop',big:1}});P(cut(A+.3,W+.3,1),5,5.8,'#d6c9b0');P(cut(A,W,1),5.8,z1-1.2,b.col,{win:{w:3.8,f:3.8}});P(cut(A+.8,W+.8,1),z1-1.2,z1,'#cdbfa5');
+  if(tall){const q=h*.88;P(cut(A*.84,W*.84,1.4),z1,q,b.col,{win:{w:3.8,f:3.8}});P(cut(A*.88,W*.88,1.4),q,q+.9,'#cdbfa5');P(cut(A*.6,W*.6,1.6),q+.9,h,b.col,{win:{w:3.8,f:3.8}});P(cut(A*.6,W*.6,1.6),h,h+3.5,'#7f9a92',{taper:.3})}
+  else{const a=(r()-.5)*A,w=(r()-.5)*W*.8;if(r()<.75){B(a,w,1.2,1.2,h,h+2.2,'#4a3f38',{lay:1,taper:.85});P(oct(1.9,a,w),h+2.2,h+6,'#a9683f',{lay:2});P(oct(2.1,a,w),h+6,h+7.8,'#6e4630',{lay:3,taper:.06})}B(-a,-w,2.4,1.8,h,h+2.4,'#9b958a',{lay:1})}}
+ else if(style=='neon'){const k=Math.min(2.6,W*.36),s=r()<.5?-1:1;P(cut(A+.5,W+.5,k),0,6,'#8c979c',{win:{w:4,m:1,g:'shop',big:1}});P(cut(A,W,k),6,h*.72,b.col,{win:{w:3.4,f:4.2,band:1}});P(cut(A*.96,W*.96,k),h*.72,h*.74,'#e3e7e6');
+  P(cut(A*.9,W*.9,k*1.1),h*.74,h-2,b.col,{win:{w:3.4,f:4.2,band:1},slope:s*Math.min(5,A*.4)})}
+ else if(style=='modern'){const k=1.8,s=r()<.5?-1:1;P(cut(A*.94,W*.94,k),0,4.6,'#6d8c96',{win:{w:4,m:1,g:'day',big:1}});P(cut(A+.5,W+.5,k),4.6,5.5,'#e8e1d2');
+  if(r()<.5){P(cut(A,W,k),5.5,h-1,b.col,{win:{w:4.2,f:3.9,band:1}});P(cut(A+.4,W+.4,k),h-1,h,'#e8e1d2');B(0,0,A*.4,W*.45,h,h+2.8,'#a7b4b6',{lay:1})}
+  else{P(cut(A,W,k),5.5,h*.66,b.col,{win:{w:4.2,f:3.9,band:1}});P(cut(A+.4,W+.4,k),h*.66,h*.66+.8,'#e8e1d2');P(cut(A*.82,W*.82,k),h*.66+.8,h-1,b.col,{win:{w:4.2,f:3.9,band:1},slope:s*2})}}
+ else{ // brick or sandstone, with a slate roof: London terraces, and Newcastle's Grey Street with hipped roofs
+  const tyne=style=='tyne',e=tall?h*.86:h*.76,k=.9,trim=tyne?'#e0cca4':'#e6dac0',gap=tyne?.5:.97;
+  P(cut(A,W,k),0,4.4,tyne?'#a38a66':'#d8c9aa',{win:{w:4.6,m:1,g:'shop',big:1}});P(cut(A+.3,W+.3,k),4.4,5.1,trim);
+  if(tall){const m=h*.6;P(cut(A,W,k),5.1,m,b.col,{win:{w:3.7,f:3.8}});P(cut(A+.45,W+.45,k),m,m+.8,trim);P(cut(A*.9,W*.9,k),m+.8,e,b.col,{win:{w:3.7,f:3.8}});P(cut(A*.9+.5,W*.9+.5,k),e,e+.7,trim);B(0,0,A*.9+.3,W*.9+.3,e+.7,h+1,'#64798a',{ta:.6,tw:.12})}
+  else{P(cut(A,W,k),5.1,e,b.col,{win:{w:3.7,f:3.8}});P(cut(A+.5,W+.5,k),e,e+.7,trim);B(0,0,A+.3,W+.3,e+.7,h+1.2,'#64798a',{ta:gap,tw:.05,end:tyne?null:b.col});
+   const n=Math.max(1,Math.floor(A/4.2));if(W>7)for(let i=0;i<n;i++)dormer(-A+2*A*(i+.5)/n,st*W*.66,e+.9,trim)}
+  stack(A*(tyne?.42:.8),0,h-(tall?1.5:.6),3,b.col);stack(-A*(tyne?.42:.8),0,h-(tall?1.5:.6),3,b.col)}
+ // awnings over the shops on the street side
+ if(style!='modern'){const C=['#c4574a','#3f7f72','#d9a441','#4f7896','#e4dac2'],n=Math.max(1,Math.round(A/5));for(let i=0;i<n;i++)if(r()<.75){const a=-A*.86+A*1.72*(i+.5)/n;P(rct(a-A*.7/n,st*W,a+A*.7/n,st*(W+1.7)),3,4.1,C[Math.floor(r()*5)],{lay:1,on:[0,st],tw:.15,dw:-st*.7})}}
+ return o}
+// the light on a face from its 3D direction: walls as before, and the more it looks up the brighter it is
+const faceLight=(nx,ny,nz)=>.83+.40*(nx*SUNXY[0]+ny*SUNXY[1])+.27*Math.max(0,nz);
+/* the faceted look for street-front blocks and some landmarks. Far parts first, only the sides that face the camera, each side in big triangles */
+function drawFacet(c,pr,b,parts){const sc=b.sc||1,hz=b.haze!=null?b.haze:fogOf(b),W=(a,w)=>[b.x+(b.tx*a+b.nx*w)*sc,b.y+(b.ty*a+b.ny*w)*sc],flip=b.tx*b.ny-b.ty*b.nx<0,seed=Math.round(b.x*7+b.y*13),soft=c.globalAlpha<.99;
+ const path=S=>{c.beginPath();for(let i=0;i<S.length;i++)i?c.lineTo(S[i][0],S[i][1]):c.moveTo(S[i][0],S[i][1]);c.closePath()},fill=(S,col)=>{c.fillStyle=col;path(S);c.fill()},
+  area=S=>{let t=0;for(let i=0;i<S.length;i++){const p=S[i],q=S[(i+1)%S.length];t+=p[0]*q[1]-q[0]*p[1]}return t/2},
+  lerp=(p,q,f)=>[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f,p[2]+(q[2]-p[2])*f];
+ // one flat side, its corners P in order (bottom left, bottom right, top right, top left seen from outside). g: how big its triangles are, in metres
+ const facet=(P,col,id,g,ao,win)=>{const S=P.map(v=>pr(v[0],v[1],v[2]));if(S.some(v=>!v)||area(S)>=-.2)return;
+  const u=[P[1][0]-P[0][0],P[1][1]-P[0][1],P[1][2]-P[0][2]],q=P[3],v=[q[0]-P[0][0],q[1]-P[0][1],q[2]-P[0][2]];let nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0];const l=Math.hypot(nx,ny,nz)||1,L=faceLight(nx/l,ny/l,nz/l);
+  fill(S,day(col,L,hz));if(soft)return; // see-through: one flat colour per side
+  const wm=Math.hypot(...u),hm=Math.hypot(...v),wp=Math.hypot(S[1][0]-S[0][0],S[1][1]-S[0][1]),hp=Math.hypot(S[3][0]-S[0][0],S[3][1]-S[0][1]);
+  const nu=Math.max(1,Math.min(Math.round(wm/g),Math.floor(wp/7))),nv=Math.max(1,Math.min(Math.round(hm/g),Math.floor(hp/7)));
+  const at=(f,t)=>{const w=lerp(lerp(P[0],P[1],f),lerp(P[3],P[2],f),t);return pr(w[0],w[1],w[2])};
+  if(wp*hp>14){const G=[];for(let j=0;j<=nv;j++){G.push([]);for(let i=0;i<=nu;i++){const ji=i>0&&i<nu?(fRnd(i,j,seed+id)-.5)*.55:0,jj=j>0&&j<nv?(fRnd(j,i,seed+id+9)-.5)*.55:0;G[j].push(at((i+ji)/nu,(j+jj)/nv))}}
+   for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const p=G[j][i],q=G[j][i+1],s=G[j+1][i+1],t=G[j+1][i];if(!p||!q||!s||!t)continue;const T=(i+j+id)&1?[[p,q,s],[p,s,t]]:[[p,q,t],[q,s,t]];
+    for(let m=0;m<2;m++){const k=fRnd(i*2+m,j,seed+id*31)-.5,low=ao&&nv>1&&!j?-.05:0;c.globalAlpha<.99?0:fill(T[m],day(col,L+k*.34+low+(m?.035:-.035),hz))}}}
+  if(win){const n=win.n||Math.max(1,Math.floor(wm/win.w)),M=win.m||Math.max(1,Math.floor(hm/win.f));if(wm<2||wp/n<2.6||hp/M<3)return;
+   const[lo,hi]=win.big?[.12,.86]:win.tall?[.14,.8]:[.2,.76],x0=win.big?.1:win.band?.07:.25;
+   for(let j=0;j<M;j++)for(let i=0;i<n;i++){const r0=fRnd(i,j,seed+id*17),G=GLASS[win.g||(r0<.05?'warm':r0<.5?'day':'deep')],a=at((i+x0)/n,(j+lo)/M),e=at((i+1-x0)/n,(j+lo)/M),f=at((i+1-x0)/n,(j+hi)/M),d=at((i+x0)/n,(j+hi)/M);if(!a||!e||!f||!d)continue;
+    const k=L*.55+.42;fill([a,e,f,d],day(G[1],k,hz));if(wp/n>3.4)fill(r0*7%1<.5?[a,f,d]:[a,e,d],day(G[0],k,hz))}}};
+ const items=parts.map((p,id)=>{if(p.tris)return{p,id,lay:p.lay||0,z:p.z0||0,d:vw(...W(p.ca||0,p.cw||0))[1]};
+  const n=p.pts.length,ca=p.pts.reduce((t,q)=>t+q[0],0)/n,cw=p.pts.reduce((t,q)=>t+q[1],0)/n,ta=p.ta??p.taper??1,tw=p.tw??p.taper??1,ext=Math.max(...p.pts.map(q=>Math.abs(q[0]-ca)))||1;
+  let bot=p.pts.map(q=>[...W(q[0],q[1]),p.z0*sc]),top=p.pts.map(([a,w])=>[...W(ca+(a-ca)*ta+(p.da||0),cw+(w-cw)*tw+(p.dw||0)),(p.z1+(p.slope||0)*(a-ca)/ext)*sc]);
+  let s2=0;for(let i=0;i<n;i++){const q=bot[i],e=bot[(i+1)%n];s2+=q[0]*e[1]-e[0]*q[1]}if(s2<0){bot.reverse();top.reverse()} // always anticlockwise from above
+  return{p,id,bot,top,lay:p.lay||0,z:p.z0,d:vw(...W(ca,cw))[1],ca,cw}});
+ items.sort((x,y)=>x.lay-y.lay||(Math.abs(y.d-x.d)>.05?y.d-x.d:0)||x.z-y.z);
+ for(const{p,id,bot,top,ca,cw}of items){
+  if(p.on){const[x,y]=W(ca,cw),[ox,oy]=[b.tx*p.on[0]+b.nx*p.on[1],b.ty*p.on[0]+b.ny*p.on[1]],z=p.z0*sc,Q=[[x+oy,y-ox,z],[x-oy,y+ox,z],[x-oy,y+ox,z+2],[x+oy,y-ox,z+2]].map(v=>pr(...v));if(Q.some(v=>!v)||area(Q)>=0)continue}
+  if(p.tris){const T=p.tris.map((t,i)=>{const V=t.map(([a,w,z])=>[...W(a,w),z*sc]);return{V,i,d:V.reduce((t,v)=>t+vw(v[0],v[1])[1],0)}}).sort((x,y)=>y.d-x.d);
+   for(const{V,i}of T){const S=V.map(v=>pr(...v));if(S.some(v=>!v))continue;const[u,v]=[1,2].map(k=>V[k].map((x,m)=>x-V[0][m]));let nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0];const l=Math.hypot(nx,ny,nz)||1;if((area(S)<0)!=(1>0)){nx=-nx;ny=-ny;nz=-nz}
+    fill(S,day(p.col,faceLight(nx/l,ny/l,nz/l)+(fRnd(i,id,seed)-.5)*.1,hz));c.strokeStyle=c.fillStyle;c.lineWidth=.5;c.stroke()}continue}
+  const n=bot.length,hm=(p.z1-p.z0)*sc,F=[];for(let i=0;i<n;i++){const j=(i+1)%n;F.push({i,j,d:vw(bot[i][0],bot[i][1])[1]+vw(bot[j][0],bot[j][1])[1]})}F.sort((x,y)=>y.d-x.d);
+  for(const{i,j}of F){const wm=Math.hypot(bot[j][0]-bot[i][0],bot[j][1]-bot[i][1]),g=Math.max(2.2,Math.min(8,Math.max(wm*.62,hm*.2)));
+   // a gable end is wall, not roof
+   const end=p.end&&Math.hypot(top[i][0]-top[j][0],top[i][1]-top[j][1])<wm*.5;facet([bot[i],bot[j],top[j],top[i]],end?p.end:p.col,id*8+i,g,p.z0<1,p.win)}
+  const T=top.map(q=>pr(...q));if(T.some(v=>!v)||area(T)>=-.2)continue;fill(T,day(p.col,1.1,hz));
+  if(!soft&&-area(T)>90){const m=T.reduce((t,q)=>[t[0]+q[0]/n,t[1]+q[1]/n],[0,0]);for(let i=0;i<n;i++)fill([T[i],T[(i+1)%n],m],day(p.col,1.06+(fRnd(i,id,seed)-.5)*.16,hz))}}}
+function lmFacet(m){const P=(pts,z0,z1,col,o)=>Object.assign({pts,z0,z1,col},o),B=(ca,cw,ha,hw,z0,z1,col,o)=>P(rct(ca-ha,cw-hw,ca+ha,cw+hw),z0,z1,col,o);
+ if(m=='bigben'){const A=[P(cut(5,5,1.1),0,58,'#d1b075',{win:{n:3,f:7,tall:1,g:'deep'}}),B(0,0,5.6,5.6,56.5,58.2,'#e0c48a'),B(0,0,6,6,58,72,'#d4b578')];
+  for(const[sa,sw]of[[1,0],[-1,0],[0,1],[0,-1]]){const F=(o,ha,hw,z0,z1,col)=>B(sa*o,sw*o,sa?ha:hw,sa?hw:ha,z0,z1,col,{lay:o>6.2?2:1,on:[sa,sw]});
+   A.push(F(6.1,.25,4.6,60.4,69.6,'#3b3326'),F(6.3,.2,3.9,61.1,68.9,'#f3efe2'),sa?B(sa*6.5,0,.12,.3,65,68.2,'#1f1f1f',{lay:3,on:[sa,sw]}):B(0,sw*6.5,.3,.12,65,68.2,'#1f1f1f',{lay:3,on:[sa,sw]}),sa?B(sa*6.5,1.2,.12,1.2,64.7,65.3,'#1f1f1f',{lay:3,on:[sa,sw]}):B(1.2,sw*6.5,1.2,.12,64.7,65.3,'#1f1f1f',{lay:3,on:[sa,sw]}))}
+  for(const[a,w]of[[5,5],[5,-5],[-5,5],[-5,-5]])A.push(P(oct(.8,a,w),72,82,'#d9b978',{taper:.12,lay:6,on:[a,w]}));
+  A.push(B(0,0,5.4,5.4,72,79,'#c9a86b',{lay:5,win:{n:4,m:1,g:'deep',tall:1}}),B(0,0,5.8,5.8,79,81,'#e3c05a',{lay:5}),B(0,0,5.4,5.4,81,89,'#5f7a70',{taper:.5,lay:5}),B(0,0,3,3,89,91,'#e3c05a',{lay:5}),B(0,0,2.8,2.8,91,99,'#5f7a70',{taper:.06,lay:5}),P(oct(.4),98,105,'#e3c05a',{taper:.2,lay:5}));return A}
+ if(m=='grey')return[B(0,0,3,3,0,6,'#cbbf9f'),P(oct(1.5),6,36,'#d3c7a7'),B(0,0,2,2,36,37.5,'#cbbf9f'),P(oct(.8),37.5,41,'#8b8170',{taper:.5})];
+ if(m=='flatiron')return[P([[-30,-14],[-30,14],[26,2],[30,0],[26,-2]],0,82,'#cdb99a',{win:{w:3.6,f:3.9}}),P([[-30,-14],[-30,14],[26,2],[30,0],[26,-2]],82,87,'#a8957a')];
+ if(m=='opera'){const shell=(w,L,h,hw,dir,col)=>{const R=[];for(let i=0;i<=5;i++){const t=i/5;R.push([0,w+dir*L*(t*1.25-.55),7+h*Math.sin(t*1.45+.12)])}const T=[];for(const s2 of[-1,1]){const ft=[s2*hw,w+dir*L*.25,7];for(let i=0;i<5;i++)T.push([ft,R[i],R[i+1]]);T.push([ft,[s2*hw*.5,w-dir*L*.5,7],R[0]])}return{z0:7,cw:w,lay:1,col,tris:T}};
+  return[P(cut(14,27,4),0,4,'#c9b08a'),P(cut(13,25,4),4,7,'#dcc7a2'),shell(17,10,17,9,1,'#f3efe6'),shell(8,12,26,11,1,'#faf7f0'),shell(-4,13,33,12,1,'#ffffff'),shell(-17,10,20,9,-1,'#f3efe6')]}
+ // a bar from (w0,z0) to (w1,z1), ha either side and t thick
+ const bar=(w0,z0,w1,z1,ha,t,col,o)=>{const l=Math.hypot(w1-w0,z1-z0)||1,dw=-(z1-z0)/l*t,dz=(w1-w0)/l*t,A=a=>[[a,w0-dw,z0-dz],[a,w1-dw,z1-dz],[a,w1+dw,z1+dz],[a,w0+dw,z0+dz]],f=A(-ha),k=A(ha),T=[];for(const q of[f,k])T.push([q[0],q[1],q[2]],[q[0],q[2],q[3]]);for(const i of[0,2]){const j=i+1;T.push([f[i],f[j],k[j]],[f[i],k[j],k[i]])}return Object.assign({z0:Math.min(z0,z1),cw:(w0+w1)/2,col,tris:T},o)};
+ if(m=='harbourbr'){const st='#7d8790',zl=w=>58*(1-(w/60)**2),zu=w=>24+50*(1-(w/60)**2),A=[];
+  for(let i=0;i<15;i++){const w0=-60+i*8,w1=w0+8;for(const z of[zl,zu])A.push(bar(w0,z(w0),w1,z(w1),3,1.5,st));A.push(i<7?bar(w0,zu(w0),w1,zl(w1),.6,.6,'#8f9aa3'):bar(w0,zl(w0),w1,zu(w1),.6,.6,'#8f9aa3'))}
+  for(let w=-56;w<=56;w+=8)A.push(B(0,w,.5,.5,zl(w),zu(w),'#6b747c'));
+  for(let w=-40;w<=40;w+=8)if(zl(w)>30)A.push(B(0,w,.3,.3,29,zl(w),'#6b747c'));
+  for(const w of[-66,66])A.push(B(-3.5,w,3,4,0,46,'#c8b48c',{bands:4}),B(3.5,w,3,4,0,46,'#c8b48c',{bands:4}),B(0,w,6.5,4.4,46,50,'#b7a37c',{taper:.8}));
+  return[B(0,0,4,72,26,29,'#5d666d'),...A]}
+ if(m=='tyne'){const z=w=>52*(1-(w/30)**2),A=[];const y=w=>z(w)+5*(1-(w/34)**2);for(let i=0;i<14;i++){const w0=-30+i*60/14,w1=w0+60/14;A.push(bar(w0,z(w0),w1,z(w1),2.2,.9,'#4f9a63'),bar(w0,y(w0),w1,y(w1),2.2,.8,'#4f9a63'),i<7?bar(w0,y(w0),w1,z(w1),.5,.35,'#3d7d4c'):bar(w0,z(w0),w1,y(w1),.5,.35,'#3d7d4c'))}
+  for(let w=-20;w<=20;w+=8)A.push(B(0,w,.4,.4,27,z(w)-1,'#3d7d4c'));
+  return[...[-31,31].flatMap(w=>[P(cut(4.5,4.5,1).map(([a,x])=>[a,x+w]),0,31,'#c9bb9c',{win:{n:1,f:9,g:'deep',tall:1}}),P(cut(5,5,1).map(([a,x])=>[a,x+w]),31,33.5,'#d8cbad',{taper:.85})]),B(0,0,3.2,35,24,27,'#4a8a59'),...A]}
+ return null}
+const FACET_LM={bigben:1,grey:1,flatiron:1,opera:1,harbourbr:1,tyne:1};
+function drawLandmark(c,pr,b,camH){if(FACET_LM[b.lm])return drawFacet(c,pr,b,b.fparts||(b.fparts=lmFacet(b.lm)));drawSolid(c,pr,b,lmParts(b.lm),camH)}
 /* a building in perspective: walls far side first, with windows, then the roof if the camera is above it */
-function drawBld(c,pr,b,camH){if(b.lm)return drawLandmark(c,pr,b,camH);if(b.parts)return drawSolid(c,pr,b,b.parts,camH);drawBox(c,pr,b,camH);if(b.extra)drawSolid(c,pr,b,b.extra,camH)}
+function drawBld(c,pr,b,camH){if(b.lm)return drawLandmark(c,pr,b,camH);if(b.facet)return drawFacet(c,pr,b,b.facet);if(b.parts)return drawSolid(c,pr,b,b.parts,camH);drawBox(c,pr,b,camH);if(b.extra)drawSolid(c,pr,b,b.extra,camH)}
 let NEARY=-1e9; // the 3D street view sets this just in front of the camera: walls are cut there, so blocks beside the camera still show
 const SHOP=['#7a1f2b','#1f4d3a','#1d3557','#c9922e','#33373d','#8a3b1f','#2a6f77'];
 // does a wall face away from the camera? Those are hidden behind the block's own front, so they aren't drawn (unless the block is see-through).
