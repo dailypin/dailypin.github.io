@@ -54,7 +54,7 @@ button.dday{display:inline;width:auto;min-height:0;margin:0;padding:2px 4px;back
 <script src="config.js?v=3"></script>
 <script src="swing-guide.js?v=2" defer></script>
 <script src="swing/swing.js?v=7" defer></script>
-<script src="swing/film.js?v=3" defer></script>
+<script src="swing/film.js?v=4" defer></script>
 <script src="swing/coach.js?v=7" defer></script>
 </head><body>
 <style>
@@ -156,6 +156,10 @@ body.tb:not(.full){padding-bottom:calc(var(--nav) + 24px)}body.tb #fsa{bottom:ca
 .trd{background:var(--chip);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}.trd .pt{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}.trd .k{display:block;font-size:14px;font-weight:700;color:var(--dim)}.trd .pt b{display:block;font:22px/1.15 'Archivo Black',sans-serif;margin-top:3px}.trd .was{text-align:right}.trd .was b{font:700 15px/1.3 Archivo,sans-serif;color:var(--dim)}.trd svg{display:block;width:100%}
 /* the same pages over the hole, after a shot */
 #pv.sp{display:block;padding:0;background:var(--bg)}.sp .in{height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding-top:max(8px,env(safe-area-inset-top))}.sp .top{flex:none;display:flex;align-items:center;gap:8px;padding:0 8px 0 16px}.sp .top>span{flex:1;min-width:0}.sp .top b{display:block;font:18px/1.2 'Archivo Black',sans-serif}.sp .top small{display:block;font-size:14px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sp .top>button{flex:none;width:48px;min-height:48px;padding:0;background:none}.sp .scl{flex:1;min-height:0;overflow-y:auto;padding:0 16px max(20px,env(safe-area-inset-bottom))}
+/* your swing on the Daily screen */
+button.dsw{display:flex;align-items:stretch;gap:0;padding:0;border-radius:20px;overflow:hidden;background:#12382a;color:var(--ink);text-align:left;height:146px}.dsw canvas{flex:0 0 46%;width:46%;height:100%;pointer-events:none;background:#164a31}.dsw .dt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:10px 14px}.dsw strong{font:18px/1.15 'Archivo Black',sans-serif;margin-bottom:2px}.dsw .dt>span{display:flex;align-items:center;font-size:14px;font-weight:600;line-height:1.2;color:var(--dim)}.dsw u{flex:none;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--k)}.dsw .dt b{margin-left:auto;color:var(--ink);white-space:nowrap}.dsw em{display:flex;align-items:center;gap:4px;font:700 14px/1.2 Archivo,sans-serif;color:var(--gold);margin-top:3px}.dsw em svg{transform:rotate(-90deg)}
+.dsw~.lbt:has(.me) .r:not(.me):not(:first-child){display:none}
+@media (max-height:700px){.dsw~.lbt:has(.me) .r:not(.me){display:none}button.dsw{height:116px;min-height:0}.dsw .dt{gap:2px;padding:6px 12px}.dsw strong{font-size:16px}}
 /* you against where you want to be */
 .gg{position:relative;padding-bottom:4px}.gg>div{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;color:var(--dim);margin-bottom:6px}.gg b{color:var(--ink);font-size:16px}.gg svg{display:block;width:100%;height:18px}.gg>i{position:absolute;bottom:1px;width:8px;height:24px;margin-left:-4px;border-radius:4px;background:#fff;box-shadow:0 0 0 2px #0b2417}.gg.ok b::after{content:' ✓';color:var(--gold)}
 .shp{flex:none;width:44px;height:48px;border-radius:12px;background:var(--bg)}.clr .o .go{margin-left:auto;flex:none;color:var(--dim);transform:rotate(-90deg)}
@@ -1743,8 +1747,17 @@ function flightOf(s){if(!s||s.aim==null||s.carry==null)return null;const r=v=>Ma
   return{q,n:14,g:[r(P[0]),r(P[1])],c:r(Math.hypot(q[14][0]-q[0][0],q[14][1]-q[0][1])),d:r(Math.hypot(e[0]-P[0],e[1]-P[1])),o:s.water?1:0}}
  const a=s.aim?s.carry*Math.sin(rad(s.aim)):0;return{a:r(a),s:r(s.side-s.drift-a),t:r(s.side-s.drift-a-(s.curve||0)),w:r(s.drift),x:r(s.side),y:r(s.long),p:r(cur.pin)}}
 const dayEntry=()=>window.SwingCoach?SwingCoach.load().filter(x=>x.day==DAY&&x.src=='day'+LK()).pop():null;
-function coachBtn(){const s=dayEntry();return s||mine&&mine.carry!=null&&flightOf(fromRow(mine))?`<button class="two main" id="cfx">Shot analysis<small>${s?SwingCoach.read(s).title:'What moved your ball'}</small></button>`:''}
-function dayShot(auto){const e=dayEntry();shotPage(e,e&&SwingCoach.recOf(e),mine&&mine.carry!=null?fromRow(mine):null,auto)}
+// today's shot, or, if it was played on another phone, what its flight says about it
+const todayE=()=>dayEntry()||(mine&&mine.shot&&window.SwingCoach&&window.SwingLab?pastEntry(mine):null);
+/* your swing on the Daily screen: the golfer making it, over and over, with what it did beside it. Tap for the full breakdown */
+let dayFilm=null,dayMade={};
+function coachBtn(){const e=todayE();if(!e)return mine&&mine.carry!=null&&flightOf(fromRow(mine))?'<button class="two main" id="cfx">Shot analysis<small>What moved your ball</small></button>':'';
+ const F=SwingCoach.faceOf(e),dg=(v,a,b,z)=>Math.abs(v)<.5?z:`${Math.abs(v).toFixed(0)}° ${v>0?a:b}`,row=(c,n,v)=>`<span><u style="--k:${c}"></u>${n}<b>${v}</b></span>`;setTimeout(bindDay,0);
+ return`<button class="dsw" id="cfx"><canvas id="dcv" aria-hidden="true"></canvas><span class="dt"><strong>${SwingCoach.read(e).title}</strong>${row('#ff6b76','Face',dg(F,'open','closed','Square'))}${row('#ffd23f','Path',dg(e.p,'in-to-out','out-to-in','Straight'))}${e.td?row('#7fb7ff','Tempo',SwingCoach.ratio(e).toFixed(1)+' to 1'):''}<em>Full breakdown${chev}</em></span></button>`}
+function bindDay(){const cv=$('dcv'),e=cv&&todayE();if(!e||!window.SwingFilm)return;if(dayFilm)dayFilm.stop();const h=e.h||1;let M=dayMade.t==e.t?dayMade:null;
+ if(!M){M=dayMade={t:e.t};const rec=SwingCoach.recOf(e)||(lastAn&&lastAn.e.t==e.t?lastAn.rec:null);if(rec&&window.SwingGuide)try{const A=SwingLab.analyze(rec,{hand:h});if(!A.error)Object.assign(M,{A,m:SwingCoach.measure(A),st:SwingLab.shot(A,150,SWING_TUNE).start})}catch(x){}}
+ dayFilm=M.A?SwingFilm.play(cv,M.A,{m:M.m,hand:h,start:M.st,small:1}):SwingFilm.strike(cv,{path:h*e.p,face:h*SwingCoach.faceOf(e),x:e.x,s:e.s||0,hand:h,small:1})}
+function dayShot(auto){const e=todayE();shotPage(e,e&&SwingCoach.recOf(e),mine&&mine.carry!=null?fromRow(mine):null,auto)}
 document.addEventListener('click',e=>{if(e.target.closest('#cfx'))dayShot();else if(e.target.closest('#an')&&lastAn)shotPage(lastAn.e,lastAn.rec)});
 const lrB=v=>Math.abs(v)<1?'None':`${U(Math.abs(v))}<small>${v>0?'right':'left'}</small>`,dgB=(v,hi,lo)=>Math.abs(v)<.5?'Straight':`${Math.abs(v).toFixed(0)}°<small>${v>0?hi:lo}</small>`;
 /* the ball's flight, played over and over: it flies to where it finished, then what moved it is shown along the green, one push at a time.
@@ -1817,10 +1830,11 @@ function shotPage(e,rec,s,auto){if(!e&&!s||auto&&(document.getElementById('pv')|
    Your swings are kept on this phone. Daily shots from before that, or from another phone, are worked out again from the leaderboard's record of the ball's flight */
 let pastL=[],pastFor='';
 const swingLog=()=>{const C=SwingCoach,L=C.load();if(window.SwingLab)C.fill(L,SwingLab);const have=new Set(L.filter(s=>/^day/.test(s.src||'')).map(s=>s.day+s.src));return[...pastL.filter(s=>!have.has(s.day+s.src)),...L].sort((a,b)=>a.t-b.t)};
+function pastEntry(r){try{const h=rowShot(r);if(!h||h.tree||!/^\d{4}-\d\d-\d\d$/.test(r.day)||!h.curve||Math.abs(h.curve+h.drift)>.74*(h.ce||1)||dayHole(r.day).jets)return null;const q=SwingCoach.fromFlight({start:h.dir-h.aim,curve:h.curve,carry:h.ce||+r.carry,h:myHand(),lab:SwingLab,tune:SWING_TUNE});if(!q)return null;
+ const t=Date.parse(r.created_at)||Date.parse(r.day+'T12:00:00Z');return{...q,t:t+(r.league_id?1:0),day:r.day,club:String(r.club||''),src:'day'+(r.league_id?':'+r.league_id:''),at:r.league_id?'League shot':'Daily pin',n:h.shape||'',res:r.water?wetIn():`${U(+r.distance,1)} from the pin`,row:r}}catch(x){return null}}
 async function loadPast(){if(!online||!user||pastFor==user.id||!window.SwingLab||!window.SwingCoach)return false;const id=user.id,get=(t,c)=>sb.from(t).select('day,club,carry,long,side,water,distance,shot,created_at'+c).eq('user_id',id).not('distance','is',null).order('day',{ascending:false}).limit(60);
  try{const[a,b]=await Promise.all([get('scores',''),get('league_scores',',league_id')]);if(!user||user.id!=id)return false;pastFor=a.error?'':id;const o=[];
-  for(const r of[...(a.data||[]),...(b.data||[])])try{const h=rowShot(r);if(!h||h.tree||!h.f||!/^\d{4}-\d\d-\d\d$/.test(r.day)||!h.curve||Math.abs(h.curve+h.drift)>.74*(h.ce||1)||dayHole(r.day).jets)continue;const q=SwingCoach.fromFlight({start:h.dir-h.aim,curve:h.curve,carry:h.ce||+r.carry,h:myHand(),lab:SwingLab,tune:SWING_TUNE});if(!q)continue;
-   const t=Date.parse(r.created_at)||Date.parse(r.day+'T12:00:00Z');o.push({...q,t:t+(r.league_id?1:0),day:r.day,club:String(r.club||''),src:'day'+(r.league_id?':'+r.league_id:''),at:r.league_id?'League shot':'Daily pin',n:h.shape||'',res:r.water?wetIn():`${U(+r.distance,1)} from the pin`,row:r})}catch(x){}
+  for(const r of[...(a.data||[]),...(b.data||[])]){const e=pastEntry(r);if(e)o.push(e)}
   pastL=o;return o.length>0}catch(x){return false}}
 // where an old shot went. Only if the hole still comes out the same as the day it was played
 function oldFlight(e){if(e.fl!==undefined)return e.fl;e.fl=null;const keep=cur;try{const H=dayHole(e.day),r=e.row,h=rowShot(r),F=unthin(h.f),R=unthin(h.r),P=F.concat(R.slice(1)),E=P[P.length-1];cur=H;const[X,Y]=finXY(+r.side,+r.long,H);if(Math.hypot(X-E[0],Y-E[1])<4)e.fl=flightOf({aim:h.aim,carry:h.ce||+r.carry,side:+r.side,long:+r.long,drift:h.drift,curve:h.curve,water:!!r.water,path:P,nFlight:F.length})}catch(x){}finally{cur=keep}return e.fl}
