@@ -3,16 +3,6 @@
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
-// same pin as the game: index.html course()
-const rngFrom = (str: string) => {
-  let h = 1779033703 ^ str.length;
-  for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
-  return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
-};
-// hand-picked days with their own pin, in metres: keep in step with HOLE_EDITS, URBAN_DAYS and REAL_DAYS in index.html
-const PINS: Record<string, number> = { "2026-12-20": 150, "2026-12-22": 146, "2026-12-23": 156 };
-const pinFor = (day: string) => PINS[day] ?? Math.round(55 + rngFrom("pin-" + day)() * 165);
-
 Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   const { data: keys, error: kerr } = await sb.rpc("reminder_keys");
@@ -26,10 +16,9 @@ Deno.serve(async (req) => {
     sb.from("scores").select("user_id").eq("day", day).not("distance", "is", null),
   ]);
   const done = new Set((played ?? []).map((r) => r.user_id));
-  const yd = Math.round(pinFor(day) * 1.0936);
   const payload = JSON.stringify({
     title: "Your shot's waiting ⛳",
-    body: `Today's pin is ${yd} yards. You've got until midnight to take your one shot.`,
+    body: "You've got until midnight to take your one shot at today's pin.",
     url: "./",
   });
 
