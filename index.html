@@ -221,7 +221,7 @@ const STYLES={park:{name:'',pars:[3,4,5]},links:{name:'Links',pars:[3,4,5],hint:
 const splash=()=>`<span class="splash">${isAt('volcano')?'Sizzle!':isAt('moon')?'Gone!':'Splash!'}</span>`;
 const COAST0=-90,ROCK=6; // a strip narrower than ROCK between grass and sea is cliff, wider is sand
 const LONG_PLACE=.11,TRICK_LONG=.18; // the chance of each of the moon and the volcano on a whole hole, and of a trick hole on a par 3
-const pickStyle=(par,r,not=[],ver=MT_GEN)=>{if(ver>4&&par<6){const u=r(),k=u<LONG_PLACE?'moon':u<LONG_PLACE*2?'volcano':par==3&&u<LONG_PLACE*2+TRICK_LONG?'trick':0;if(k&&!not.includes(k))return k}const L=Object.keys(STYLES).filter(k=>STYLES[k].pars.includes(par)&&!not.includes(k));return L.length?L[Math.floor(r()*L.length)]:pickStyle(par,r,[],ver)};
+const pickStyle=(par,r,not=[],ver=MT_GEN)=>{if(ver>4&&par<6){const u=r(),k=u<LONG_PLACE?'moon':u<LONG_PLACE*2?'volcano':ver>5&&par==3&&u<LONG_PLACE*2+TRICK_LONG?'trick':0;if(k&&!not.includes(k))return k}const L=Object.keys(STYLES).filter(k=>STYLES[k].pars.includes(par)&&!not.includes(k));return L.length?L[Math.floor(r()*L.length)]:pickStyle(par,r,[],ver)};
 // how far a point is inland of the sea, and of the beach or cliff edge (minus = past it), and how wide that strip is there
 function shoreAt(C,X,Y){const u=Math.max(0,Math.min(94.999,(Y-COAST0)/6)),i=Math.floor(u),f=u-i,A=C.T[i],B=C.T[i+1],v=k=>{const d=A[k]+(B[k]-A[k])*f-C.side*X,n=d/Math.sqrt(1+((B[k]-A[k])/6)**2);return d>0?Math.max(n,Math.min(A[k],B[k])-C.side*X):Math.min(n,Math.max(A[k],B[k])-C.side*X)};return[v(0),v(1),A[0]-A[1]+(B[0]-B[1]-A[0]+A[1])*f]}
 // F: the hole it runs beside. mid(y) = the fairway's middle and half width, pin = the middle of the green, y1 = where the shot into the green is hit from
@@ -260,7 +260,7 @@ const potRing=([x,y],k)=>Array.from({length:8},(_,i)=>{const a=(i+.5)*Math.PI/4,
 function greenBumps(r,pin,F){const R2=(a,b)=>a+r()*(b-a),ta=R2(0,6.28),tl=R2(.02,.08),humps=[],big=F.fx.includes('bowl')?-.5:F.fx.includes('dome')?.5:0;
  for(let i=0,up=r()<.5;i<200&&humps.length<6;i++){const g=r()*6.28,o=Math.sqrt(r())*12,q=[pin[0]+Math.cos(g)*o,pin[1]+Math.sin(g)*o];if(humps.every(h=>Math.hypot(h[0]-q[0],h[1]-q[1])>5)){const w=R2(4.2,7.5);humps.push([...q,(up?1:-1)*w*R2(.045,.08),w]);up=!up}}
  while(humps.length<6)humps.push([0,0,0,1]);if(big)humps[5]=[...pin,big,14.5];return{tilt:[Math.cos(ta)*tl,Math.sin(ta)*tl],humps}}
-/* a hole of any par, played shot by shot. ver: 5 = now. 4 = before storms. 3 = a landmark could turn up twice in a city, and matches could finish on a par 6. 2 = before features and cities, kept so 1v1 matches that began on those holes finish on them */
+/* a hole of any par, played shot by shot. ver: 6 = now. 5 = before trick holes. 4 = before storms. 3 = a landmark could turn up twice in a city, and matches could finish on a par 6. 2 = before features and cities, kept so 1v1 matches that began on those holes finish on them */
 function longHole(par,r=Math.random,style='park',ver=MT_GEN){if(style=='trick')return trickHole(r);if(style=='city')return cityHole(par,r,ver);const PL=PLACES[style]?style:null;if(PL)style='park';const sg=()=>r()<.5?-1:1,R2=(a,b)=>a+r()*(b-a),turn=()=>r()<.25?R2(-6,6):sg()*R2(14,40);
  // legs: a drive, (a lay-up on a par 5), and the shot in
  const a1=turn(),CO=style=='cliff'||style=='beach',ISL=style=='isle',legs=par==3?[[CO?R2(135,190):ISL?R2(105,155):R2(95,190),0]]:par==4?[[R2(200,235),0],[CO?R2(130,165):R2(95,150),a1]]:[[R2(205,235),0],[R2(115,145),a1],[CO?R2(130,150):R2(105,135),a1+(r()<.6?-1:1)*Math.sign(a1)*R2(10,34)]];
@@ -2666,7 +2666,7 @@ async function loadMine(){if(!user){mine=null;return}const {data}=await (league?
 let MT=null,MTL=[],mtOK=false,mtFriends=null,mtTimer=0;
 // which generator a match's holes come from: its saved shots say (state.g), so one that began before a change finishes on the holes it started on.
 // 1 = plain parkland, 2 = hole styles, 3 = features, and the last hole of 3, 9 or 18 is a par 4 or 5 in a city
-const MT_GEN=5,mtGen=m=>{const G=m.scores.filter(s=>s.state).map(s=>s.state.g||1);return !G.length||G.includes(MT_GEN)?MT_GEN:Math.min(...G)}; // one shot on the newest holes settles it, so a friend's out-of-date page can't switch them mid-match
+const MT_GEN=6,mtGen=m=>{const G=m.scores.filter(s=>s.state).map(s=>s.state.g||1);return !G.length||G.includes(MT_GEN)?MT_GEN:Math.min(...G)}; // one shot on the newest holes settles it, so a friend's out-of-date page can't switch them mid-match
 const mtPars=m=>{const P=mtPars0(m);if(m.holes>1&&mtGen(m)>2)P[P.length-1]=4+Math.floor(rngFrom(m.seed+'-city')()*(mtGen(m)>3?2:3)); // version 3 could finish on a par 6
  return P};
 const mtPars0=m=>{const r=rngFrom(m.seed+'-pars'),sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a},nine=()=>sh([3,3,4,4,4,4,4,5,5]);
