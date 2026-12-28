@@ -28,10 +28,35 @@
   function recOf(s) {
     try { const q = JSON.parse(localStorage.getItem('dp_sw_' + s.t)); if (!q || !Array.isArray(q.s)) return null; const { s: S, ...o } = q; return { ...o, samples: S.map(a => ({ t: a[0], iv: a[1], g: a[2], a: a[3] || null, r: a[4] || null, lin: a[5] })) }; } catch (e) { return null; }
   }
+  /* what the swing itself was like, from SwingLab.analyze's answer. Angles in degrees, times in ms.
+     th: how far round the club was at each reading (0 at the ball, minus on the way back). back: how far back it went. tb and td: time back and down. pk: how long before (-) or after the ball it was fastest */
+  function measure(A) {
+    const n = A.n, dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], k = A.impact.k, th = new Array(A.t.length).fill(0);
+    for (let i = 1; i < A.t.length; i++) th[i] = th[i - 1] + (i <= A.i0 ? 0 : Math.atan2(dt(n, cr(A.s[i - 1], A.s[i])), dt(A.s[i - 1], A.s[i]) - dt(A.s[i - 1], n) * dt(A.s[i], n)) * 180 / Math.PI);
+    const off = th[k - 1] + (th[k] - th[k - 1]) * A.impact.frac; let iTop = A.i0; for (let i = A.i0; i < k; i++) if (th[i] < th[iTop]) iTop = i;
+    if (iTop >= k - 1) iTop = Math.max(A.i0 + 1, k - 2);
+    // going by where it started on the way back, and by where the ball was on the way down, so both ends meet
+    const deep = Math.min(-1, th[iTop]), out = th.map((v, i) => i <= iTop ? v : off + (v - off) * (i <= k - 1 ? (deep) / Math.min(-1, deep - off) : 1) - off); let iTake = A.i0; for (let i = iTop; i > A.i0; i--) if (th[i] > -7) { iTake = i; break; }
+    let iPk = iTop; for (let i = iTop; i <= A.iEnd; i++) if (A.speed[i] > A.speed[iPk]) iPk = i;
+    const tb = Math.max(1, A.t[iTop] - A.t[iTake]), td = Math.max(1, A.impact.t - A.t[iTop]); return { th: out, iTop, iTake, iPk, back: Math.round(-deep), tb: Math.round(tb), td: Math.round(td), pk: Math.round(A.t[iPk] - A.impact.t) };
+  }
+  const keep = m => m && ({ b: m.back, tb: m.tb, td: m.td, pk: m.pk }), ratio = s => s.tb / s.td;
+  const tryKeep = A => { try { return keep(measure(A)); } catch (e) { return {}; } };
+  // swings kept before these were measured: measure them from their recording, once
+  function fill(L, lab) { let n = 0; for (const s of L) if (s.b == null && !s.old && !s.nb) { const rec = recOf(s); s.nb = 1; if (rec) try { const A = lab.analyze(rec, { hand: s.h }); if (!A.error) { Object.assign(s, keep(measure(A))); delete s.nb; } } catch (e) {} n++; } if (n) try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) {} return L; }
+  /* a shot from the leaderboard's record, played before swings were kept here or on another phone. The ball's start line and bend give the path and the face back exactly,
+     as the game worked them out from those in the first place (SwingLab.shot). There's no recording, so nothing about power or timing.
+     o: start and curve (degrees and metres, + right), carry, h, lab, tune */
+  function fromFlight(o) {
+    const M = o.lab.MODEL, q = o.curve / (M.curveK * o.carry); if (!(o.carry > 5) || !(Math.abs(q) < 1)) return null;
+    const g = Math.asin(q) * 180 / Math.PI, P = o.start - M.startFace * g, id = o.lab.idealFace(P), u = o.start + M.startPath * g - id, a = Math.abs(u) / o.tune.factor, Z = o.tune.zone, e = Math.sign(u) * (Z > 0 ? a < Z / 2 ? Math.sqrt(2 * Z * a) : a + Z / 2 : a), r = v => Math.round(v * 10) / 10;
+    if (Math.abs(P) > 45 || Math.abs(id + e) > 70) return null;
+    return { h: o.h, e: r(o.h * e), p: r(o.h * P), f: r(o.h * (id + e)), w: 100, x: r((Math.sin(o.start * Math.PI / 180) + o.curve / o.carry) * M7), y: 0, s: r(M7 * Math.sin(o.start * Math.PI / 180)), c: r(o.h * o.curve * M7 / o.carry), old: 1 };
+  }
   // A: SwingLab.analyze's answer. S: SwingLab.shot for any club. power: 1 = a full swing. o: {club, src, day}
   function entry(A, S, hand, power, o = {}) {
     const eff = Math.max(0, Math.min(power, 1.05)), r = v => Math.round(v * 10) / 10;
-    return { t: Date.now(), h: hand, e: r(hand * S.error), p: r(hand * A.path), f: r(hand * A.face), w: Math.round(eff * 100), x: r(S.carry ? S.side * M7 / S.carry : 0), y: r(M7 * (1 - Math.pow(eff, .9))), s: r(M7 * Math.sin(S.start * Math.PI / 180)), c: r(S.carry ? hand * S.curve * M7 / S.carry : 0), ...o };
+    return { t: Date.now(), h: hand, e: r(hand * S.error), p: r(hand * A.path), f: r(hand * A.face), w: Math.round(eff * 100), x: r(S.carry ? S.side * M7 / S.carry : 0), y: r(M7 * (1 - Math.pow(eff, .9))), s: r(M7 * Math.sin(S.start * Math.PI / 180)), c: r(S.carry ? hand * S.curve * M7 / S.carry : 0), ...tryKeep(A), ...o };
   }
   const miss = s => Math.hypot(s.x, s.y), mean = L => L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0, avgMiss = L => mean(L.map(miss));
   const fault = s => Math.abs(s.x) > SIDE && Math.abs(s.x) >= s.y * .6 ? (s.x > 0 ? 'right' : 'left') : s.w < WEAK * 100 ? 'short' : 'good';
@@ -89,6 +114,35 @@
     return { ...L, ok: false, title: `Take the ${q.name} out`, how: ['Swing straight down the line', s.p > 0 ? `Not out to the ${R}` : `Not across to the ${Lf}`, 'Bring the screen back to square'] };
   }
   const note = (t, o) => { const L = load(), s = L.find(x => x.t == t); if (s) { Object.assign(s, o); try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) {} } };
+  /* you, on a normal day: the average of up to 10 other swings. best: the closest one to the target that still has its recording */
+  const avg = (L, f) => { const v = L.map(f).filter(x => x != null && isFinite(x)); return v.length > 2 ? mean(v) : null; };
+  function usual(L, e) {
+    const O = L.filter(s => s.t != e.t), R = O.slice(-10), sw = O.filter(s => !s.old).slice(-10);
+    return { n: R.length, f: avg(R, faceOf), p: avg(R, s => s.p), w: avg(sw, s => s.w), b: avg(sw, s => s.b), r: avg(sw, s => s.td ? ratio(s) : null), pk: avg(sw, s => s.pk), miss: avg(R, miss) };
+  }
+  const bestOf = (L, e) => L.filter(s => s.t != e.t && !s.old && s.h == e.h && s.w >= WEAK * 100).sort((a, b) => miss(a) - miss(b)).slice(0, 5).find(s => { try { return localStorage.getItem('dp_sw_' + s.t); } catch (_) { return null; } }) || null;
+  /* what to say about one swing: a title and a line under it, against your usual. page: swing, time or strike */
+  const deg = v => Math.round(Math.abs(v)), fTxt = v => deg(v) < 1 ? 'square' : `${deg(v)}° ${v > 0 ? 'open' : 'closed'}`;
+  function say(page, e, U) {
+    if (page == 'swing') {
+      const d = U.b != null ? e.b - U.b : 0;
+      if (e.w < WEAK * 100) return ['You eased off', `${e.w}% power${U.w != null ? `. You usually swing at ${Math.round(U.w)}%` : ', so it came up short'}.`];
+      if (d <= -15) return ['Shorter backswing', `You went back ${deg(d)}° less than you usually do.`];
+      if (d >= 15) return ['Longer backswing', `You went back ${deg(d)}° further than you usually do.`];
+      return [read(e).title, U.b != null ? 'Your backswing was about the same as usual.' : 'This is your swing, from your phone.'];
+    }
+    if (page == 'time') {
+      const r = ratio(e), t = r < 1.7 ? 'You rushed the start' : r > 4.2 ? 'Slow back, quick hit' : r >= 2.4 && r <= 3.6 ? 'Lovely tempo' : 'Decent tempo';
+      const pk = e.pk < -35 ? 'You were fastest just before the ball. Keep it going through.' : e.pk > 60 ? 'You were still speeding up as you hit it, and fastest just after the ball.' : 'You were at your fastest right at the ball.'; return [t, pk];
+    }
+    const F = faceOf(e), h = e.h || 1, q = read(e), side = v => v * h > 0 ? 'right' : 'left', near = U.f != null && Math.abs(F - U.f) < 2.5, st = (e.s || 0) * h;
+    const title = q.kind == 'straight' && Math.abs(F) < 2.5 ? 'Square at the ball' : Math.abs(F) >= 2.5 && (q.kind == 'straight' || Math.abs(F) >= Math.abs(e.p) * .8) ? `Your face was ${F > 0 ? 'open' : 'closed'}` : `You swung ${e.p > 0 ? 'out to the ' + side(1) : 'across to the ' + side(-1)}`;
+    const why = Math.abs(e.x) <= SIDE ? 'It finished close to where you aimed.' : `It started ${Math.abs(st) < 3 ? 'on line' : e.s > 0 ? 'right' : 'left'}${q.kind == 'straight' ? ' and stayed there' : `, then bent ${side(e.c)}`}.`;
+    return [title, U.f == null ? why : `${why} Your face is usually ${fTxt(U.f)}${near && Math.abs(F) >= 2.5 ? ', so this is a habit' : ''}.`];
+  }
+  // how one number has moved: your last few swings against the few before. key: miss, face, path, tempo or power
+  const TR = { miss: { f: miss, good: [0, SIDE] }, face: { f: faceOf, good: [-3, 3] }, path: { f: s => s.p, good: [-3, 3] }, tempo: { f: s => s.td ? ratio(s) : null, good: [2.4, 3.6] }, power: { f: s => s.old ? null : s.w, good: [90, 105] } };
+  function trend(key, L) { const T = TR[key], P = L.map(s => ({ s, v: T.f(s) })).filter(q => q.v != null && isFinite(q.v)).slice(-24), n = Math.min(10, Math.floor(P.length / 2)), a = mean(P.slice(-n).map(q => q.v)), b = mean(P.slice(-2 * n, -n).map(q => q.v)), far = q => Math.max(0, T.good[0] - q, q - T.good[1]); return { P, n, now: a, was: b, good: T.good, gain: mean(P.slice(-2 * n, -n).map(q => far(q.v))) - mean(P.slice(-n).map(q => far(q.v))) }; }
   // a range ball, for what you're working on: was it good enough, and what to say about it
   function rangeBall(kind, s) {
     if (kind == 'draw' || kind == 'fade') {
@@ -103,6 +157,6 @@
     const ok = Math.abs(s.x) <= SIDE, open = s.e > 0;
     return { ok, head: ok ? 'Straight' : s.x > 0 ? 'Right' : 'Left', say: ok ? 'Same again.' : `Face ${Math.round(Math.abs(s.e))}° too ${open ? 'open. Roll your forearms.' : 'closed. Quiet wrists.'}` };
   }
-  const api = { load, add, pack, recOf, entry, miss, avgMiss, fault, tip, lesson, read, answer, note, rangeBall, SIDE, WEAK };
+  const api = { load, add, pack, recOf, entry, miss, avgMiss, fault, measure, keep, fill, fromFlight, usual, bestOf, say, trend, ratio, faceOf, tip, lesson, read, answer, note, rangeBall, SIDE, WEAK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SwingCoach = api;
 })(typeof self !== 'undefined' ? self : this);
