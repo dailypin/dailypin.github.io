@@ -297,19 +297,24 @@ function cityView(c,C,L,to,dr){const mv=b=>{const[x,y]=to([b.x,b.y]),o={...b,x,y
  if(C.sky)c.sky=C.sky.map(b=>{const y=Math.max(c.pin+140,4.6*b.h*b.sc);return{...b,x:-.04*(y+70),y}})}
 // the hole seen from the ball
 // the nearest line to the caddie's that misses the rocks and fountains, for a shot of d metres
-function clearAim(c,d){const T=[...c.spires.map(([x,y,r,h])=>[x,y,r+1.5,h+1]),...c.jets.map(([x,y,h])=>[x,y,JET_R+1.5,h+1])],A=d<55?6:Math.min(34,6+d*.14);
- for(const o of[0,2,-2,4,-4,6,-6,8,-8,10,-10,13,-13,16,-16,20,-20]){const a=rad(c.aim0+o),sx=Math.sin(a),sy=Math.cos(a);if(T.every(([x,y,r,h])=>{const f=x*sx+y*sy,e=Math.abs(x*sy-y*sx),u=f/d;return f<=0||u>1.12||e>r||u<1&&4*A*u*(1-u)>h}))return c.aim0+o}return c.aim0}
+// on the volcano's steep slopes it matters where the ball comes down: find the spot where the shot and the ground meet, straight ahead
+const steepAt=(x,y)=>climbAt(y)+teeBank(x,y);
+function steepGain(carry,lh){const TU=cur.teeUp||0;if(!TU&&!cur.climb)return 0;const K=.85*carry/(4.6*apexOf(carry)*lh);let a=0,b=carry+K*TU;for(let i=0;i<24;i++){const m=(a+b)/2;m<carry+K*(TU-steepAt(0,m))?a=m:b=m}return a-carry}
+function clearAim(c,d){const T=[...c.spires.map(([x,y,r,h])=>[x,y,r+1.5,h+1]),...c.jets.map(([x,y,h])=>[x,y,JET_R+1.5,h+1])],A=apexOf(d),keep=cur;let best=c.aim0,bm=-1e9;cur=c;
+ try{const G=(x,y)=>climbAt(y)+teeBank(x,y);for(const o of[0,2,-2,4,-4,6,-6,8,-8,10,-10,13,-13,16,-16,20,-20]){const a=rad(c.aim0+o),sx=Math.sin(a),sy=Math.cos(a);if(o&&(c.lay?lavaAt(d*sx,d*sy):Math.abs(d*Math.sin(rad(o)))>9))continue;const gE=G(d*sx,d*sy),TU=c.teeUp||0;let m=1;
+  for(const[x,y,r,h]of T){const f=x*sx+y*sy,u=f/d,e=Math.abs(x*sy-y*sx)-r;if(f<=0||u>1.12||u<1&&4*A*u*(1-u)+gE*u*u+TU*(1-u*u)>h+G(x,y))continue;m=Math.min(m,e)}
+  if(m>=0)return c.aim0+o;if(m-Math.abs(o)*.05>bm){bm=m-Math.abs(o)*.05;best=c.aim0+o}}}finally{cur=keep}return best}
 // the caddie at the volcano: the longest club that comes down on the fairway with room to spare from the rivers and the lava round the green
-function volcanoLay(c,L,D,up){const k=LIE_K[c.lh.lie]||1,spot=e=>{for(let i=1;i<L.length;i++)for(let t=0;t<1;t+=.1){const x=L[i-1][0]+(L[i][0]-L[i-1][0])*t,y=L[i-1][1]+(L[i][1]-L[i-1][1])*t;if(y>0&&Math.hypot(x,y)>=e)return[x,y]}return null};let best=null;
- for(const[,d]of c.bag||CLUBS){const e=d*(1+c.wind[0]*.012*windK(d))*k+up,a=spot(e),b=spot(e+8);if(!a||!b||e<20)continue;const room=Math.min(9,Math.hypot(b[0],b[1]-D)-50,...c.rivers.map(v=>Math.min(-riverE(v,...a),-riverE(v,...b)))),m=e+(room<9?(room-9)*30:0);if(!best||m>best.m)best={m,e,a}}
- if(best){c.lay=best.e;c.aim0=Math.max(-90,Math.min(90,Math.round(Math.atan2(best.a[0],best.a[1])*180/Math.PI)))}}
+function volcanoLay(c,L,D){const k=LIE_K[c.lh.lie]||1,spot=e=>{for(let i=1;i<L.length;i++)for(let t=0;t<1;t+=.1){const x=L[i-1][0]+(L[i][0]-L[i-1][0])*t,y=L[i-1][1]+(L[i][1]-L[i-1][1])*t;if(y>0&&Math.hypot(x,y)>=e)return[x,y]}return null};let best=null;const keep=cur;cur=c;
+ for(const[,d]of c.bag||CLUBS){const e0=d*(1+c.wind[0]*.012*windK(d))*k,e=e0+dropGain(e0),a=spot(e),b=spot(e+8);if(!a||!b||e<20)continue;const room=Math.min(9,Math.hypot(b[0],b[1]-D)-50,...c.rivers.map(v=>Math.min(-riverE(v,...a),-riverE(v,...b)))),m=e+(room<9?(room-9)*30:0);if(!best||m>best.m)best={m,e,a,n:e0/k}}
+ cur=keep;if(best){c.lay=best.e;c.need=best.n;c.aim0=Math.max(-90,Math.min(90,Math.round(Math.atan2(best.a[0],best.a[1])*180/Math.PI)))}}
 function longView(){const H=LH,[bx,by]=H.ball,D=Math.hypot(H.pin[0]-bx,H.pin[1]-by)||1,u=[(H.pin[0]-bx)/D,(H.pin[1]-by)/D],q=[u[1],-u[0]],
   to=([x,y])=>[(x-bx)*q[0]+(y-by)*q[1],(x-bx)*u[0]+(y-by)*u[1]],spin=Math.PI/2-Math.atan2(u[1],u[0]);
  // the fairway as [middle, half width] at 49 even steps, the same ones the land shader reads. Where it doubles back, the part nearest the pin counts
  const CT=H.city,L=(CT?H.road:H.P).map(to),n=L.length-1,row=y=>{for(let i=n;i>0;i--){const a=L[i-1],b=L[i];if(a[1]<=y&&y<b[1]){const t=(y-a[1])/(b[1]-a[1]),l=Math.hypot(b[0]-a[0],b[1]-a[1]);return[a[0]+(b[0]-a[0])*t,(H.W[i-1]+(H.W[i]-H.W[i-1])*t)*Math.min(2.2,l/(b[1]-a[1]))]}}return y>=L[n][1]?CT?[L[n][0],11]:[0,9]:[L[0][0],-6]};
  const T=Array.from({length:49},(_,i)=>row(-40+(D+46)*i/48)),fw={y0:-40,cy:D/2,at:y=>{const v=Math.max(0,Math.min(47.999,(y+40)/(D+46)*48)),i=Math.floor(v),f=v-i;return[T[i][0]+(T[i+1][0]-T[i][0])*f,T[i][1]+(T[i+1][1]-T[i][1])*f]}};
  const W=H.ponds.map(p=>{const[x,y]=to(p);return{x,y:y-D,rx:p[2],ry:p[2],...(p[3]?{isl:p[3],where:''}:{})}}),sand=H.sand.map(p=>[...to(p),p[2],p[3]+spin]);while(sand.length<3)sand.push([0,0,0,0]);
- const w2=(x,y)=>[bx+x*q[0]+y*u[0],by+x*q[1]+y*u[1]],sea=H.sea&&((x,y)=>shoreAt(H.sea,...w2(x,y))),c={lh:H,fx:H.fx||[],storm:H.storm,place:H.place,...(H.jets?{jets:H.jets.map(j=>[...to(j),j[2]]),spires:H.spires.map(j=>[...to(j),j[2],j[3]]),rivers:H.rivers.map(([x,y,a,b,h])=>[...to([x,y]),a*q[0]+b*q[1],a*u[0]+b*u[1],h])}:{}),pin:D,bend:.01,style:H.style,shore:H.sea,sea,coast:H.sea?[bx,by,...q,...u]:null,wind:[H.wind[0]*u[0]+H.wind[1]*u[1],H.wind[0]*q[0]+H.wind[1]*q[1]],water:W[0],water2:W[1],sand,fw,
+ const w2=(x,y)=>[bx+x*q[0]+y*u[0],by+x*q[1]+y*u[1]],sea=H.sea&&((x,y)=>shoreAt(H.sea,...w2(x,y))),c={lh:H,fx:H.fx||[],storm:H.storm,place:H.place,...(H.jets?{shelf:H.shelf,jets:H.jets.map(j=>[...to(j),j[2]]),spires:H.spires.map(j=>[...to(j),j[2],j[3]]),rivers:H.rivers.map(([x,y,a,b,h])=>[...to([x,y]),a*q[0]+b*q[1],a*u[0]+b*u[1],h])}:{}),pin:D,bend:.01,style:H.style,shore:H.sea,sea,coast:H.sea?[bx,by,...q,...u]:null,wind:[H.wind[0]*u[0]+H.wind[1]*u[1],H.wind[0]*q[0]+H.wind[1]*q[1]],water:W[0],water2:W[1],sand,fw,
   // trees right on top of the ball, or between it and the camera, are left out
   woods:H.woods.map(t=>[...to(t),...t.slice(2)]).filter(([x,y])=>!(y<7&&y>-60&&Math.abs(x)<14)&&Math.hypot(x,y)>8)};
  // short of a full wedge you pick how much of a swing the ball gets, and swing as normal
@@ -318,15 +323,16 @@ function longView(){const H=LH,[bx,by]=H.ball,D=Math.hypot(H.pin[0]-bx,H.pin[1]-
  const reach=225*(LIE_K[H.lie]||1)*(MN?2:1);c.aim0=0;
  // in the city, also when the straight line leaves the street and it's more than a short pitch: then the caddie plays to the far end of what you can see (c.lay)
  const open=p=>[.1,.2,.3,.4,.5,.6,.7,.8,.9].every(t=>L.some(z=>Math.hypot(z[0]-p[0]*t,z[1]-p[1]*t)<10+(H.lie=='pave'?6*(1-t):0))),bent=CT&&D>(H.lie=='pave'?50:115)&&(H.par>3||H.lie!='tee')&&!open([0,D]);
- const LV=H.place=='volcano';if(D>reach+12||bent){let b=null; // LV: lay up short of the lava
+ const LV=H.place=='volcano';
+ // a hill: the tee is raised for the first shot only, and the climb is on the shot up to the green
+ if(H.teeUp&&H.lie=='tee')c.teeUp=H.teeUp;if(LV){if(H.climb&&D>60&&D<235)c.climb=Math.max(0,Math.min(H.climb,H.climb*(D-35)/85))}else if(H.climb&&D>85&&D<235)c.climb=H.climb; // the volcano is steep, so the nearer you are, the more of it you've already climbed
+ const top=LV&&(c.bag||CLUBS).reduce((a,b)=>b[1]>a?b[1]:a,0);if((LV?D+(c.climb||0)-(c.teeUp||0)*.8>top*(1+c.wind[0]*.012)*(LIE_K[H.lie]||1)-5&&D>75:D>reach+12)||bent){let b=null; // LV: lay up short of the lava
   for(const p of L)if(p[1]>0&&Math.hypot(...p)<=reach&&(!sea||sea(...p)[1]>7)&&(!LV||Math.hypot(p[0],p[1]-D)>58)&&(!CT||open(p)))b=p;
   if(!b&&CT){let i=0;L.forEach((p,j)=>{if(Math.hypot(...p)<Math.hypot(...L[i]))i=j});while(i<n&&Math.hypot(...L[i])<40)i++;b=L[i]} // no clear line up the street: a short one round the corner
-  if(b){const m=look3D()?90:40;c.aim0=Math.max(-m,Math.min(m,Math.round(Math.atan2(b[0],b[1])*180/Math.PI)))};if(b&&CT)c.lay=Math.max(20,Math.hypot(...b)*.83);else if(b&&LV)volcanoLay(c,L,D,H.teeUp&&H.lie=='tee'?H.teeUp:0)}
+  if(b){const m=look3D()?90:40;c.aim0=Math.max(-m,Math.min(m,Math.round(Math.atan2(b[0],b[1])*180/Math.PI)))};if(b&&CT)c.lay=Math.max(20,Math.hypot(...b)*.83);else if(b&&LV)volcanoLay(c,L,D)}
  if(LV&&H.lie!='green')c.aim0=clearAim(c,c.lay||D);
  // a storm behind you can put a green in reach that's normally two or three shots away
  if(H.storm&&D>reach+12&&stormBest(c,D/(LIE_K[H.lie]||1)).m<15){c.aim0=0;c.go=1}
- // a hill: the tee is raised for the first shot only, and the climb is on the shot up to the green
- if(H.teeUp&&H.lie=='tee')c.teeUp=H.teeUp;if(H.climb&&D>85&&D<235)c.climb=H.climb;
  c.path=L;
  if(CT)cityView(c,CT,L,to,(x,y)=>[x*q[0]+y*q[1],x*u[0]+y*u[1]]);
  if(H.lie=='green'){c.putt=1;if(H.storm)c.gust=c.wind;c.wind=[0,0];c.storm=0; // the wind doesn't move a putt, but the storm still blows (gust)
@@ -389,8 +395,12 @@ function flatCoast(c,at){const[bx,by,qx,qy,ux,uy]=cur.coast,C=cur.shore,lo=(X,Y)
  for(const[k,rock]of[[1,'#7d766a'],[0,'#2f78a8']])for(let i=0;i<95;i++){const y=COAST0+i*6,[a,b]=[C.T[i],C.T[i+1]],q=[[a[k],y],[b[k],y+6.3],[b[k]+(k?b[0]-b[1]+1:220),y+6.3],[a[k]+(k?a[0]-a[1]+1:220),y]].map(p=>lo(C.side*p[0],p[1]));if(q.some(p=>!p))continue;
   c.fillStyle=k&&a[0]-a[1]>ROCK?'#dcc48f':rock;c.beginPath();q.forEach((p,j)=>j?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fill()}}
 const cap1=t=>t.replace(/^./,c=>c.toUpperCase());
+// a drop at the volcano is moved a few steps if a fountain or a rock is right in front of it, so nobody is stuck behind one
+function freeDrop(x,y){if(!cur.jets)return[x,y];const T=[...cur.jets.map(j=>[j[0],j[1],JET_R]),...cur.spires];let best=[x,y],bm=-1e9;
+ for(const b of[0,6,12,18])for(const o of[0,4,-4,8,-8,12,-12]){const X=x+o,Y=y-b;if(lavaAt(X,Y)||Math.hypot(X,Y-cur.pin)<lavaIsl()+2)continue;const l=Math.hypot(X,cur.pin-Y)||1,a=-X/l,c=(cur.pin-Y)/l;let m=3;
+  for(const[p,q,r]of T){const f=(p-X)*a+(q-Y)*c;if(f>-3&&f<60)m=Math.min(m,Math.abs((p-X)*c-(q-Y)*a)-r)}m-=(b+Math.abs(o))*.02;if(m>2)return[X,Y];if(m>bm){bm=m;best=[X,Y]}}return best}
 function longDone(s){const H=LH;H.shots++;let x=s.X,y=s.Y,putts=0,lie;
- if(s.water){H.shots++;H.pens++;const T=s.path||flightOut(s,rad(s.dir)).P;let i=T.length-1;while(i>0&&inWater(cur,T[i][0],T[i][1]-cur.pin))i--;const[x0,y0]=T[i],l=Math.hypot(x0,y0)||1;for(const b of[3,1.5,0]){x=x0-x0/l*Math.min(l,b);y=y0-y0/l*Math.min(l,b);if(!inWater(cur,x,y-cur.pin))break}lie=holeSurf(x,y);if(lie=='water'||lie=='green')lie='rough';} // dropped just short of where it went in
+ if(s.water){H.shots++;H.pens++;const T=s.path||flightOut(s,rad(s.dir)).P;let i=T.length-1;while(i>0&&(inWater(cur,T[i][0],T[i][1]-cur.pin)||cur.jets&&Math.hypot(T[i][0],T[i][1]-cur.pin)<lavaIsl()+2))i--;const[x0,y0]=T[i],l=Math.hypot(x0,y0)||1;for(const b of[3,1.5,0]){x=x0-x0/l*Math.min(l,b);y=y0-y0/l*Math.min(l,b);if(!inWater(cur,x,y-cur.pin))break}[x,y]=freeDrop(x,y);lie=holeSurf(x,y);if(lie=='water'||lie=='green')lie='rough';} // dropped just short of where it went in
  else lie=s.distance<.6?'holed':holeSurf(x,y);
  // in the city: a ball that's left the street, or is up on a roof, costs a shot and is dropped on the pavement on that side, up against the buildings: a poor lie and a poor angle
  let lost=0;if(cur.urban&&!s.water&&lie!='holed'&&lie!='green'){let b=null;for(const p of cur.line){const d=Math.hypot(p[0]-x,p[1]-y);if(!b||d<b[0])b=[d,p]}if(s.roof||b[0]>16&&Math.hypot(x,y-cur.pin)>30){lost=s.roof?2:1;const l=b[0]||1;[x,y]=[b[1][0]+(x-b[1][0])/l*15,b[1][1]+(y-b[1][1])/l*15];if(cityWat(cur,x,y))[x,y]=b[1];H.shots++;H.pens++}
@@ -782,7 +792,7 @@ const pinXY=c=>[c.pin*Math.sin(rad(c.shape.th)),c.pin*Math.cos(rad(c.shape.th))]
 // the street as the 3D ground wants it: at each distance up the hole, its middle and how wide it is across (it only ever runs forwards)
 function streetShape(c){if(c.lh)return c.fw;if(c._st&&c._st.c===c)return c._st;const N=200,S=[];for(let i=0;i<=N;i++){const f=fairAt(c,i/N);S.push([f.y,f.x,f.w])}
  return c._st={c,at(y){if(y>S[N][0])return[S[N][1],-20];if(y<=S[0][0])return[S[0][1],S[0][2]];let i=1;while(i<N&&S[i][0]<y)i++;const a=S[i-1],b=S[i],dy=(b[0]-a[0])||1,t=(y-a[0])/dy,sl=(b[1]-a[1])/dy;return[a[1]+(b[1]-a[1])*t,(a[2]+(b[2]-a[2])*t)*Math.sqrt(1+sl*sl)]}}}
-const playsLike=c=>c.trick?c.trick.len||c.pin:c.lh?((c.lay||c.pin)-dropOf(c))/lieK():c.pin-dropOf(c);
+const playsLike=c=>c.trick?c.trick.len||c.pin:c.need?c.need:c.lh?((c.lay||c.pin)-dropOf(c))/lieK():c.pin-dropOf(c);
 const holeDesc=c=>{if(!c.shape)return'';const{th,el}=c.shape,a=Math.abs(th)<3?'Straight':`${c.urban?'dogleg':'Dogleg'} ${th>0?'right':'left'}`,b=Math.abs(el)<1.5?'flat':`${el>0?'uphill':'downhill'} ${U(Math.abs(el))}`;if(c.trick)return`${c.city} · ${c.trick.name}`;if(c.city)return`${c.city} · ${a} round ${c.round}`;return`${a}, ${b} · plays like ${U(playsLike(c))}${c.pond?` · water ${c.pond.where}`:''}`};
 const testerHTML=()=>(isTester()&&online)||TESTCOPY?`<h2 style="margin-top:22px">Tester modes</h2><p class="note">${TESTCOPY?'Shown on test copies so you can try them.':'Only testers can see these.'} Unlimited goes on random holes, nothing is saved.</p><button data-go="mix">Random daily: any hole a day could have</button><button data-go="storm">Storm: 50 to 150 mph winds</button><button data-go="moon">Moon golf</button><button data-go="volcano">Volcano</button><button data-go="odd">Odd bag: 3 random clubs</button><button data-go="trick">Trick hole: play it off the walls</button>${[3,4,5,6].map(p=>`<button data-go="par${p}">Par ${p}: play the whole hole${p==6?' (always a city)':''}</button>`).join('')}`:'';
 function startMode(m){if(m=='trick'){const L=TRICKS.filter(t=>'trick:'+t.id!=startMode.last);m=startMode.last='trick:'+L[Math.floor(Math.random()*L.length)].id}mode=m; // 'trick' = any of them, but not the same one twice running
@@ -900,7 +910,8 @@ const DAILY_PLACES_FROM='9999-12-31';
 function addPlace(c,seed,force){const u=rngFrom('place28-'+seed)(),k=force||(PICKS[seed]||{}).place||(seed[0]=='o'?null:u<PLACE_P.moon?'moon':u<PLACE_P.moon+PLACE_P.volcano?'volcano':null);
  if(!k||c.urban||c.leg||c.style||c.storm||k!='volcano'&&c.pin<90)return c;const r=rngFrom(k+'-'+seed);c.place=k;c.corr=false;delete c.water2;
  if(k=='moon'){c.water=null;c.pin*=2;c.wind=solarWind(r);c.bag=moonBag(CLUBS);c.fx=(c.fx||[]).filter(x=>MOON_FX.includes(x))}
- else{const sp=Math.hypot(...c.wind);if(sp>5)c.wind=c.wind.map(v=>v*5/sp);delete c.climb;c.fx=(c.fx||[]).filter(x=>x=='bowl'||x=='bucket');c.water={x:c.gx||0,y:c.gy||0,rx:33,ry:32,isl:19.5,where:'all round the green',feat:'island'};for(const k of['rivers','jets','spires','ash'])Object.defineProperty(c,k,{enumerable:true,configurable:true,get:()=>(c.vk||volcanoFor(c))[k]});Object.defineProperty(c,'vk',{enumerable:false,writable:true,value:null})}
+ else{const sp=Math.hypot(...c.wind);if(sp>7)c.wind=c.wind.map(v=>v*7/sp);delete c.climb;delete c.teeUp;c.shelf=9;{const k=r(),q=r();if(k<.42&&c.pin>=95)c.climb=Math.round(Math.min(24+q*14,(c.pin-54)*.42,240-c.pin));else if(k<.8&&c.pin>100)c.teeUp=Math.round(Math.min(20+q*12,c.pin-76))}
+   c.fx=(c.fx||[]).filter(x=>x=='bowl'||x=='bucket');c.water={x:c.gx||0,y:c.gy||0,rx:33,ry:32,isl:16,where:'all round the green',feat:'island'};for(const k of['rivers','jets','spires','ash'])Object.defineProperty(c,k,{enumerable:true,configurable:true,get:()=>(c.vk||volcanoFor(c))[k]});Object.defineProperty(c,'vk',{enumerable:false,writable:true,value:null})}
  return c}
 // 8 to 18 mph, from anywhere
 const solarWind=r=>{const a=r()*6.2832,v=3.5+r()*4.5;return[v*Math.cos(a),v*Math.sin(a)]};
@@ -910,7 +921,7 @@ function placeHole(H,k,r){H.place=k;
   H.P=H.P.map(far);H.W=H.W.map(w=>w*1.5);H.len*=2;H.pin=far(o);const n=H.P.length-1;
   for(const t of H.par==3?[.55,.8]:[.3,.45,.62,.8])if(H.sand.length<8){const i=Math.round(n*t),e=(r()<.5?-1:1)*H.W[i]*(.35+r()*.4);H.sand.push([H.P[i][0]+e,H.P[i][1],7,r()-.5])}} // craters in the fairway
  H.fx=H.fx.filter(x=>(k=='moon'?MOON_FX:['bowl','bucket']).includes(x));if(k=='moon'){H.wind=solarWind(r);H.ponds=[];H.woods=[]}
- else{const off=(q,g)=>Math.hypot(q[0]-H.pin[0],q[1]-H.pin[1])>g;delete H.climb;H.ponds=[[...H.pin,33,20]];H.sand=H.sand.filter(b=>off(b,44+b[2]));H.woods=[];longVolcano(H,r)}return H}
+ else{const off=(q,g)=>Math.hypot(q[0]-H.pin[0],q[1]-H.pin[1])>g;delete H.climb;delete H.teeUp;{const k=r(),b=H.par>3;if(k<(b?.6:.42))H.climb=Math.round(20+r()*12);if(k>(b?.4:.42)&&k<.86)H.teeUp=Math.round(20+r()*10)}H.shelf=10;if(H.par==3)H.wind=H.wind.map(v=>v*1.5);H.ponds=[[...H.pin,36,16]];H.sand=H.sand.filter(b=>off(b,44+b[2]));H.woods=[];longVolcano(H,r)}return H}
 // a one-shot hole: not in a city, on an island green or between trees, where there'd be no way to play the wind. force: always, for the tester mode
 function addStorm(c,seed,force){const r=rngFrom('storm-'+seed),P0=(PICKS[seed]||{}).storm,on=r()<STORM_P.day;if(!force&&!P0&&(!on||seed[0]=='o')||c.urban||c.leg||c.corr||c.water&&c.water.isl)return c;
  const S=stormWind(r,playsLike(c),P0);if(S){Object.assign(c,S);c.fx=(c.fx||[]).filter(k=>!['oak','gate','wall','dome'].includes(k))}return c}
@@ -950,13 +961,14 @@ function addWild(c,seed){const P0=PICKS[seed]||{},W=c.water,feat=W&&W.feat;Objec
  return c}
 // a daily city hole gets features too, from 31 Dec 2026
 const cityFX=(c,seed)=>since(seed,'2026-12-31')?Object.assign(c,rollFX(rngFrom('wild-'+seed),{city:1,len:c.pin,harbour:!!(c.wat&&c.wat.hw>100),gale:Math.hypot(...c.wind)>9,month:seed.length==10?+seed.slice(5,7):12})):c;
-const fxNames=c=>(c.place?mode==c.place?[]:[PLACES[c.place].name]:c.storm||c.gust?[c.storm||c.lh.storm]:[]).concat((c.fx||[]).map(k=>FX[k].name)),fxHint=c=>(c.place?PLACES[c.place].hint:'')||stormHint(c)||((c.fx||[]).map(k=>FX[k]).sort((a,b)=>b.cost-a.cost)[0]||{hint:''}).hint; // just the one that matters most
+const fxNames=c=>(c.place?mode==c.place?[]:[PLACES[c.place].name]:c.storm||c.gust?[c.storm||c.lh.storm]:[]).concat((c.fx||[]).map(k=>FX[k].name)),fxHint=c=>(c.place?isAt('volcano',c)&&c.climb>9?'Up the volcano. Come up short and it rolls back down. ':isAt('volcano',c)&&c.teeUp>9?'Off the side of the volcano. The floor is lava. ':PLACES[c.place].hint:'')||stormHint(c)||((c.fx||[]).map(k=>FX[k]).sort((a,b)=>b.cost-a.cost)[0]||{hint:''}).hint; // just the one that matters most
 const cupK=()=>has('bucket')?2.4:1;
 const hillTxt=c=>{const u=dropOf(c);return u?`${u>0?'\u25bc Downhill':'\u25b2 Uphill'}, plays ${U(playsLike(c))}`:''};
 const waterCol=c=>isAt('volcano',c)?'#f0601c':has('snow',c)?'#b9dcea':'#2f78a8';
 // how the green pushes a rolling ball (m/s each second): in to the flag on a punchbowl, away from it on a turtleback. The slope is quicker too (fr). The bottom of the bowl is flat, so it feeds the ball close without every shot going in
 // in a storm the wind also pushes a rolling ball along, by up to about a third of what slows it
-const slopeFn=()=>{const g=(has('bowl')||has('dome'))&&!cur.range?greenSlope:null;if(!cur.storm)return g;const[wa,wc]=cur.wind,ws=Math.hypot(wa,wc),q=.35*Math.min(1,ws/60);
+const slopeFn=()=>{if(isAt('volcano')&&!cur.putt&&(cur.climb||cur.teeUp)){const g=(has('bowl')||has('dome'))?greenSlope:null,G=(x,y)=>climbAt(y)+teeBank(x,y);return(x,y)=>{const q=g&&g(x,y);if(q)return q;const k=-14;return{x:k*(G(x+.5,y)-G(x-.5,y)),y:k*(G(x,y+.5)-G(x,y-.5)),fr:1}}}
+ const g=(has('bowl')||has('dome'))&&!cur.range?greenSlope:null;if(!cur.storm)return g;const[wa,wc]=cur.wind,ws=Math.hypot(wa,wc),q=.35*Math.min(1,ws/60);
  return(x,y)=>{const G=g&&g(x,y),f=(ROLL[holeSurf(x,y)]||ROLL.rough).fr*q/ws;return{x:(G?G.x:0)+wc*f,y:(G?G.y:0)+wa*f,fr:G?G.fr:1}}};
 function greenSlope(x,y){const w=has('bowl')?'bowl':has('dome')?'dome':0;if(!w||holeSurf(x,y)!='green')return null;const[PX,PY]=cur.shape?pinXY(cur):[0,cur.pin],dx=x-PX,dy=y-PY,d=Math.hypot(dx,dy)||1,a=w=='bowl'?-5.6:d>3?3.2:1.5;if(w=='bowl'&&d<6.5)return null;return{x:a*dx/d,y:a*dy/d,fr:.55}}
 function forcedCourse(f){for(;;){const k='m'+Math.random(),c=dress(course(k),k,f);if(f===true?c.storm:c.place==f)return c}}
@@ -966,43 +978,50 @@ const bendTxt=c=>{if(c.name)return c.name;if(c.bend==null)return'';const a=Math.
 // the pond's edge is an oval, or lumpy like the bunkers when w.ph is set. The land shader's pondS draws this same edge, so keep the two in step
 const pondS=(w,a)=>w.ph==null?1:1+.09*Math.sin(2*a+w.ph)+.075*Math.sin(3*a+2*w.ph);
 const inWater=(c,side,long)=>has('snow',c)?false:c.lh&&c.urban?citySurf(c,side,long+c.pin)=='water':c.sea&&c.sea(side,long+c.pin)[0]<0?true:c.jets&&c===cur&&lavaAt(side,long+c.pin)?true:ponds(c).some(w=>inPool(w,side,long));
-/* the volcano: the floor is lava. You play along a causeway of six-sided basalt columns, SHELF metres wider than the fairway on each side, to an island green.
+/* the volcano: the floor is lava. You play along a causeway of six-sided basalt columns, c.shelf metres wider than the fairway on each side, to an island green.
    rock0 is how far a point is outside the causeway, and lavaAt asks it for the middle of the column the point is in, so the edge is jagged. The land shader's rockD and hexC match */
-const SHELF=16,HEX=3.4,lavaIsl=()=>cur.water&&cur.water.isl||0;
-const rock0=(x,y)=>{const[m,w]=fairwayShape().at(y),q=landSeed();let e=Math.min(Math.hypot(x,y)-17,Math.max(Math.abs(x-m)-Math.max(w,8)-SHELF+2.2*Math.sin(y*.13+q)+1.4*Math.sin(y*.31+q*2),y-cur.pin-3));
+const shelfW=()=>cur.shelf||16,HEX=3.4,lavaIsl=()=>cur.water&&cur.water.isl||0;
+const rock0=(x,y)=>{const[m,w]=fairwayShape().at(y),q=landSeed();let e=Math.min(Math.hypot(x,y)-17,Math.max(Math.abs(x-m)-Math.max(w,8)-shelfW()+2.2*Math.sin(y*.13+q)+1.4*Math.sin(y*.31+q*2),y-cur.pin-3));
  for(const v of cur.rivers||[])e=Math.max(e,riverE(v,x,y));return e};
 // rivers of lava across the causeway: [x, y, nx, ny, half width], n = the way the hole runs there. Metres inside one (negative: outside). The shader's rockD has the same sum
 const riverE=([x,y,a,b,h],X,Y)=>{const d=(X-x)*a+(Y-y)*b,l=(X-x)*b-(Y-y)*a;return Math.min(h+1.6*Math.sin(l*.21+h)-Math.abs(d+1.8*Math.sin(l*.11+h*3)),50-Math.abs(l),Math.hypot(X,Y)-4)};
-const lavaAt=(x,y)=>{if(y>cur.pin+30||cur.putt)return false;const[gx,gy]=greenMid(),I=lavaIsl();if(I&&Math.hypot(x-gx,y-cur.pin-gy)<I+1)return false;
+const lavaAt=(x,y)=>{if(y>cur.pin+130||cur.putt)return false;const[gx,gy]=greenMid(),I=lavaIsl();if(I&&Math.hypot(x-gx,y-cur.pin-gy)<I+1)return false;
  const X=HEX,Y=HEX*1.7320508,md=(a,b)=>a-b*Math.floor(a/b),ax=md(x,X)-X/2,ay=md(y,Y)-Y/2,bx=md(x-X/2,X)-X/2,by=md(y-Y/2,Y)-Y/2,a=ax*ax+ay*ay<bx*bx+by*by;return rock0(x-(a?ax:bx),y-(a?ay:by))>0};
 /* what's in the way at the volcano, all kept off the straight line to the flag on a one-shot hole.
    jets: lava fountains [x, y, height], standing in the lava. spires: basalt rocks [x, y, radius, height]. ash: deep ash that plays like sand, in the same shape as a bunker.
    JET_R = how wide a fountain is */
 const JET_R=4;
 function volcanoFor(c){const o={rivers:[],jets:[],spires:[],ash:[]};c.vk=o;const keep=cur;cur=c;try{const r=rngFrom('jets'+c.pin+(c.off||0)),P=c.pin,F=fairwayShape(),far=(L,x,y,d)=>L.every(j=>Math.hypot(j[0]-x,j[1]-y)>d),R2=(a,b)=>a+r()*(b-a);
-  const n=P>150?2:P>88?1:0;for(let i=0;i<n;i++){const y=30+(P-76)*(i+.35+r()*.3)/n,t=R2(-.22,.22);o.rivers.push([F.at(y)[0],y,Math.sin(t),Math.cos(t),R2(5,7.5)])}
-  for(const v of o.rivers){const d=(r()<.5?-1:1)*R2(13,19);if(lavaAt(v[0]+d,v[1]))o.jets.push([v[0]+d,v[1],R2(16,26)])}
-  for(let t=0;t<90&&o.jets.length<4;t++){const y=P*R2(.28,.88),[m,w]=F.at(y),x=m+(r()<.5?-1:1)*(Math.max(w,8)+SHELF+4+r()*10);if(y>32&&Math.abs(x)>10&&lavaAt(x,y)&&!lavaAt(m,y)&&o.jets.every(j=>Math.hypot(j[0]-x,j[1]-y)>20&&(j[0]>0)!=(x>0)||Math.hypot(j[0]-x,j[1]-y)>38))o.jets.push([x,y,R2(20,34)])}
+  // a lake of lava across the middle, and on a longer hole a river after it
+  const lh=Math.max(9,Math.min(30,P*R2(.15,.22))),ly=Math.max(24+lh,P*R2(.4,.48));o.rivers.push([F.at(ly)[0],ly,0,1,lh]);
+  {const h=R2(6,9),y=P-38-h;if(y-h>ly+lh+9){const t=R2(-.2,.2);o.rivers.push([F.at(y)[0],y,Math.sin(t),Math.cos(t),h])}}
+  // the gate: two fountains in the lake, either side of the line to the flag
+  if(P>75&&r()<.85){const m=R2(-1.5,1.5),g=R2(7.5,9.5);for(const e of[-1,1])o.jets.push([m+e*g,ly+R2(-.3,.3)*lh,R2(.17,.24)*P+8])}
+  for(let t=0;t<90&&o.jets.length<5;t++){const y=P*R2(.28,.88),[m,w]=F.at(y),x=m+(r()<.5?-1:1)*(Math.max(w,8)+c.shelf+4+r()*10);if(y>32&&Math.abs(x)>10&&lavaAt(x,y)&&!lavaAt(m,y)&&o.jets.every(j=>Math.hypot(j[0]-x,j[1]-y)>20&&(j[0]>0)!=(x>0)||Math.hypot(j[0]-x,j[1]-y)>38))o.jets.push([x,y,R2(20,34)])}
   // two rocks guard the green, standing in the lava round it; the rest are on the causeway
-  const[gx,gy]=greenMid();for(let t=0;t<60&&o.spires.length<2;t++){const a=(o.spires.length?1:-1)*R2(.5,2.1),x=gx+Math.sin(a)*27,y=P+gy-Math.cos(a)*27;if(Math.abs(x)>12&&far(o.jets,x,y,9))o.spires.push([x,y,R2(2.4,3.6),R2(9,16)])}
-  for(let t=0;t<90&&o.spires.length<5;t++){const y=R2(34,P-36),[m,w]=F.at(y),x=m+(r()<.5?-1:1)*R2(.5,1.5)*w;if(y<34||y>P-36||Math.abs(x)<8||lavaAt(x,y)||!far(o.jets,x,y,11)||!far(o.spires,x,y,24))continue;o.spires.push([x,y,R2(1.8,3),R2(7,13)])}
+  const[gx,gy]=greenMid();for(let t=0;t<60&&o.spires.length<3;t++){const a=[-1,1,0][o.spires.length]?[-1,1][o.spires.length]*R2(.5,2.1):3.1416+R2(-.5,.5),x=gx+Math.sin(a)*27,y=P+gy-Math.cos(a)*27;if((Math.abs(x)>12||y>P)&&far(o.jets,x,y,9))o.spires.push([x,y,R2(2.4,3.6),R2(9,16)])}
+  for(let t=0;t<90&&o.spires.length<6;t++){const y=R2(34,P-36),[m,w]=F.at(y),x=m+(r()<.5?-1:1)*R2(.5,1.5)*w;if(y<34||y>P-36||Math.abs(x)<8||lavaAt(x,y)||!far(o.jets,x,y,11)||!far(o.spires,x,y,24))continue;o.spires.push([x,y,R2(1.8,3),R2(7,13)])}
   for(let t=0;t<90&&o.ash.length<3;t++){const y=R2(26,P-40),[m,w]=F.at(y),x=m+R2(-.9,.9)*w,z=R2(4.5,6.5);if(y<26||y>P-40||o.rivers.some(v=>riverE(v,x,y)>-z-2)||!far(o.ash,x,y,22)||!far(o.spires,x,y,10))continue;o.ash.push([x,y,z,r()*3])}}finally{cur=keep}return o}
 // the same for a whole hole, along its fairway. Here they do get in the way
 function longVolcano(H,r){const n=H.P.length-1,R2=(a,b)=>a+r()*(b-a),A=[0];for(let i=1;i<=n;i++)A.push(A[i-1]+Math.hypot(H.P[i][0]-H.P[i-1][0],H.P[i][1]-H.P[i-1][1]));
  const len=A[n],dp=(x,y)=>Math.hypot(x-H.pin[0],y-H.pin[1]),far=(L,x,y,d)=>L.every(j=>Math.hypot(j[0]-x,j[1]-y)>d),at=(d,e)=>{let i=A.findIndex(a=>a>=d);i=Math.max(1,Math.min(n-1,i<0?n-1:i));const a=H.P[i-1],b=H.P[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l],p=H.P[i];return{x:p[0]+u[1]*e,y:p[1]-u[0]*e,u,w:H.W[i]}},sd=()=>r()<.5?-1:1;
- H.rivers=[];H.jets=[];H.spires=[];const N=H.par-1-(len<150?1:0),lo=len>220?95:42,hi=len-(len>220?88:62);
- for(let i=0;i<N&&hi>lo;i++){const p=at(lo+(hi-lo)*(N<2?.5:(i+.5+R2(-.18,.18))/N),0),t=R2(-.2,.2),c=Math.cos(t),q=Math.sin(t);H.rivers.push([p.x,p.y,p.u[0]*c+p.u[1]*q,p.u[1]*c-p.u[0]*q,R2(5,8)]);
-  const d=sd()*R2(13,18);H.jets.push([p.x+p.u[1]*d,p.y-p.u[0]*d,R2(16,26)])}
+ H.rivers=[];H.jets=[];H.spires=[];const N=H.par-1,K=H.par>3?0:Math.floor(r()*2),lo=len>220?70:34,hi=len-(len>220?72:52); // K: which one is the lake
+ for(let i=0;i<N&&hi>lo;i++){const p=at(lo+(hi-lo)*(i+.5+R2(-.12,.12))/N,0),t=R2(-.15,.15),c=Math.cos(t),q=Math.sin(t);H.rivers.push([p.x,p.y,p.u[0]*c+p.u[1]*q,p.u[1]*c-p.u[0]*q,i==K?Math.min(len*.12,R2(18,26)):R2(8,13)]);
+  // the lake has a gate: a fountain either side of the middle
+  if(i==K){const g=H.par>3?R2(8.5,10.5):R2(7.5,9.5),h=H.par>3?R2(26,36):.17*len+R2(9,15);for(const e of[-g,g])H.jets.push([p.x+p.u[1]*e,p.y-p.u[0]*e,h])}else{const d=sd()*R2(13,18);H.jets.push([p.x+p.u[1]*d,p.y-p.u[0]*d,R2(16,26)])}}
  const dry=(x,y,m)=>H.rivers.every(([a,b,c,d,h])=>Math.abs((x-a)*c+(y-b)*d)>h+m);
- for(let t=0;t<200&&H.jets.length<H.par*2;t++){const p=at(R2(40,len-20),0),d=sd()*(Math.max(p.w,8)+SHELF+4+r()*10),x=p.x+p.u[1]*d,y=p.y-p.u[0]*d;if(H.P.every((q,j)=>Math.hypot(q[0]-x,q[1]-y)>Math.max(H.W[j],8)+SHELF+3)&&dp(x,y)>26&&far(H.jets,x,y,34))H.jets.push([x,y,R2(20,34)])}
+ for(let t=0;t<200&&H.jets.length<H.par*2+1;t++){const p=at(R2(40,len-20),0),d=sd()*(Math.max(p.w,8)+H.shelf+4+r()*10),x=p.x+p.u[1]*d,y=p.y-p.u[0]*d;if(H.P.every((q,j)=>Math.hypot(q[0]-x,q[1]-y)>Math.max(H.W[j],8)+H.shelf+3)&&dp(x,y)>26&&far(H.jets,x,y,34))H.jets.push([x,y,R2(20,34)])}
  for(let t=0;t<60&&H.spires.length<2;t++){const a=r()*6.283,x=H.pin[0]+Math.cos(a)*27,y=H.pin[1]+Math.sin(a)*27,e=H.P[Math.max(0,n-8)];if((x-H.pin[0])*(e[0]-H.pin[0])+(y-H.pin[1])*(e[1]-H.pin[1])<-6*dp(...e)&&far(H.jets,x,y,9)&&far(H.spires,x,y,25))H.spires.push([x,y,R2(2.4,3.6),R2(9,16)])}
  for(let t=0;t<200&&H.spires.length<H.par*2;t++){const p=at(R2(50,len-45),0),d=R2(-1.5,1.5)*p.w,x=p.x+p.u[1]*d,y=p.y-p.u[0]*d;if(dp(x,y)>64&&dry(x,y,6)&&far(H.jets,x,y,12)&&far(H.spires,x,y,26))H.spires.push([x,y,R2(1.8,3.2),R2(7,14)])}
  H.sand=H.sand.filter(b=>dry(b[0],b[1],b[2]+2)).slice(0,3);for(let t=0;t<200&&H.sand.length<8;t++){const p=at(R2(60,len-45),0),d=R2(-.9,.9)*p.w,x=p.x+p.u[1]*d,y=p.y-p.u[0]*d,z=R2(4.5,7);if(dp(x,y)>46+z&&dry(x,y,z+3)&&far(H.sand,x,y,24)&&far(H.spires,x,y,10))H.sand.push([x,y,z,r()*3])}}
 // a rock in the way of a bouncing or rolling ball
 const spireWall=T=>(pos,q,v)=>{for(const[x,y,r,h]of T){const a=q[0]-x,b=q[1]-y,l=Math.hypot(a,b)||1,d=(v[0]*a+v[1]*b)/l;if(l<r&&q[2]<h&&d<0){v[0]=(v[0]-1.7*d*a/l)*.75;v[1]=(v[1]-1.7*d*b/l)*.75;return true}}return false};
 // P is the flight. If it goes through a fountain, the rest of it becomes a tumble away from there
-function jetHit(P,T){const dt=T/120;for(let i=3;i<P.length;i++){const q=P[i];for(const[x,y,h,rh]of[...cur.jets,...cur.spires]){const rk=rh!=null,dx=q[0]-x,dy=q[1]-y,l=Math.hypot(dx,dy);if(rk?l>h||q[2]>rh||Math.hypot(x,y)<h+3:l>JET_R||q[2]>h)continue;const a=P[i-1],k=l||1,vx=(q[0]-a[0])/dt,vy=(q[1]-a[1])/dt,d=Math.min(0,(vx*dx+vy*dy)/k),v=rk?[(vx-1.6*d*dx/k)*.5,(vy-1.6*d*dy/k)*.5,Math.max(-4,Math.min(5,(q[2]-a[2])/dt*.4))]:[vx*.4+dx/k*7,vy*.4+dy/k*7,11];
-  P.length=i+1;let z=q[2],X=q[0],Y=q[1];while(z>0||v[2]>0){v[2]-=9.8*dt;X+=v[0]*dt;Y+=v[1]*dt;z+=v[2]*dt;P.push([X,Y,Math.max(0,z)])}return{jet:rk?2:1,v:v.slice(),pos:[X,Y,0]}}}return null}
+function jetHit(P,T){const dt=T/120,G=(x,y)=>climbAt(y)+teeBank(x,y),e0=P[P.length-1],gE=G(e0[0],e0[1]),TU=cur.teeUp||0,hilly=gE||TU,n0=P.length-1; // on a slope the path is worked out as real heights, then put back at the end
+ if(hilly)P.forEach((q,i)=>{const t=i/n0;q[2]+=gE*t*t+TU*(1-t*t)});
+ const back=()=>{if(!hilly)return;const e=P[P.length-1],g=G(e[0],e[1]),n=P.length-1;P.forEach((q,i)=>{const t=i/n;q[2]-=g*t*t+TU*(1-t*t)});e[2]=0};
+ for(let i=3;i<P.length;i++){const q=P[i];for(const[x,y,h,rh]of[...cur.jets,...cur.spires]){const rk=rh!=null,dx=q[0]-x,dy=q[1]-y,l=Math.hypot(dx,dy);const top=(rk?rh:h)+(hilly?G(x,y):0);if(l>(rk?h:JET_R)||q[2]>top||rk&&Math.hypot(x,y)<h+3)continue;const a=P[i-1],k=l||1,vx=(q[0]-a[0])/dt,vy=(q[1]-a[1])/dt,d=Math.min(0,(vx*dx+vy*dy)/k),v=rk?[(vx-1.6*d*dx/k)*.5,(vy-1.6*d*dy/k)*.5,Math.max(-4,Math.min(5,(q[2]-a[2])/dt*.4))]:[vx*.4+dx/k*7,vy*.4+dy/k*7,11];
+  P.length=i+1;let z=q[2],X=q[0],Y=q[1];while(z>(hilly?G(X,Y):0)||v[2]>0){v[2]-=9.8*dt;X+=v[0]*dt;Y+=v[1]*dt;z+=v[2]*dt;P.push([X,Y,Math.max(hilly?G(X,Y):0,z)]);if(P.length>400)break}back();return{jet:rk?2:1,v:v.slice(),pos:[X,Y,0]}}}back();return null}
 const inPool=(w,side,long)=>{if(w.isl&&Math.hypot(side-(cur&&cur.gx||0),long-(cur&&cur.gy||0))<w.isl)return false;const x=(side-w.x)/w.rx,y=(long-w.y)/w.ry;return Math.hypot(x,y)<pondS(w,Math.atan2(y,x))};
 const pondEdge=w=>Array.from({length:72},(_,i)=>{const a=i/72*6.2832,k=pondS(w,a);return[w.x+Math.cos(a)*w.rx*k,w.y+Math.sin(a)*w.ry*k]});
 const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-time averages
@@ -1011,7 +1030,7 @@ const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-ti
    An uphill hole is the other way round: the ground rises climb metres between the tee and the green (landLift), and the ball falls short */
 const dropOf=c=>c?(c.teeUp||0)-(c.climb||0):0;
 const teeBank=(x,y)=>{const u=cur.teeUp||0;if(!u)return 0;const a=Math.max(0,Math.abs(x)-6),b=Math.max(0,Math.abs(y+1)-9),t=Math.min(1,Math.max(0,(Math.hypot(a,b)-1)/(12+1.8*u)));return u*(1-t*t*(3-2*t))*(cur.sea?ease2(Math.max(0,Math.min(1,cur.sea(x,y)[1]/9))):1)};
-const dropGain=(carry,lh=1)=>{const u=dropOf(cur);return u&&carry>0?u*.85*carry/(4.6*apexOf(carry)*lh):0};
+const dropGain=(carry,lh=1)=>{if(isAt('volcano')&&!cur.putt&&carry>0)return steepGain(carry,lh);const u=dropOf(cur);return u&&carry>0?u*.85*carry/(4.6*apexOf(carry)*lh):0};
 /* urban days from the generator: from URBAN_FROM, about 1 day in 14 is played round a city (1 in 8 from ODDS_FROM). Only days whose pin is 120 m or more
    (a street needs room), and the day keeps its own pin, so the evening reminder's yardage is right with nothing to add.
    The city goes round all six in turn, and a city day never follows another. Some are trick holes (see trickDay) */
@@ -1733,7 +1752,7 @@ function holeSurf(x,y){const c=cur,P=c.pin;if(c.range)return'fairway';if(c.urban
 // the flight as points in metres [x, y, height], and the ball's speed as it lands (m/s)
 function flightOut(sb,a){const T=airT(sb.carry),du=1/120,P=[];for(let i=0;i<=120;i++){const[lx,ly,lz]=ball3(sb,i*du);P.push([...rot(lx,ly,a),lz])}
  if(cur.jets&&!cur.putt){const J=jetHit(P,T);if(J)return{P,T,...J}}
- const p1=P[120],p0=P[119],v=[(p1[0]-p0[0])/(du*T),(p1[1]-p0[1])/(du*T),(p1[2]-p0[2])/(du*T)-2*dropOf(cur)/T],hv=Math.hypot(v[0],v[1]),cap=.85*sb.carry/T;
+ const p1=P[120],p0=P[119],v=[(p1[0]-p0[0])/(du*T),(p1[1]-p0[1])/(du*T),(p1[2]-p0[2])/(du*T)-2*(isAt('volcano')?(cur.teeUp||0)-steepAt(p1[0],p1[1]):dropOf(cur))/T],hv=Math.hypot(v[0],v[1]),cap=.85*sb.carry/T;
  if(hv>cap){v[0]*=cap/hv;v[1]*=cap/hv} // curve changes the ball's direction, not how fast it's going
  return{P,T,v,pos:[p1[0],p1[1],0]}}
 /* the bounce and roll itself. P is the path so far (it's added to), v the ball's velocity, pos where it is, loft the flight height setting (-1 to 1).
@@ -1777,7 +1796,7 @@ const ball3=(s,t)=>{const x=(s.xm||1)*(s.curve*(1.35*t*t-.35*t)+s.drift*t*t),y=f
 let TREES=0,D3=false;
 // the land as a shaded 3D surface: a raised fairway and green, sand bunkers, a sunken pond and rolling sides. Same camera and scale as everything else
 const LAND3=`#version 300 es
-precision highp float;out vec4 o;uniform vec2 R,fw[49];uniform vec4 V,pA,pB,bk[8],top,z1,z2;uniform float camY,P,seed;uniform vec2 lA,lB;vec4 pond;vec2 lump;uniform float dog,isl;uniform vec3 hill;uniform vec4 yw;uniform vec2 gm;uniform float urb,cx;uniform vec2 gp,wat2;uniform float mid,sty;uniform vec4 wat,hb[6],cs[48],cq,rv[4],rh;uniform vec3 cb;
+precision highp float;out vec4 o;uniform vec2 R,fw[49];uniform vec4 V,pA,pB,bk[8],top,z1,z2;uniform float camY,P,seed;uniform vec2 lA,lB;vec4 pond;vec2 lump;uniform float dog,isl;uniform vec3 hill;uniform vec4 yw;uniform vec2 gm;uniform float urb,cx;uniform vec2 gp,wat2;uniform float mid,sty,shf;uniform vec4 wat,hb[6],cs[48],cq,rv[4],rh;uniform vec3 cb;
 // the coast: metres inland of the sea, metres inland of the beach or cliff, and how wide that strip is. Same as shoreAt()
 vec2 cT(int i){vec4 v=cs[i/2];return (i&1)==0?v.xy:v.zw;}
 vec3 shore(vec2 w){if(cb.z==0.)return vec3(99.);vec2 g=cb.xy+w.x*cq.xy+w.y*cq.zw;float u=clamp((g.y+90.)/6.,0.,94.999);int i=int(u);vec2 a=cT(i),b=cT(i+1),m=(b-a)/6.,v=mix(a,b,fract(u));vec2 d=v-cb.z*g.x,n=d*inversesqrt(1.+m*m);return vec3(mix(min(n,max(a,b)-cb.z*g.x),max(n,min(a,b)-cb.z*g.x),step(0.,d)),v.x-v.y);}
@@ -1788,7 +1807,7 @@ float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mi
 float lift(float y){if(urb>.5||mid>1.5)return 0.;float v=min(y,P+46.)-(P-34.),h=hill.y*smoothstep(14.,max(50.,P-40.),y);return h+(v<=0.?0.:v<14.?v*v/28.*.17:(v-7.)*.17);}
 vec2 row(float y){float u=clamp((y+40.)/(P+46.)*48.,0.,47.999);int i=int(u);return mix(fw[i],fw[i+1],fract(u));}
 float fairD(vec2 w){vec2 r=row(w.y);float yc=min(22.,P*.30)+10.;if(mid<.5&&w.y<yc){vec2 rc=row(yc),q=vec2(w.x-rc.x,w.y-yc),a=vec2(rc.y,10.);float k=length(q/a);return k<.01?-8.:k*(k-1.)/length(q/(a*a));}return max(abs(w.x-r.x)-r.y,w.y-P-3.);}
-float rockD(vec2 w){vec2 r=row(w.y);float e=min(length(w)-17.,max(abs(w.x-r.x)-max(r.y,8.)-16.+2.2*sin(w.y*.13+seed)+1.4*sin(w.y*.31+seed*2.),w.y-P-3.));for(int i=0;i<4;i++){float h=rh[i];if(h<=0.)break;vec2 q=w-rv[i].xy;float d=dot(q,rv[i].zw),l=q.x*rv[i].w-q.y*rv[i].z;e=max(e,min(min(h+1.6*sin(l*.21+h)-abs(d+1.8*sin(l*.11+h*3.)),50.-abs(l)),length(w)-4.));}return e;}
+float rockD(vec2 w){vec2 r=row(w.y);float e=min(length(w)-17.,max(abs(w.x-r.x)-max(r.y,8.)-shf+2.2*sin(w.y*.13+seed)+1.4*sin(w.y*.31+seed*2.),w.y-P-3.));for(int i=0;i<4;i++){float h=rh[i];if(h<=0.)break;vec2 q=w-rv[i].xy;float d=dot(q,rv[i].zw),l=q.x*rv[i].w-q.y*rv[i].z;e=max(e,min(min(h+1.6*sin(l*.21+h)-abs(d+1.8*sin(l*.11+h*3.)),50.-abs(l)),length(w)-4.));}return e;}
 vec4 hexC(vec2 w){vec2 s=vec2(3.4,5.88897),a=mod(w,s)-s*.5,b=mod(w-s*.5,s)-s*.5,g=dot(a,a)<dot(b,b)?a:b;return vec4(w-g,1.7-max(abs(g.x),abs(g.x)*.5+abs(g.y)*.8660254),0.);} // the middle of the column, and metres in from its side
 vec3 lavaC(vec2 w,float px){float k=clamp(1.5-px*.5,0.,1.),cr=mix(.5,n2(w*.42+seed),k)*.34+n2(w*.17+9.)*.36+n2(w*.055+seed)*.30;return mix(vec3(1.0,.82,.26),mix(vec3(.98,.38,.05),vec3(.24,.07,.05),smoothstep(.47,.62,cr)),smoothstep(.28,.44,cr));}
 float greenD(vec2 w){vec2 q=w-gp;float a=atan(q.y,q.x);return length(q)-14.*(1.+.05*sin(2.*a+seed)+.035*sin(3.*a+seed*2.));}
@@ -1830,7 +1849,10 @@ float cityR(float az,float i){float q=az*(i>1.5?30.:i>.5?21.:14.)+11.*i+seed,k=f
 void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=(p.y-V.x)/f,az=(p.x-R.x*.5)/f;bool zm=top.w>1.5;float ze=zm?z2.w:top.w;
  // zooming between the views: O + t*D is this pixel's line of sight. z1 = scale, 1/distance, the point looked at (y, z). z2 = cos and sin of the tilt, its place on screen, progress
  vec3 O=vec3(0.),D=vec3(0.,1.,0.);if(zm){vec2 q=vec2(p.x-R.x*.5,z2.z-p.y)/z1.x;O=vec3(q.x+cx,z1.z+q.y*z2.y,z1.w+q.y*z2.x);D=vec3(z1.y*q.x,z2.x+z1.y*q.y*z2.y,-z2.y+z1.y*q.y*z2.x);if(D.y>1e-4){m=-D.z/D.y;az=D.x/D.y;}else m=1.;}
- if(m<=.0006&&(zm||top.w<.5)){ // beyond the course: three soft ranges of hills, the middle one with a few fields
+ // land that climbs above the camera: follow the line of sight until it meets the ground
+ float uq=-1.;if(hill.y>9.&&m<=.02&&(zm||top.w<.5)){vec3 A=zm?O:vec3(cx,camY,CH),B=zm?D:vec3((p.x-R.x*.5)/f,1.,-m);float n=8.,q=n,st=(P+90.-A.y)/64.;
+  for(int i=0;i<64;i++){q+=st;vec3 g=A+q*B;g.xy=Wd(g.xy);if(g.y>P+46.)break;if(g.z<lift(g.y)+mound(g.xy)){float l=q-st,u=q;for(int k=0;k<8;k++){float e=(l+u)*.5;vec3 h=A+e*B;h.xy=Wd(h.xy);if(h.z<lift(h.y)+mound(h.xy))u=e;else l=e;}uq=u;break;}}}
+ if(uq<0.&&m<=.0006&&(zm||top.w<.5)){ // beyond the course: three soft ranges of hills, the middle one with a few fields
   float ya=atan(yw.y,yw.x);az-=abs(ya)<.75?yw.y:sign(ya)*(.6816+abs(ya)-.75);float e=-m;vec3 hz=urb>.5?vec3(.68,.78,.84):vec3(.46,.63,.70);
   float open=0.;if(cb.z!=0.){vec2 g=az*cq.xy+cq.zw;open=smoothstep(-.05,.05,cb.z*g.x-(g.y>0.?cT(95).x:cT(0).x)/2500.);} // out to sea the hills sink to a low far shore
   vec4 acc=vec4(0);for(int i=2;i>=0;i--){float fi=float(i),hh=(urb>.5?cityR(az,fi):ridge(az,fi))*(1.-open*(i==2?.86:1.)),cov=smoothstep(hh+.0013,hh-.0013,e);if(cov<=0.)continue;
@@ -1843,7 +1865,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
    c*=lit*vec3(1.05,1.,.93);c=mix(c,hz,i==2?.55:i==1?.24:.06);acc=mix(acc,vec4(c,1),cov);}
   if(sty>4.5)acc.rgb=vec3(.42,.24,.20)*(.25*acc.a+dot(acc.rgb,vec3(.3,.6,.1)));else if(sty>3.5)acc.rgb=vec3(.86,.86,.90)*(.02*acc.a+dot(acc.rgb,vec3(.3,.6,.1)));else if(sty>2.5&&urb<.5)acc.rgb=mix(acc.rgb,vec3(.93,.70,.46)*(.45*acc.a+dot(acc.rgb,vec3(.3,.6,.1))),.72);else if(sty>1.5&&urb<.5)acc.rgb=mix(acc.rgb,vec3(.74,.81,.89)*(.55*acc.a+dot(acc.rgb,vec3(.3,.6,.1))),.72);
   o=acc;return;}
- float d=0.,px,py;vec2 w;if(zm){
+ float d=0.,px,py;vec2 w;if(uq>0.){vec3 A=zm?O:vec3(cx,camY,CH),B=zm?D:vec3((p.x-R.x*.5)/f,1.,-m);w=Wd((A+uq*B).xy);d=zm?uq+V.w:uq;px=zm?(1.+z1.y*uq)/z1.x:d/f;py=px*3.;}else if(zm){
  float zt=lift(P+46.),a=(zt-O.z)/D.z,b=-O.z/D.z;for(int i=0;i<20;i++){float c=(a+b)*.5;if(O.z+c*D.z<lift(Wd(O.xy+c*D.xy).y))b=c;else a=c;}
  float t=(a+b)*.5,n=max(t+9./D.z,-1./max(z1.y,1e-4)+.55*(t+1./max(z1.y,1e-4))),st=(t-n)/18.,q=n;bool hit=false;for(int i=0;i<18;i++){q+=st;vec3 g=O+q*D;g.xy=Wd(g.xy);if(g.z<lift(g.y)+mound(g.xy)){hit=true;break;}}
  if(hit){float l=q-st,u=q;for(int i=0;i<7;i++){float c=(l+u)*.5;vec3 g=O+c*D;g.xy=Wd(g.xy);if(g.z<lift(g.y)+mound(g.xy))u=c;else l=c;}t=u;}
@@ -1904,7 +1926,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
   float sl3=face(w*vec2(.8,1.)+71.,3.4,0.,1.15);vec3 wc=tone(vec3(.150,.370,.500),vec3(.255,.520,.655),vec3(.400,.665,.780),sl3);
   if(sty>1.5&&sty<2.5)wc=mix(wc,vec3(.62,.83,.93),.72);wc*=mix(mix(.90,1.08,smoothstep(-1.,1.,q.y/r.y)),1.,ze);if(sty>4.5)wc=lavaC(w,px)*(.85+.2*sl3);
   c=mix(c,wc,E(pe,aw*.8));}
- if(sty>4.5){vec4 h=hexC(w);float e=rockD(h.xy),gi=isl>0.?length(w-vec2(0.,P)-gm)-isl:99.,far=smoothstep(P+28.,P+34.,w.y),dt=clamp(1.6-px*1.1-py*.12,0.,1.);
+ if(sty>4.5){vec4 h=hexC(w);float e=rockD(h.xy),gi=isl>0.?length(w-vec2(0.,P)-gm)-isl:99.,far=smoothstep(P+130.,P+160.,w.y),dt=clamp(1.6-px*1.1-py*.12,0.,1.);
   if(mid>1.5)e=-9.;
   float on=(1.-E(fd,aw))*(1.-E(td-1.8,aw))*(1.-E(gd-4.,aw))*(1.-E(bd,aw))*smoothstep(0.,1.,pd)*smoothstep(0.,1.,gi)*(1.-far);c=mix(c,tone(vec3(.33,.31,.33),vec3(.47,.45,.46),vec3(.62,.59,.58),sl2)*(.86+.28*n2(w*1.7)),E(bd,aw)*(1.-far));c+=vec3(.42,.13,.02)*exp(min(0.,rockD(w))*.5)*E(fd,aw)*(1.-far);
   vec3 rk=vec3(.235,.205,.225)*(.72+.75*h1(h.xy+seed));float sm=1.-smoothstep(.08,.24+px*.3,h.z);rk=mix(rk,mix(vec3(.06,.045,.05),vec3(1.,.42,.08),smoothstep(-9.,-1.,e)),sm*dt);rk+=vec3(.55,.17,.03)*exp(min(0.,rockD(w))*.32)*.7;
@@ -1918,12 +1940,12 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
  c=mix(c,sty>4.5?vec3(.52,.22,.12):sty>3.5?vec3(.34,.34,.37):vec3(.30,.46,.50),(1.-exp(-max(0.,d-70.)*.0021))*.62*(1.-ze));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);}`;
 let L3;
 const start3D=()=>{if(L3===undefined){L3=null;try{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2',{antialias:false,depth:false,preserveDrawingBuffer:true});if(gl){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,'#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1);}'],[gl.FRAGMENT_SHADER,LAND3]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
-  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));gl.useProgram(p);gl.bindVertexArray(gl.createVertexArray());cv.addEventListener('webglcontextlost',()=>{L3=null;land3Key='';setTimeout(()=>{L3=undefined},1500)});const u={};for(const n of['R','fw','V','pA','pB','lA','lB','bk','camY','P','seed','top','dog','isl','hill','z1','z2','yw','gm','urb','gp','cx','wat','wat2','mid','hb','sty','cs','cq','cb','rv','rh'])u[n]=gl.getUniformLocation(p,n);L3={cv,gl,u}}}catch(e){console.warn('3D land: '+(e.message||e));L3=null}}
+  gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));gl.useProgram(p);gl.bindVertexArray(gl.createVertexArray());cv.addEventListener('webglcontextlost',()=>{L3=null;land3Key='';setTimeout(()=>{L3=undefined},1500)});const u={};for(const n of['R','fw','V','pA','pB','lA','lB','bk','camY','P','seed','top','dog','isl','hill','z1','z2','yw','gm','urb','gp','cx','wat','wat2','mid','hb','sty','shf','cs','cq','cb','rv','rh'])u[n]=gl.getUniformLocation(p,n);L3={cv,gl,u}}}catch(e){console.warn('3D land: '+(e.message||e));L3=null}}
  return !!L3};
 function paintLand3(c,W,H,v){if(!start3D())return false;const{cv,gl,u}=L3,q=Math.min(v.fs?(flying||zooming()?1.5:2):flying&&!v.top?2:3,devicePixelRatio||1),w=Math.round(W*q),h=Math.round(H*q),key=[W,H,v.hz,v.camY.toFixed(3),v.pin,cur.wind[0],v.top||0,v.cam?[v.cam.S,v.cam.q,v.cam.th,v.cam.ty,v.cam.py]:0,yaw.toFixed(5),offOf(),cur.water2?1:0,greenMid(),cur.urban?cur.city+cur.shape.th:0,(v.cx||0).toFixed(2),v.CH.toFixed(3),cur.teeUp||0,cur.climb||0,(cur.fx||[]).join('+'),cur.lh?cur.lh.seed+'/'+cur.pin+(cur.putt||''):0,cur.style||'',cur.place||''].join();
  // standing still, the same picture is reused instead of being painted again
  if(key!==land3Key||cv.width!=w||cv.height!=h){land3Key=key;if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);const A=[];for(let i=0;i<=48;i++)A.push(...v.FW.at(-40+(v.pin+46)*i/48));const wt=cur.water;
-  gl.uniform2f(u.R,w,h);gl.uniform2fv(u.fw,A);gl.uniform4f(u.V,v.hz*q,v.f*q,v.CH,v.cam?v.cam.D0:0);{const m=v.cam;if(m){gl.uniform4f(u.z1,m.S*q,m.q,m.ty,m.tz+(cur.drop||0));gl.uniform4f(u.z2,Math.cos(m.th),Math.sin(m.th),m.py*q,m.e)}}{const t=v.cam?[0,0,1,2]:v.top||[0,0,1,0];gl.uniform4f(u.top,t[0],t[1],t[2]*q,t[3])}{const w2=cur.water2;[[u.pA,u.lA,wt],[u.pB,u.lB,w2]].forEach(([a,b,w])=>{gl.uniform4f(a,w?w.x:0,w?v.pin+w.y:0,w?w.rx:0,w?w.ry:0);gl.uniform2f(b,w&&w.ph!=null?1:0,w&&w.ph||0)})}gl.uniform1f(u.isl,wt&&wt.isl||0);gl.uniform3f(u.hill,cur.teeUp||0,cur.climb||0,has('bowl')?1:has('dome')?-1:0);{const B=bunkers().slice(0,8);while(B.length<8)B.push([0,0,0,0]);gl.uniform4fv(u.bk,B.flat())}{const C=cur.coast;gl.uniform3f(u.cb,C?C[0]:0,C?C[1]:0,C?cur.shore.side:0);if(C){gl.uniform4f(u.cq,...C.slice(2));gl.uniform4fv(u.cs,cur.shore.T.flat())}gl.uniform1f(u.sty,isAt('volcano')?5:isAt('moon')?4:has('snow')?2:has('desert')?3:cur.style=='links'?1:0)}{const V=isAt('volcano')&&!cur.putt?cur.rivers.slice(0,4):[];while(V.length<4)V.push([0,0,0,1,0]);gl.uniform4fv(u.rv,V.flatMap(v=>v.slice(0,4)));gl.uniform4f(u.rh,...V.map(v=>v[4]))}gl.uniform1f(u.dog,cur.bend!=null?1:0);gl.uniform1f(u.camY,v.camY);gl.uniform2f(u.gm,...greenMid());{const o=rad(offOf());gl.uniform4f(u.yw,Math.cos(yaw),Math.sin(yaw),Math.cos(o),Math.sin(o))}gl.uniform1f(u.mid,cur.putt?2:cur.lh&&cur.lh.lie!='tee'?1:0);if(cur.putt)gl.uniform4fv(u.hb,cur.humps.flat());gl.uniform1f(u.P,v.pin);gl.uniform1f(u.seed,landSeed());{const U=!!cur.urban,[gx,gy]=greenMid(),g=U?pinXY(cur):[gx,v.pin+gy];gl.uniform1f(u.urb,U?1:0);gl.uniform2f(u.gp,g[0],g[1]);gl.uniform1f(u.cx,v.cx||0);const Wt=U&&cur.wat;gl.uniform4f(u.wat,Wt?Wt.x:0,Wt?Wt.y:0,Wt?Wt.nx:0,Wt?Wt.ny:1);gl.uniform2f(u.wat2,Wt?Wt.hw:0,Wt&&Wt.deck?1:0)}gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
+  gl.uniform2f(u.R,w,h);gl.uniform2fv(u.fw,A);gl.uniform4f(u.V,v.hz*q,v.f*q,v.CH,v.cam?v.cam.D0:0);{const m=v.cam;if(m){gl.uniform4f(u.z1,m.S*q,m.q,m.ty,m.tz+(cur.drop||0));gl.uniform4f(u.z2,Math.cos(m.th),Math.sin(m.th),m.py*q,m.e)}}{const t=v.cam?[0,0,1,2]:v.top||[0,0,1,0];gl.uniform4f(u.top,t[0],t[1],t[2]*q,t[3])}{const w2=cur.water2;[[u.pA,u.lA,wt],[u.pB,u.lB,w2]].forEach(([a,b,w])=>{gl.uniform4f(a,w?w.x:0,w?v.pin+w.y:0,w?w.rx:0,w?w.ry:0);gl.uniform2f(b,w&&w.ph!=null?1:0,w&&w.ph||0)})}gl.uniform1f(u.isl,wt&&wt.isl||0);gl.uniform3f(u.hill,cur.teeUp||0,cur.climb||0,has('bowl')?1:has('dome')?-1:0);{const B=bunkers().slice(0,8);while(B.length<8)B.push([0,0,0,0]);gl.uniform4fv(u.bk,B.flat())}{const C=cur.coast;gl.uniform3f(u.cb,C?C[0]:0,C?C[1]:0,C?cur.shore.side:0);if(C){gl.uniform4f(u.cq,...C.slice(2));gl.uniform4fv(u.cs,cur.shore.T.flat())}gl.uniform1f(u.shf,cur.shelf||16);gl.uniform1f(u.sty,isAt('volcano')?5:isAt('moon')?4:has('snow')?2:has('desert')?3:cur.style=='links'?1:0)}{const V=isAt('volcano')&&!cur.putt?cur.rivers.slice(0,4):[];while(V.length<4)V.push([0,0,0,1,0]);gl.uniform4fv(u.rv,V.flatMap(v=>v.slice(0,4)));gl.uniform4f(u.rh,...V.map(v=>v[4]))}gl.uniform1f(u.dog,cur.bend!=null?1:0);gl.uniform1f(u.camY,v.camY);gl.uniform2f(u.gm,...greenMid());{const o=rad(offOf());gl.uniform4f(u.yw,Math.cos(yaw),Math.sin(yaw),Math.cos(o),Math.sin(o))}gl.uniform1f(u.mid,cur.putt?2:cur.lh&&cur.lh.lie!='tee'?1:0);if(cur.putt)gl.uniform4fv(u.hb,cur.humps.flat());gl.uniform1f(u.P,v.pin);gl.uniform1f(u.seed,landSeed());{const U=!!cur.urban,[gx,gy]=greenMid(),g=U?pinXY(cur):[gx,v.pin+gy];gl.uniform1f(u.urb,U?1:0);gl.uniform2f(u.gp,g[0],g[1]);gl.uniform1f(u.cx,v.cx||0);const Wt=U&&cur.wat;gl.uniform4f(u.wat,Wt?Wt.x:0,Wt?Wt.y:0,Wt?Wt.nx:0,Wt?Wt.ny:1);gl.uniform2f(u.wat2,Wt?Wt.hw:0,Wt&&Wt.deck?1:0)}gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
  c.drawImage(cv,0,0,W,H);return true}
 let land3Key='';
 // a small clubhouse and a few loose clumps of trees where the course meets the hills
@@ -2093,13 +2115,13 @@ function placeSky(c,W,hz,f,cam,camY,camX){if(hz<=0)return;const tm=performance.n
 // lava fountains: a glowing column of molten blobs, going up and falling back all the time. And bubbles in the lava round about
 const bubSpots=new WeakMap();
 function lavaShow(c,pr,tm,al){if(al<=0||!cur.jets||cur.putt)return;c.save();c.globalAlpha*=al;let B=bubSpots.get(cur);if(!B){B=[];for(let i=1;i<260&&B.length<26;i++){const x=((i*7919%997)/997-.5)*120,y=6+(i*104729%991)/991*(Math.min(cur.pin,260)+10);if(lavaAt(x,y)&&!lavaAt(x*.7,y))B.push([x,y,i%7/7])}bubSpots.set(cur,B)}
- for(const[x,y,o]of B){const l=(tm*.55+o*3)%1,v=pr(x,y,.1);if(!v||v[2]<1)continue;const r=v[2]*(.3+l*1.1);c.fillStyle=l<.75?'rgba(255,214,90,.85)':`rgba(255,240,170,${(.85*(1-l)*4).toFixed(2)})`;c.beginPath();c.ellipse(v[0],v[1],r,r*.5,0,0,7);c.fill()}
- for(const[x,y,h]of cur.jets.slice().sort((a,b)=>vw(b[0],b[1])[1]-vw(a[0],a[1])[1])){const v=pr(x,y),t=pr(x,y,h);if(!v||!t)continue;const m=v[2],H2=v[1]-t[1],g=c.createRadialGradient(v[0],v[1],1,v[0],v[1],m*9);g.addColorStop(0,'rgba(255,190,70,.75)');g.addColorStop(1,'rgba(255,90,20,0)');c.fillStyle=g;c.beginPath();c.ellipse(v[0],v[1],m*9,m*4,0,0,7);c.fill();
+ for(const[x,y,o]of B){const l=(tm*.55+o*3)%1,v=pr(x,y,.1+teeBank(x,y));if(!v||v[2]<1)continue;const r=v[2]*(.3+l*1.1);c.fillStyle=l<.75?'rgba(255,214,90,.85)':`rgba(255,240,170,${(.85*(1-l)*4).toFixed(2)})`;c.beginPath();c.ellipse(v[0],v[1],r,r*.5,0,0,7);c.fill()}
+ for(const[x,y,h]of cur.jets.slice().sort((a,b)=>vw(b[0],b[1])[1]-vw(a[0],a[1])[1])){const z=teeBank(x,y),v=pr(x,y,z),t=pr(x,y,z+h);if(!v||!t)continue;const m=v[2],H2=v[1]-t[1],g=c.createRadialGradient(v[0],v[1],1,v[0],v[1],m*9);g.addColorStop(0,'rgba(255,190,70,.75)');g.addColorStop(1,'rgba(255,90,20,0)');c.fillStyle=g;c.beginPath();c.ellipse(v[0],v[1],m*9,m*4,0,0,7);c.fill();
   const w=.9+.1*Math.sin(tm*5+x);for(const[a,col]of[[1.9,'rgba(214,58,14,.8)'],[1.15,'rgba(255,128,28,.9)'],[.5,'rgba(255,226,120,.95)']]){c.fillStyle=col;c.beginPath();c.moveTo(v[0]-a*m,v[1]);c.quadraticCurveTo(v[0]-a*m*.35,v[1]-H2*.5,v[0]-a*m*.55,v[1]-H2*w*.86);c.quadraticCurveTo(v[0],v[1]-H2*w*1.02,v[0]+a*m*.55,v[1]-H2*w*.86);c.quadraticCurveTo(v[0]+a*m*.35,v[1]-H2*.5,v[0]+a*m,v[1]);c.closePath();c.fill()}
   for(let i=0;i<22;i++){const l=(tm*.6+(i*7919%97)/97)%1,sd=((i*104729%89)/89-.5)*2,px=v[0]+sd*l*JET_R*1.5*m,py=v[1]-H2*(l<.45?l/.45:1-((l-.45)/.55)**2)*(.75+.3*((i*31)%10)/10);c.fillStyle=i%3?'#ff8a24':'#ffd65c';c.beginPath();c.arc(px,py,Math.max(1,m*(.55-l*.28)),0,7);c.fill()}}
  c.restore()}
 // a rock: a clump of basalt columns, tallest at the back, lit from the left
-function spireShow(c,pr,al){if(al<=0||!cur.spires||cur.putt)return;c.save();const dp=q=>vw(q[0],q[1])[1];for(const[x,y,r,h]of cur.spires.slice().sort((a,b)=>dp(b)-dp(a))){const v=pr(x,y),t=pr(x,y,h);if(!v||!t||v[2]<.8)continue;const m=v[2]*r,H2=v[1]-t[1];c.globalAlpha=al*(v[2]>26?.35:1);
+function spireShow(c,pr,al){if(al<=0||!cur.spires||cur.putt)return;c.save();const dp=q=>vw(q[0],q[1])[1];for(const[x,y,r,h]of cur.spires.slice().sort((a,b)=>dp(b)-dp(a))){const z=teeBank(x,y),v=pr(x,y,z),t=pr(x,y,z+h);if(!v||!t||v[2]<.8)continue;const m=v[2]*r,H2=v[1]-t[1];c.globalAlpha=al*(v[2]>26?.35:1);
   c.fillStyle='rgba(10,5,8,.4)';c.beginPath();c.ellipse(v[0]+m*.5,v[1]+m*.05,m*1.6,m*.42,0,0,7);c.fill();
   for(const[o,k,w,d]of[[.05,1,.46,-.12],[-.5,.74,.42,0],[.52,.62,.44,.02],[-.12,.46,.4,.14],[.86,.3,.3,.12],[-.88,.34,.3,.1]]){const X=v[0]+o*m,Y=v[1]+d*m,W2=w*m,T=Y-H2*k,e=W2*.3;c.beginPath();
    for(const[a,b,col]of[[-1,-.4,'#6d5a60'],[-.4,.45,'#4a3c43'],[.45,1,'#2c2329']]){const f=q=>Math.abs(q)==1?0:e*.6;c.fillStyle=col;c.beginPath();c.moveTo(X+a*W2,Y+f(a));c.lineTo(X+b*W2,Y+f(b));c.lineTo(X+b*W2,T+f(b));c.lineTo(X+a*W2,T+f(a));c.closePath();c.fill()}
