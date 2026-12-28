@@ -17,8 +17,10 @@
     const r = cv.getBoundingClientRect(), dp = Math.min(2.5, devicePixelRatio || 1), w = Math.round(r.width * dp), h = Math.round(r.height * dp); if (!r.width) return null;
     if (cv.width != w || cv.height != h) { cv.width = w; cv.height = h; } const x = cv.getContext('2d'); x.setTransform(dp, 0, 0, dp, 0, 0); x.clearRect(0, 0, r.width, r.height); x.lineCap = x.lineJoin = 'round'; return [x, r.width, r.height];
   }
+  // the small one on the Daily screen rests while something else covers it
+  const covered = () => document.hidden || document.body.classList.contains('vb') || document.body.classList.contains('vw') || !!document.getElementById('pv');
   // calls frame(ms since the last one) until it's stopped or the canvas leaves the page
-  function run(cv, frame) { let raf = 0, last = 0, dead = false; const go = n => { if (dead || !cv.isConnected) return; const dt = Math.min(50, n - (last || n)); last = n; frame(dt); raf = requestAnimationFrame(go); }; frame(0); raf = requestAnimationFrame(go); return () => { dead = true; cancelAnimationFrame(raf); }; }
+  function run(cv, frame, small) { let raf = 0, last = 0, dead = false; const go = n => { if (dead || !cv.isConnected) return; const dt = Math.min(50, n - (last || n)); last = n; if (!small || !covered()) frame(dt); raf = requestAnimationFrame(go); }; frame(0); raf = requestAnimationFrame(go); return () => { dead = true; cancelAnimationFrame(raf); }; }
 
   /* ---------- the golfer ---------- */
   const G = () => root.SwingGuide, B0 = .8, TOP = 1.93, D0 = 2.04, HIT = 2.38, END = 2.95;
@@ -75,12 +77,12 @@
       scene(x, W, H); stage(x, W, H, hand, 1, null, size); turf(x, pr);
       if (ghost && best) best.forEach(([n, L]) => path(x, pr, L.map(v => v.p), 'rgba(255,255,255,.75)', 2, [2, 7]));
       parts(x, r.parts);
-      const now = t < tTop ? 0 : t < tI ? 1 : 2; mine.forEach(([n, L], i) => { if (i > now) return; const Q = L.filter(v => v.t <= t).map(v => v.p); if (i == now) Q.push(P.tip); x.globalAlpha = i == now || now == 2 && i == 1 ? 1 : .3; path(x, pr, Q, COL[n], i == now ? 5 : 3.4); }); x.globalAlpha = 1;
+      const now = t < tTop ? 0 : t < tI ? 1 : 2; mine.forEach(([n, L], i) => { if (i > now) return; const Q = L.filter(v => v.t <= t).map(v => v.p); if (i == now) Q.push(P.tip); x.globalAlpha = i == now || now == 2 && i == 1 ? 1 : .3; path(x, pr, Q, COL[n], (i == now ? 5 : 3.4) * (o.small ? 1.7 : 1)); }); x.globalAlpha = 1;
       // the ball waits, then goes
       const g = c < T3 ? 0 : (c - T3) / 1000; if (g < 2.6) { const d = g * 620, q = pr([BALL[0] + d * Math.cos(st), BALL[1] + g * 190, BALL[2] + d * Math.sin(st)]); if (g) path(x, pr, [BALL, [BALL[0] + d * Math.cos(st), BALL[1] + g * 190, BALL[2] + d * Math.sin(st)]], 'rgba(255,255,255,.4)', 2); x.fillStyle = '#fff'; x.beginPath(); x.arc(q[0], q[1], 4.6, 0, 7); x.fill(); }
       x.restore(); if (o.onTime) o.onTime(c / TL, phase());
     }
-    const stop = run(cv, frame), set = v => { on = v; if (o.onPlay) o.onPlay(on); };
+    const stop = run(cv, frame, o.small), set = v => { on = v; if (o.onPlay) o.onPlay(on); };
     cv.onpointerdown = e => { dg = [e.clientX, yaw]; mv = 0; try { cv.setPointerCapture(e.pointerId); } catch (_) {} };
     cv.onpointermove = e => { if (!dg) return; mv = Math.max(mv, Math.abs(e.clientX - dg[0])); yaw = want = dg[1] + (e.clientX - dg[0]) * .6 * hand; };
     cv.onpointerup = () => { if (dg && mv < 6) set(!on); dg = null; }; cv.onpointercancel = () => { dg = null; };
@@ -95,7 +97,8 @@
     const say = (x, W, s, X, Y, col, al) => { x.font = '800 15px Archivo, sans-serif'; x.textAlign = al; const w = x.measureText(s).width; X = al == 'left' ? Math.min(X, W - w - 12) : al == 'right' ? Math.max(X, w + 12) : cl(X, w / 2 + 10, W - w / 2 - 10); x.lineWidth = 5; x.strokeStyle = '#0e2a1b'; x.strokeText(s, X, Y); x.fillStyle = col; x.fillText(s, X, Y); };
     function frame(dt) {
       if (!still()) c = (c + dt) % ALL; const F = fit(cv); if (!F) return; const [x, W, H] = F, bx = W / 2, by = H * .7, R = Math.min(H * .5, W * .56);
-      const g = x.createRadialGradient(bx, by, 0, bx, by, Math.max(W, H) * .66); g.addColorStop(0, '#24784a'); g.addColorStop(1, '#24784a00'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      if (o.small) { x.translate(bx, by); x.scale(.72, .72); x.translate(-bx, -by); }
+      const g = x.createRadialGradient(bx, by, 0, bx, by, Math.max(W, H) * .66); g.addColorStop(0, '#24784a'); g.addColorStop(1, '#24784a00'); x.fillStyle = g; if (!o.small) x.fillRect(0, 0, W, H);
       const at = (a, l) => [bx + Math.sin(a) * l, by - Math.cos(a) * l], ln = (a, b, col, w, da) => { x.strokeStyle = col; x.lineWidth = w; x.setLineDash(da || []); x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); x.setLineDash([]); };
       const arrow = (a, l, col) => { const q = at(a, l), an = a - Math.PI / 2; ln(at(a, 0), at(a, l - 6), col, 6); x.fillStyle = col; x.beginPath(); x.moveTo(q[0] + 9 * Math.cos(an), q[1] + 9 * Math.sin(an)); x.lineTo(q[0] - 12 * Math.cos(an - .7), q[1] - 12 * Math.sin(an - .7)); x.lineTo(q[0] - 12 * Math.cos(an + .7), q[1] - 12 * Math.sin(an + .7)); x.fill(); };
       // the line to the target
@@ -109,12 +112,12 @@
       if (hit) { ln([bx - 34, by - N], [bx + 34, by - N], 'rgba(255,255,255,.75)', 2, [3, 5]); } // square, to compare
       x.fillStyle = '#dfe7e1'; x.beginPath(); [[-30, N], [32, N], [36, N - 26], [-22, N - 17]].forEach(([a, b], i) => { const v = q(a * hs, b); i ? x.lineTo(...v) : x.moveTo(...v); }); x.fill(); x.strokeStyle = '#9fb3a6'; x.lineWidth = 5; x.beginPath(); x.moveTo(...q(-25 * hs, N - 9)); x.lineTo(...q(-52 * hs, N - 16)); x.stroke(); ln(q(-30 * hs, N), q(32 * hs, N), '#ff4250', 6); x.globalAlpha = 1;
       // what it did to the ball
-      if (hit) { x.globalAlpha = k; arrow(pA, R * .6 * k + 4, '#ffd23f'); arrow(fA, R * .4 * k + 4, '#ff6b76'); if (e > 200) { const apart = Math.abs(pA - fA) > .28, P = at(pA, R * .6 + 22), Q = at(fA, R * .4), sd = fA >= pA ? 1 : -1; say(x, W, 'Path', P[0] + (apart ? 0 : -sd * 30), P[1] + 5, '#ffd23f', 'center'); say(x, W, 'Face', Q[0] + sd * 15, Q[1] + 4, '#ff6b76', sd > 0 ? 'left' : 'right'); } x.globalAlpha = 1; }
+      if (hit) { x.globalAlpha = k; arrow(pA, R * .6 * k + 4, '#ffd23f'); arrow(fA, R * .4 * k + 4, '#ff6b76'); if (e > 200 && !o.small) { const apart = Math.abs(pA - fA) > .28, P = at(pA, R * .6 + 22), Q = at(fA, R * .4), sd = fA >= pA ? 1 : -1; say(x, W, 'Path', P[0] + (apart ? 0 : -sd * 30), P[1] + 5, '#ffd23f', 'center'); say(x, W, 'Face', Q[0] + sd * 15, Q[1] + 4, '#ff6b76', sd > 0 ? 'left' : 'right'); } x.globalAlpha = 1; }
       const ex = bx + cl(o.x * W * .011, -W * .4, W * .4), mx = bx + cl(o.s * W * .011 * 1.15, -W * .42, W * .42), B = v => { const a = 1 - v; return [a * a * bx + 2 * a * v * mx + v * v * ex, a * a * by + 2 * a * v * (by + ty) / 2 + v * v * ty]; };
       if (fl) { x.strokeStyle = '#fff'; x.lineWidth = 4.5; x.beginPath(); for (let i = 0; i <= 40; i++) { const v = B(fl * i / 40); i ? x.lineTo(...v) : x.moveTo(...v); } x.stroke(); }
       const b = fl ? B(fl) : [bx, by]; x.fillStyle = '#fff'; x.beginPath(); x.arc(b[0], b[1], 9 - 2 * fl + 5 * Math.sin(Math.PI * fl), 0, 7); x.fill();
     }
-    return { stop: run(cv, frame) };
+    return { stop: run(cv, frame, o.small) };
   }
 
   /* ---------- how fast, and when ---------- */
