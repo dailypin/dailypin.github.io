@@ -837,10 +837,14 @@ GEN.style0=[['cliff',.19],['beach',.17],['links',.19]]; // up to 1 January 2027:
 GEN.style=[['cliff',.15],['beach',.30],['links',.21]]; // from ODDS_FROM. A beach on a short hole becomes a clifftop, so there are more of those than it looks
 /* a day someone wants to choose: {'2027-01-01':{style:'cliff'}} or {wild:['snow','bowl']} or {hill:'down'} or {storm:150} (mph) or {place:'moon'} (or 'volcano'). Everything else about the day still comes from
    the generator, and it needs no other code. Old entries can just be deleted */
-const PICKS={'2026-12-28':{style:'cliff'},'2026-12-30':{style:'beach'},'2027-01-01':{storm:120}};
+const PICKS={'2026-12-28':{style:'cliff'},'2026-12-30':{style:'beach'}};
 // when a new rule starts, so that nobody's hole changes halfway through a day. Holes that aren't a day's hole always get the newest rules
 const since=(seed,day)=>seed.length!=10||seed>=day;
-const ODDS_FROM='2027-01-02'; // the day parkland got rarer, and beaches, cities, the moon, the volcano and the giant trees more common
+/* new things are tried out in the tester modes and 1v1s first. To let one into the daily hole, give it the first day it can turn up: a day that hasn't started yet.
+   DAILY_PLACES_FROM: the moon and the volcano (the daily-reminder function then needs the pins of the moon days, which are twice as long).
+   DAILY_SKIM: true lets a low driver skim along the road on the daily city holes */
+const NOT_YET='9999-12-31',DAILY_STORMS_FROM=NOT_YET,DAILY_PLACES_FROM=NOT_YET,DAILY_SKIM=false;
+const ODDS_FROM=NOT_YET; // the day parkland got rarer, and beaches, cities, the moon, the volcano and the giant trees more common
 function addStyle(c,seed){if(c.bend==null||(PICKS[seed]||{}).place||c.urban||c.water&&c.water.feat)return c;const r=rngFrom('style-'+seed);let k=pick(r,since(seed,ODDS_FROM)?GEN.style:GEN.style0);k=(PICKS[seed]||{}).style||k||(seed[0]=='o'?['cliff','beach','links',null][Math.floor(r()*4)]:null);if(!k)return c; // Odd bag ('o' seeds) gets the new kinds more often
 if(k=='beach'&&c.pin<115)k='cliff'; // a short hole has no room for a beach
  const sp=Math.hypot(...c.wind),q=k=='links'?Math.min(1.3,Math.max(1,10/sp)):Math.min(1,7/sp);c.wind=c.wind.map(w=>w*q); // links are windier, and a gale never blows on the coast
@@ -904,9 +908,6 @@ const PLACES={moon:{name:'Moon golf',hint:'Clubs go twice as far. Stay out of th
  volcano:{name:'Volcano',hint:'The floor is lava. Carry the rivers and miss the rocks. '}},PLACE_P={moon:.17,volcano:.15}; // 'place28-' below is the shuffle that spreads these days best over early 2027. the chances on a day that could be one.
 const isAt=(k,c=cur)=>!!c&&c.place==k,wetW=c=>isAt('volcano',c||cur)?'lava':isAt('moon',c||cur)?'crater':'water',wetIn=c=>'In the '+wetW(c);
 const moonBag=L=>L.map(([n,d])=>[n,+(d*(1+Math.min(1,d/60))).toFixed(1)]),MOON_FX=['bowl','pots','ring','bucket'],MOON_RUN=12; // MOON_RUN: about how far a shot runs on after landing, for the caddie
-/* the moon and the volcano are only in 1v1s and the tester modes for now. To let them into the daily, set this to the first day they can turn up (a day that hasn't started),
-   and give the daily-reminder function the pins of the moon days, which are twice as long */
-const DAILY_PLACES_FROM='9999-12-31';
 function addPlace(c,seed,force){const u=rngFrom('place28-'+seed)(),k=force||(PICKS[seed]||{}).place||(seed[0]=='o'?null:u<PLACE_P.moon?'moon':u<PLACE_P.moon+PLACE_P.volcano?'volcano':null);
  if(!k||c.urban||c.leg||c.style||c.storm||k!='volcano'&&c.pin<90)return c;const r=rngFrom(k+'-'+seed);c.place=k;c.corr=false;delete c.water2;
  if(k=='moon'){c.pin*=2;c.wind=solarWind(r);c.bag=moonBag(CLUBS);c.fx=(c.fx||[]).filter(x=>MOON_FX.includes(x));
@@ -930,7 +931,7 @@ function addStorm(c,seed,force){const r=rngFrom('storm-'+seed),P0=(PICKS[seed]||
  const S=stormWind(r,playsLike(c),P0);if(S){Object.assign(c,S);c.fx=(c.fx||[]).filter(k=>!['oak','gate','wall','dome'].includes(k))}return c}
 const stormHint=c=>{if(!c.storm)return'';const x=c.wind[1],y=c.wind[0];return(c.go?`You can reach the green from here! Aim ${Math.abs(x)<4?'straight at it':'a little '+(x>0?'left':'right')}. `:Math.abs(x)>8?`Aim well ${x>0?'left':'right'} and let the wind bring it back. `:y>0?'The wind is right behind you, so take a lot less club. ':'The wind is in your face, so take a lot more club, and keep it low. ')};
 // force: true = a storm, 'moon' or 'volcano' = that place (tester modes)
-const dress=(c,seed,force)=>{c=addFlag(addAngle(genHole(c,seed)),seed);if(since(seed,'2026-12-28'))addStyle(c,seed);if(since(seed,'2026-12-29'))addWild(c,seed);if(since(seed,'2026-12-30'))addStorm(c,seed,force===true);if(since(seed,DAILY_PLACES_FROM))addPlace(c,seed,force===true?null:force);return c};
+const dress=(c,seed,force)=>{c=addFlag(addAngle(genHole(c,seed)),seed);if(since(seed,'2026-12-28'))addStyle(c,seed);if(since(seed,'2026-12-29'))addWild(c,seed);if(since(seed,DAILY_STORMS_FROM))addStorm(c,seed,force===true);if(since(seed,DAILY_PLACES_FROM))addPlace(c,seed,force===true?null:force);return c};
 /* wild features, from 29 Dec 2026. A hole can have one from each group, each with its own chance (p). ok says what it can't be mixed with,
    given h = {style, len, water, isl (water round the green), leg, city, long (a whole hole), month}, and cost is how hard it makes the hole.
    They're added last, so changing one never changes the rest of the hole. To add another: a line here, and whatever draws it */
@@ -1777,7 +1778,7 @@ function flightOut(sb,a){const T=airT(sb.carry),du=1/120,P=[];for(let i=0;i<=120
 function bounceRoll(P,v,pos,loft,o){const dt=1/30,MN=isAt('moon'),g=MN?3.2:9.8,EB=MN?1.6:1,L=pos.slice(),sp=o.spin||0,dl=Math.hypot(v[0],v[1])||1,D=[v[0]/dl,v[1]/dl],
   // how much spin bites: steeper landings (high shots, short clubs) and slower ones grip more. Arcade-strong, so even a driver checks a little
   ang=Math.atan2(-v[2],dl)*180/Math.PI,spd=Math.hypot(dl,v[2]),cf=Math.max(.2,Math.min(1.35,(.35+(ang-30)*.034)*Math.max(.5,Math.min(1.2,1.4-spd/45))*1.3));
- let first=true,fr=1,bounces=0,walls=0,water=false,fell=false,n=0,stop=null;const sk=o.skim=cur.urban&&o.surf(pos[0],pos[1])=='street'?skimOf(ang,spd,sp):0,mix=(a,b)=>a+(b-a)*sk,st=sk?4:2; // st: a long skim keeps fewer points, so it still fits in a replay
+ let first=true,fr=1,bounces=0,walls=0,water=false,fell=false,n=0,stop=null;const sk=o.skim=cur.urban&&(DAILY_SKIM||cur.lh||mode)&&o.surf(pos[0],pos[1])=='street'?skimOf(ang,spd,sp):0,mix=(a,b)=>a+(b-a)*sk,st=sk?4:2; // st: a long skim keeps fewer points, so it still fits in a replay
  for(let t=0;t<(sk?40:15);t+=dt){v[2]-=g*dt;const q=[pos[0]+v[0]*dt,pos[1]+v[1]*dt,pos[2]+v[2]*dt];
   {const hit=o.wall&&o.wall(pos,q,v,dt);if(hit=='stop')break;if(hit=='roof'){if(++n%st==0)P.push(pos.slice());continue}if(hit){if(hit!='kerb')walls++;continue}}
   if(o.stop&&(stop=o.stop(pos,q,P))){pos=stop.rest;break}
