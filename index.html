@@ -825,18 +825,8 @@ const GEN={ // chances, in order. Change a number here to make a feature rarer o
  bendSD:.45, // how bendy: about 20% straight, 40% gentle, 30% dogleg, 10% sharp
  cap:3.5}; // the most difficulty one hole can have (see cost below)
 // a hole without special water (an island green, creek and so on) can be one of the STYLES instead of parkland
-GEN.style0=[['cliff',.19],['beach',.17],['links',.19]]; // up to 1 January 2027: the rest (45%) stayed parkland
-GEN.style=[['cliff',.15],['beach',.30],['links',.21]]; // from ODDS_FROM. A beach on a short hole becomes a clifftop, so there are more of those than it looks
-/* a day someone wants to choose: {'2027-01-01':{style:'cliff'}} or {wild:['snow','bowl']} or {hill:'down'} or {storm:150} (mph) or {place:'moon'} (or 'volcano'). Everything else about the day still comes from
-   the generator, and it needs no other code. Old entries can just be deleted */
-const PICKS={'2026-12-28':{style:'cliff'},'2026-12-30':{style:'beach'},'2027-01-01':{storm:120}};
-// when a new rule starts, so that nobody's hole changes halfway through a day. Holes that aren't a day's hole always get the newest rules
-const since=(seed,day)=>seed.length!=10||seed>=day;
-/* new things are tried out in the tester modes and 1v1s first. To let one into the daily hole, give it the first day it can turn up: a day that hasn't started yet.
-   DAILY_PLACES_FROM: the moon and the volcano (the daily-reminder function then needs the pins of the moon days, which are twice as long) */
-const NOT_YET='9999-12-31',DAILY_STORMS_FROM='2027-01-01',DAILY_PLACES_FROM=NOT_YET;
-const ODDS_FROM='2027-01-02'; // the day parkland got rarer, and beaches, cities, the moon, the volcano and the giant trees more common
-function addStyle(c,seed){if(c.bend==null||(PICKS[seed]||{}).place||c.urban||c.water&&c.water.feat)return c;const r=rngFrom('style-'+seed);let k=pick(r,since(seed,ODDS_FROM)?GEN.style:GEN.style0);k=(PICKS[seed]||{}).style||k||(seed[0]=='o'?['cliff','beach','links',null][Math.floor(r()*4)]:null);if(!k)return c; // Odd bag ('o' seeds) gets the new kinds more often
+GEN.style=[['cliff',.15],['beach',.30],['links',.21]]; // the rest stay parkland. A beach on a short hole becomes a clifftop, so there are more of those than it looks
+function addStyle(c,seed,force){if(c.bend==null||c.urban||c.water&&c.water.feat)return c;const r=rngFrom('style-'+seed);let k=pick(r,GEN.style);k=force||k||(seed[0]=='o'?['cliff','beach','links',null][Math.floor(r()*4)]:null);if(!k)return c; // Odd bag ('o' seeds) gets the new kinds more often
 if(k=='beach'&&c.pin<115)k='cliff'; // a short hole has no room for a beach
  const sp=Math.hypot(...c.wind),q=k=='links'?Math.min(1.3,Math.max(1,10/sp)):Math.min(1,7/sp);c.wind=c.wind.map(w=>w*q); // links are windier, and a gale never blows on the coast
  c.style=k;c.water=null;delete c.water2;c.corr=false;if(k=='links'&&r()<.4)return c; // some links are inland
@@ -888,7 +878,7 @@ function stormBest(c,need,base=0){let b=null;const tx=Math.sin(rad(base))*need,t
  return b}
 // how strong, and which way ([along the line to the flag, across it]). len = metres to the flag on a one-shot hole: only a wind you can still reach it in.
 // On a longer hole it mostly blows towards the green, hard enough to have a go at it in one
-function stormWind(r,len,mph){const u=r(),v=r(),go=!len&&r()<.75,sp=(typeof mph=='number'?mph:go?95+v*45:u<.35?50+v*24:u<.75?74+v*46:120+v*30)/2.237;
+function stormWind(r,len){const u=r(),v=r(),go=!len&&r()<.75,sp=(go?95+v*45:u<.35?50+v*24:u<.75?74+v*46:120+v*30)/2.237;
  for(let i=0;i<12;i++){const a=go?(r()*2-1)*.35:r()*6.2832,w=[sp*Math.cos(a),sp*Math.sin(a)];if(!len||stormBest({wind:w},len).m<9)return{wind:w,storm:STORMS.find(x=>sp*2.237>=x[0]-.01)[1]}}return null}
 /* other worlds. A place takes over the whole hole: how it looks, and on the moon how the ball flies. They're set last of all (addPlace, or placeHole for a
    whole hole), so they never change how the rest of a hole is made.
@@ -899,7 +889,7 @@ const PLACES={moon:{name:'Moon golf',hint:'Clubs go twice as far. Stay out of th
  volcano:{name:'Volcano',hint:'The floor is lava. Carry the rivers and miss the rocks. '}},PLACE_P={moon:.17,volcano:.15}; // 'place28-' below is the shuffle that spreads these days best over early 2027. the chances on a day that could be one.
 const isAt=(k,c=cur)=>!!c&&c.place==k,wetW=c=>isAt('volcano',c||cur)?'lava':isAt('moon',c||cur)?'crater':'water',wetIn=c=>'In the '+wetW(c);
 const moonBag=L=>L.map(([n,d])=>[n,+(d*(1+Math.min(1,d/60))).toFixed(1)]),MOON_FX=['bowl','pots','ring','bucket'],MOON_RUN=12; // MOON_RUN: about how far a shot runs on after landing, for the caddie
-function addPlace(c,seed,force){const u=rngFrom('place28-'+seed)(),k=force||(PICKS[seed]||{}).place||(seed[0]=='o'?null:u<PLACE_P.moon?'moon':u<PLACE_P.moon+PLACE_P.volcano?'volcano':null);
+function addPlace(c,seed,force){const u=rngFrom('place28-'+seed)(),k=force||(seed[0]=='o'?null:u<PLACE_P.moon?'moon':u<PLACE_P.moon+PLACE_P.volcano?'volcano':null);
  if(!k||c.urban||c.leg||c.style||c.storm||k!='volcano'&&c.pin<90)return c;const r=rngFrom(k+'-'+seed);c.place=k;c.corr=false;delete c.water2;
  if(k=='moon'){c.pin*=2;c.wind=solarWind(r);c.bag=moonBag(CLUBS);c.fx=(c.fx||[]).filter(x=>MOON_FX.includes(x));
    // a deep crater in front of the green or beside it, and another on the way
@@ -918,12 +908,13 @@ function placeHole(H,k,r){H.place=k;
  H.fx=H.fx.filter(x=>(k=='moon'?MOON_FX:['bowl','bucket']).includes(x));if(k=='moon'){H.wind=solarWind(r);H.woods=[];longMoon(H,r)}
  else{const off=(q,g)=>Math.hypot(q[0]-H.pin[0],q[1]-H.pin[1])>g;delete H.climb;delete H.teeUp;{const k=r(),b=H.par>3;if(k<(b?.6:.42))H.climb=Math.round(10+r()*5);if(k>(b?.4:.42)&&k<.86)H.teeUp=Math.round(9+r()*5)}H.shelf=10;if(H.par==3)H.wind=H.wind.map(v=>v*1.5);H.ponds=[[...H.pin,36,16]];H.sand=H.sand.filter(b=>off(b,44+b[2]));H.woods=[];longVolcano(H,r)}return H}
 // a one-shot hole: not in a city, on an island green or between trees, where there'd be no way to play the wind. force: always, for the tester mode
-function addStorm(c,seed,force){const r=rngFrom('storm-'+seed),P0=(PICKS[seed]||{}).storm,on=r()<STORM_P.day;if(!force&&!P0&&(!on||seed[0]=='o')||c.urban||c.leg||c.corr||c.water&&c.water.isl)return c;
- const S=stormWind(r,playsLike(c),P0);if(S){Object.assign(c,S);c.fx=(c.fx||[]).filter(k=>!['oak','gate','wall','dome'].includes(k))}return c}
+function addStorm(c,seed,force){const r=rngFrom('storm-'+seed),on=r()<STORM_P.day;if(!force&&(!on||seed[0]=='o')||c.urban||c.leg||c.corr||c.water&&c.water.isl)return c;
+ const S=stormWind(r,playsLike(c));if(S){Object.assign(c,S);c.fx=(c.fx||[]).filter(k=>!['oak','gate','wall','dome'].includes(k))}return c}
 const stormHint=c=>{if(!c.storm)return'';const x=c.wind[1],y=c.wind[0];return(c.go?`You can reach the green from here! Aim ${Math.abs(x)<4?'straight at it':'a little '+(x>0?'left':'right')}. `:Math.abs(x)>8?`Aim well ${x>0?'left':'right'} and let the wind bring it back. `:y>0?'The wind is right behind you, so take a lot less club. ':'The wind is in your face, so take a lot more club, and keep it low. ')};
 // force: true = a storm, 'moon' or 'volcano' = that place (tester modes)
-const dress=(c,seed,force)=>{c=addFlag(addAngle(genHole(c,seed)),seed);if(since(seed,'2026-12-28'))addStyle(c,seed);if(since(seed,'2026-12-29'))addWild(c,seed);if(since(seed,DAILY_STORMS_FROM))addStorm(c,seed,force===true);if(since(seed,DAILY_PLACES_FROM))addPlace(c,seed,force===true?null:force);return c};
-/* wild features, from 29 Dec 2026. A hole can have one from each group, each with its own chance (p). ok says what it can't be mixed with,
+const OLD_DAY='2026-12-28'; // that day's hole was already being played when this generator went live. This and its use in dress() can go once the day is over
+const dress=(c,seed,force)=>{c=addFlag(addAngle(genHole(c,seed)),seed);if(seed==OLD_DAY)return addStyle(c,seed,'cliff')||c;addStyle(c,seed);addWild(c,seed);addStorm(c,seed,force===true);addPlace(c,seed,force===true?null:force);return c};
+/* wild features. A hole can have one from each group, each with its own chance (p). ok says what it can't be mixed with,
    given h = {style, len, water, isl (water round the green), leg, city, long (a whole hole), month}, and cost is how hard it makes the hole.
    They're added last, so changing one never changes the rest of the hole. To add another: a line here, and whatever draws it */
 const FX={
@@ -940,22 +931,22 @@ const FX={
 const HILLS={down:.24,up:.36}; // the chances of downhill (4 to 10 m) and uphill (3 to 7 m, which often can't fit, so its chance is higher)
 const FX_CAP=3; // the most difficulty the features can add between them
 const has=(k,c=cur)=>!!(c&&c.fx&&c.fx.includes(k));
-// which features a hole gets. want = one it has to have if it can (hand-picked days)
+// which features a hole gets
 // (h.harbour = the water is a harbour, too big to freeze)
-function rollFX(r,h,want=[]){const G={},hr=r(),q=r();for(const k in FX){const f=FX[k];(G[f.g]=G[f.g]||[]).push([k,h.v2&&f.p2||f.p])} // p2: the chance on newer holes (h.v2)
- let L=[];for(const g in G){const u=pick(r,G[g]),w=G[g].map(x=>x[0]).find(k=>want.includes(k)),k=w||u;if(k&&FX[k].ok(h))L.push(k)}
+function rollFX(r,h){const G={},hr=r(),q=r();for(const k in FX){const f=FX[k];(G[f.g]=G[f.g]||[]).push([k,h.v2&&f.p2||f.p])} // p2: the chance on newer holes (h.v2)
+ let L=[];for(const g in G){const k=pick(r,G[g]);if(k&&FX[k].ok(h))L.push(k)}
  let cost=(h.isl?2:0)+(h.gale?1.5:0)+L.reduce((a,k)=>a+FX[k].cost,0);
  const drop=L.slice().reverse();if(h.v2)drop.sort((a,b)=>(FX[a].g=='trees')-(FX[b].g=='trees')); // too hard: the giant trees are the last to go
- for(const k of drop)if(cost>FX_CAP&&FX[k].cost>0&&!want.includes(k)){L=L.filter(x=>x!==k);cost-=FX[k].cost}
- const hill=want.find(k=>HILLS[k])||(hr<HILLS.down?'down':hr<HILLS.down+HILLS.up?'up':null),o={fx:L};
+ for(const k of drop)if(cost>FX_CAP&&FX[k].cost>0){L=L.filter(x=>x!==k);cost-=FX[k].cost}
+ const hill=hr<HILLS.down?'down':hr<HILLS.down+HILLS.up?'up':null,o={fx:L};
  if(h.city)return o;if(hill=='down')o.teeUp=Math.round(4+q*6);else if(hill=='up'&&!h.coast&&!h.isl&&h.feat!='creek'&&h.len>=85)o.climb=Math.round(3+q*4); // the sea and creeks can't run uphill
  return o}
-function addWild(c,seed){const P0=PICKS[seed]||{},W=c.water,feat=W&&W.feat;Object.assign(c,rollFX(rngFrom('wild-'+seed),{style:c.style,coast:!!c.coast,links:c.style=='links',len:c.pin,feat,isl:!!(W&&W.isl),leg:c.leg,gale:Math.hypot(...c.wind)>9,v2:since(seed,ODDS_FROM),month:seed.length==10?+seed.slice(5,7):12},[].concat(P0.wild||[],P0.hill||[])));
+function addWild(c,seed){const W=c.water,feat=W&&W.feat;Object.assign(c,rollFX(rngFrom('wild-'+seed),{style:c.style,coast:!!c.coast,links:c.style=='links',len:c.pin,feat,isl:!!(W&&W.isl),leg:c.leg,gale:Math.hypot(...c.wind)>9,v2:true,month:seed.length==10?+seed.slice(5,7):12}));
  if((has('ring',c)||has('pots',c))&&W&&!feat&&!c.leg)c.water=null; // the sand goes where the pond was
  const sp=Math.hypot(...c.wind);if(sp>6&&['dome','ring','oak','gate','wall'].some(k=>has(k,c)))c.wind=c.wind.map(v=>v*6/sp); // hard enough without a gale
  return c}
-// a daily city hole gets features too, from 31 Dec 2026
-const cityFX=(c,seed)=>since(seed,'2026-12-31')?Object.assign(c,rollFX(rngFrom('wild-'+seed),{city:1,len:c.pin,harbour:!!(c.wat&&c.wat.hw>100),gale:Math.hypot(...c.wind)>9,month:seed.length==10?+seed.slice(5,7):12})):c;
+// a daily city hole gets features too
+const cityFX=(c,seed)=>Object.assign(c,rollFX(rngFrom('wild-'+seed),{city:1,len:c.pin,harbour:!!(c.wat&&c.wat.hw>100),gale:Math.hypot(...c.wind)>9,month:seed.length==10?+seed.slice(5,7):12}));
 const fxNames=c=>(c.place?mode==c.place?[]:[PLACES[c.place].name]:c.storm||c.gust?[c.storm||c.lh.storm]:[]).concat((c.fx||[]).map(k=>FX[k].name)),fxHint=c=>(c.place?isAt('volcano',c)&&c.climb>5?'Up the volcano. Come up short and it rolls back down. ':isAt('volcano',c)&&c.teeUp>5?'Off the side of the volcano. The floor is lava. ':PLACES[c.place].hint:'')||stormHint(c)||((c.fx||[]).map(k=>FX[k]).sort((a,b)=>b.cost-a.cost)[0]||{hint:''}).hint; // just the one that matters most
 const cupK=()=>has('bucket')?2.4:1;
 const hillTxt=c=>{const u=dropOf(c);return u?`${u>0?'\u25bc Downhill':'\u25b2 Uphill'}, plays ${U(playsLike(c))}`:''};
@@ -1040,18 +1031,18 @@ const WATER_PEN=100*.9144; // a water shot counts as 100 yd in weekly and all-ti
 const dropOf=c=>c?(c.teeUp||0)-(c.climb||0):0;
 const teeBank=(x,y)=>{const u=cur.teeUp||0;if(!u)return 0;const a=Math.max(0,Math.abs(x)-6),b=Math.max(0,Math.abs(y+1)-9),t=Math.min(1,Math.max(0,(Math.hypot(a,b)-1)/(12+1.8*u)));return u*(1-t*t*(3-2*t))*(cur.sea?ease2(Math.max(0,Math.min(1,cur.sea(x,y)[1]/9))):1)};
 const dropGain=(carry,lh=1)=>{if(isAt('volcano')&&!cur.putt&&carry>0)return steepGain(carry,lh);const u=dropOf(cur);return u&&carry>0?u*.85*carry/(4.6*apexOf(carry)*lh):0};
-/* urban days from the generator: from URBAN_FROM, about 1 day in 14 is played round a city (1 in 8 from ODDS_FROM). Only days whose pin is 120 m or more
-   (a street needs room), and the day keeps its own pin, so the evening reminder's yardage is right with nothing to add.
+/* urban days from the generator: from URBAN_FROM, about 1 day in 8 is played round a city. Only days whose pin is 120 m or more
+   (a street needs room), and the day keeps its own pin.
    The city goes round all six in turn, and a city day never follows another. Some are trick holes (see trickDay) */
-const URBAN_FROM='2026-12-24',URBAN_P=.16,URBAN_P2=.27;
-const urbanPick=d=>d>=URBAN_FROM&&course('pin-'+d).pin>=120&&rngFrom('urban-day-'+d)()<(since(d,ODDS_FROM)?URBAN_P2:URBAN_P),
+const URBAN_FROM='2026-12-29',URBAN_P=.27;
+const urbanPick=d=>d>=URBAN_FROM&&course('pin-'+d).pin>=120&&rngFrom('urban-day-'+d)()<URBAN_P,
  prevDay=d=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)},
  isUrbanDay=d=>urbanPick(d)&&!urbanPick(prevDay(d)); // never two city days running
 function urbanCity(d){let n=0;for(let t=new Date(URBAN_FROM+'T12:00:00Z');;t.setUTCDate(t.getUTCDate()+1)){const k=t.toISOString().slice(0,10);if(k>=d)break;if(isUrbanDay(k))n++}return CITIES[(n+3)%CITIES.length].n}
 /* some city days are trick holes: the straight shot is blocked and you play off the walls. Any trick whose layout fits the day's pin can turn up
    (fit = how many metres shorter or longer it can be made) */
 const TRICK_P=.45;
-function trickDay(d){if(!since(d,'2026-12-29'))return null;const r=rngFrom('trick-day-'+d),pin=course('pin-'+d).pin,u=r(),L=TRICKS.filter(t=>t.fit&&pin>=Math.hypot(...t.pin)-t.fit[0]&&pin<=Math.hypot(...t.pin)+t.fit[1]);
+function trickDay(d){const r=rngFrom('trick-day-'+d),pin=course('pin-'+d).pin,u=r(),L=TRICKS.filter(t=>t.fit&&pin>=Math.hypot(...t.pin)-t.fit[0]&&pin<=Math.hypot(...t.pin)+t.fit[1]);
  return u<TRICK_P&&L.length?trickCourse(L[Math.floor(r()*L.length)].id,pin):null}
 const dayHole=d=>isUrbanDay(d)?trickDay(d)||cityFX(urbanCourse('pin-'+d,urbanCity(d),true),d):dress(course('pin-'+d),d);
 const TODAY=dayHole(DAY);
