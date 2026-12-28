@@ -63,7 +63,7 @@ html{overscroll-behavior:contain}body{padding:8px 16px 24px}.seg button{padding:
 </main>
 <script src="swing.js?v=7"></script>
 <script src="view.js?v=1"></script>
-<script src="coach.js?v=1"></script>
+<script src="coach.js?v=2"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -154,8 +154,12 @@ try {
   $('note').textContent = (v.note ? v.note + '. ' : '') + `${v.club}, ${hand > 0 ? 'right' : 'left'}-handed. Angles are measured from the line you aimed down.`;
   $('res').hidden = false; renderNums();
   // what this swing did, and how to improve it (swing/coach.js)
-  { const T = SwingCoach.tip([SwingCoach.entry(A, S, hand, A.old.power / .85)]);
-    $('tip').innerHTML = `<h2>${T.title}</h2><p>${T.why}</p><ol>${T.how.map(x => `<li>${x}</li>`).join('')}</ol>`; }
+  { const E = [SwingCoach.entry(A, S, hand, A.old.power / .85)], get = () => { try { return localStorage.getItem('dp_goal') || 'straight'; } catch (e) { return 'straight'; } };
+    let goal = get();
+    const show = () => { const T = SwingCoach.lesson(goal, E);
+      $('tip').innerHTML = `<div class="seg" role="group" aria-label="What do you want to hit?">${['Straight', 'Draw', 'Fade'].map(l => `<button data-g="${l.toLowerCase()}" class="${l.toLowerCase() === goal ? 'on' : ''}" aria-pressed="${l.toLowerCase() === goal}">${l}</button>`).join('')}</div><h2>${T.title}</h2><p>${T.why}</p><ol>${T.how.map(x => `<li>${x}</li>`).join('')}</ol>`;
+      document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { goal = b.dataset.g; try { localStorage.setItem('dp_goal', goal); } catch (e) {} show(); }); };
+    show(); }
   const sc = $('scrub'); sc.min = A.i0; sc.max = Math.min(A.t.length - 1, A.iEnd + 6); sc.value = cur = A.impact.k;
   draw3(); drawTime();
 } catch (e) { document.querySelector('main').innerHTML = '<p>No swing to show yet. Take a shot first.</p>'; }
