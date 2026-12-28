@@ -14,7 +14,7 @@ Last updated 16 December 2026. Tick things off or delete them as they're done.
 
 ## Urban doglegs (pull request #5, testers only)
 
-- [ ] Push the faceted buildings to `feature/urban-doglegs`. They aren't on GitHub yet.
+- [x] Faceted buildings are in main (#47).
 - [ ] Bring the branch up to date with main: solid trees, spin, roll and the faster start.
 - [ ] Try it on a real phone and check the ball flight stays smooth.
 - [ ] Show proper roofs on the map view. They're plain flat shapes now.
