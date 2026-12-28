@@ -38,11 +38,13 @@ ol{padding-left:22px}ol li{margin:8px 0}ol b{color:var(--gold)}
 #demoNote{background:#2a2410;border-radius:12px;padding:10px 14px;color:#ffe9a0}#demoNote:empty{display:none}
 table{width:100%;border-collapse:collapse;font-size:14px}td{padding:4px 0;border-bottom:1px solid var(--line)}td:last-child{text-align:right;color:var(--dim)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+#tip{border:2px solid var(--gold);border-radius:16px;padding:4px 16px 8px;margin:8px 0 4px}#tip h2{margin:10px 0 4px}
 html{overscroll-behavior:contain}body{padding:8px 16px 24px}.seg button{padding:0 4px;font-size:14px;white-space:nowrap}h2:first-of-type{margin-top:8px}
 </style></head>
 <body><main>
 <p class="note" id="note"></p>
 <section id="res" hidden>
+ <div id="tip"></div>
  <h2>Your swing</h2>
  <div id="nums" class="grid"></div>
 
@@ -61,6 +63,7 @@ html{overscroll-behavior:contain}body{padding:8px 16px 24px}.seg button{padding:
 </main>
 <script src="swing.js?v=7"></script>
 <script src="view.js?v=1"></script>
+<script src="coach.js?v=1"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
@@ -150,6 +153,9 @@ try {
   S = L.shot(A, c[1], v.tune || {});
   $('note').textContent = `${v.club}, ${hand > 0 ? 'right' : 'left'}-handed. Angles are measured from the line you aimed down.`;
   $('res').hidden = false; renderNums();
+  // what this swing did, and how to improve it (swing/coach.js)
+  { const T = SwingCoach.tip([SwingCoach.entry(A, S, hand, A.old.power / .85)]);
+    $('tip').innerHTML = `<h2>${T.title}</h2><p>${T.why}</p><ol>${T.how.map(x => `<li>${x}</li>`).join('')}</ol>`; }
   const sc = $('scrub'); sc.min = A.i0; sc.max = Math.min(A.t.length - 1, A.iEnd + 6); sc.value = cur = A.impact.k;
   draw3(); drawTime();
 } catch (e) { document.querySelector('main').innerHTML = '<p>No swing to show yet. Take a shot first.</p>'; }
