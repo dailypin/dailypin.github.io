@@ -149,6 +149,7 @@ body.back #top{visibility:hidden}#fsx{position:fixed;z-index:2;left:16px;top:max
 #loft.pow{transform:none;left:0}#loft.pow span{font-size:11px;font-weight:700;padding-top:9px}#loft.pow #pwd{position:relative;display:block;width:46px;height:170px;padding:0;cursor:ns-resize;touch-action:none}#pwd:before{content:'';position:absolute;inset:0 14px;border-radius:9px;background:repeating-linear-gradient(0deg,transparent 0 calc(10% - 1px),rgba(255,255,255,.35) calc(10% - 1px) 10%),rgba(255,255,255,.14)}#pwd i{position:absolute;left:14px;right:14px;bottom:0;height:var(--p,50%);border-radius:9px;background:#ffd23f}#pwd i:after{content:'';position:absolute;left:-7px;right:-7px;top:-3px;height:6px;border-radius:3px;background:#fff}
 #fsr{position:fixed;z-index:1;left:0;right:0;top:57%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}#fsr .in#rdy{pointer-events:auto;cursor:pointer}#fsr .in#rdy.on{cursor:default}.rdy{position:relative;align-self:center;cursor:pointer;display:flex;align-items:center;justify-content:center}.rdy b{position:absolute;font-size:15px;text-align:center;width:60%}.rdy.on{cursor:default}
 #fsr .in{width:212px;height:212px;border-radius:50%;background:rgba(10,32,20,.78);display:flex;align-items:center;justify-content:center;position:relative}#fsr .ring{position:absolute;inset:6px;width:200px;height:200px}body.full #fsr #msg{font-size:23px;text-align:center;width:146px}
+#cmt{position:fixed;z-index:80;left:16px;bottom:calc(env(safe-area-inset-bottom) + 172px);max-width:min(74vw,420px);display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;background:rgba(10,30,20,.88);color:#fff;border-radius:18px;font-size:15px;line-height:1.3;font-weight:600;pointer-events:none}#cmt span{padding:7px 8px 7px 0}#cmt button{pointer-events:auto;flex:none;width:44px;min-height:44px;margin:0;padding:0;background:none;color:#fff;display:grid;place-items:center}
 #fsn{position:fixed;z-index:1;left:16px;right:16px;bottom:max(26px,calc(env(safe-area-inset-bottom) + 12px));text-align:center}#fsn b{display:block;color:var(--ink);font-size:17px}body.full #fsn p{font-size:14px}
 .fsbar{display:flex;background:#12382a;border-radius:20px}.fsbar button{flex:1 1 0;min-height:68px;padding:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;font-weight:600;line-height:16px}.fsbar button:disabled{opacity:.4;cursor:default}
 .fsbar svg,.fsup svg,.fsback svg{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -350,7 +351,7 @@ function strokeDone(o,r,l,dt){const g=r?Math.hypot(...r):l*25;o.t=(o.t||0)+(o.B?
  if(r){const L=Math.hypot(...o.B);if(!o.back&&L>3&&(r[0]*o.B[0]+r[1]*o.B[1]+r[2]*o.B[2])/L<-15)o.back=o.B.map(v=>v/L);o.B=o.B.map((v,i)=>v+r[i]*dt);
   if(o.back&&o.B[0]*o.back[0]+o.B[1]*o.back[1]+o.B[2]*o.back[2]<=0)return true}
  o.still=g<12?o.still+dt:0;if(o.still>.45){if(r&&Math.hypot(...o.B)<3&&!o.back&&o.t<.8){o.B=null;o.t=0;return false}return true}return o.t>3}
-async function puttGo(){phase='result';const a=rad(aimDeg),dist=puttDist(),R=puttPath(dist,a),H=LH,was=mtWas(),E=R.path[R.path.length-1],s={putt:1,club:'Putter',carry:dist,curve:0,drift:0,side:E[0],long:E[1]-cur.pin,aim:aimDeg,dir:aimDeg,path:R.path,nFlight:2,X:E[0],Y:E[1],water:R.water,distance:R.holed?0:Math.hypot(E[0],E[1]-cur.pin),roll:0};
+async function puttGo(){phase='result';const a=rad(aimDeg),dist=puttDist(),R=puttPath(dist,a),H=LH,was=mtWas(),E=R.path[R.path.length-1],s={putt:1,club:'Putter',carry:dist,curve:0,drift:0,side:E[0],long:E[1]-cur.pin,aim:aimDeg,dir:aimDeg,path:R.path,nFlight:2,X:E[0],Y:E[1],water:R.water,lip:R.lip,distance:R.holed?0:Math.hypot(E[0],E[1]-cur.pin),roll:0};
  if(R.holed)addDrop(s);beep(180,.06,.2);buzz(25);H.shots++;H.putts++;let left=s.distance,lie=R.holed?'holed':holeSurf(...E),tap=false;
  if(R.water){H.shots++;H.pens++;lie='green'}else{if(!R.holed&&left<.6){H.shots++;H.putts++;tap=true;lie='holed'}H.ball=cur.world(...E)} // in the water: a penalty, and putt again from the same spot
  H.lie=lie;H.over=lie=='holed';if(mode=='match')mtSave('Putter',mtRec(was,s,'Putter'));$('big').innerHTML='Putter';$('sub').textContent=`${puttPow}% power`;await fullFlight(s,`${puttPow}% power`);await new Promise(r=>setTimeout(r,600));
@@ -2221,12 +2222,98 @@ const turned=s=>wide()&&Math.abs(s.aim||0)>45,along=(s,x,y)=>vw(x,y,-rad(s.aim))
 const camAt=(s,k)=>{const lx=Math.abs(s.X!=null?turned(s)?along(s,s.X,s.Y)[0]:s.X:ball3(s,1)[0]),end=cur.urban?Math.max(-30,Math.min(s.Y!=null?s.Y:s.carry,pinXY(cur)[1])*.3-40):Math.max(-30,Math.min(s.carry,turned(s)?1e3:cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75),c0=camStart();return c0+(Math.max(end,c0)-c0)*(e*e*(3-2*e))};
 const camStart=()=>-30;
 let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(full&&!zooming()&&zTo==zWant()&&((odd^=1)||(fsV=='x'&&fsT==1))))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
-function flyBall(s,id='fc'){flying++;const T0=s.putt&&!matchMedia('(prefers-reduced-motion: reduce)').matches?Math.min(8000,s.path.length*30):matchMedia('(prefers-reduced-motion: reduce)').matches?0:s.path?Math.min(cur&&cur.urban?9000:6000,3000*s.path.length/121):3000,t0=performance.now(),
+/* ---- commentary: a deadpan golf commentator, spoken by the phone's own voice, with the words on screen too ----
+   talkKey names what happened to the shot, and LINES has what he might say about it. {n} = the player's name (lines with it are skipped when we don't have one),
+   {d} = how far from the pin, {c} = the club. 'x again' is used when the same thing happens twice in a row. Nothing is said about some ordinary shots.
+   mid: said while the ball is in the air, good = it ends up close, bad = it doesn't. He's often wrong, on purpose */
+const LINES={
+ 'mid good':['Ooh. Hello.','That\'s got a chance.','Oh, I like this.','Now then.','Be right.','This could be something.'],
+ 'mid bad':['Oh dear.','Where\'s that going?','That\'s not ideal.','Oh no.','Somebody shout fore.','I\'ve seen enough.'],
+ ace:['It\'s in! It is in the hole! I need a sit down.','Hole in one. I have waited my whole career for that.','In the hole! {n}, you absolute genius.','That\'s gone in. That has actually gone in.'],
+ holed:['And it drops. Lovely.','In the hole. Very nice indeed.','I don\'t believe it. It\'s in.','{n} holes it. Who knew?'],
+ stiff:['Oh, that is delicious. {d} away.','Stone dead. Beautiful.','You could kick that in.','{n}, that is outrageous.','That is properly good golf. I feel quite emotional.'],
+ green:['On the green, {d} from the pin. I\'ll take that.','Safely on. Nobody hurt.','{d}. Tidy.','That\'s a golf shot. A real one.','On the dance floor. A long way from the band.'],
+ near:['Just off the green. So close to being good.','{d} away. It\'s nearly something.','Not on the green. But you can see it from there.'],
+ short:['{d} short. The hole is further away than that.','Short. The commitment just wasn\'t there.','That needed more club. Or more effort.','{n} comes up short. Story of the week.'],
+ long:['{d} past it. Someone had their breakfast.','Long. Very long. That\'s next door\'s garden.','Too much. Far too much.','The {c} there, and rather a lot of it.'],
+ left:['{d} away, and well left. We\'ll send someone.','Left. Quite a lot of left.','That\'s a lovely shot, if the hole was over there.'],
+ right:['{d} away, out to the right. Pack a lunch.','Right. As in the direction. Not as in correct.','That\'s a lovely shot, if the hole was over there.'],
+ miles:['{d} away. Same postcode, possibly.','I\'ve lost it. I think we\'ve all lost it.','I\'m told that was deliberate. I\'m told wrong.','{n}, are you holding the phone the right way up?','Let\'s never speak of that again.'],
+ fairway:['Down the middle. Boring, and I love it.','Fairway. Sensible. Who are you?','That\'ll do very nicely.','Good position from there.'],
+ rough:['In the rough. Take a map.','That\'s in the long stuff.','Not the fairway. Near the fairway, in spirit.'],
+ sand:['Bunker. Of course it is.','In the sand. Bring a bucket.','Off to the beach, then.','That bunker has been waiting for you, {n}.'],
+ 'sand again':['The bunker. Again. You must like it in there.','More sand. At this point, open a cafe.'],
+ water:['Splash. That\'s gone.','In the water. The fish send their regards.','And it\'s wet.','That ball had a family.','Lovely strike. Lovely splash.'],
+ 'water again':['In the water. Again.','That\'s two. The fish are building something.','Wet again. Have you considered tennis?'],
+ lava:['And that\'s in the lava. There\'s no drop zone for that.','Sizzle. We won\'t be getting that one back.','That\'s found the lava.','It\'s melted. The ball has melted.'],
+ 'lava again':['Found the lava. Again.','More lava. The volcano says thank you.'],
+ fountain:['It\'s hit the lava fountain! You could not do that again if you tried.','Swatted out of the sky by a volcano. Happens to us all.'],
+ rock:['Off the rock! Golf is a cruel game.','Straight into a rock. The rock is fine.'],
+ space:['It has gone. Into space. That\'s about as lost as a ball gets.','Next stop, Neptune.'],
+ hole:['Swallowed by a black hole. There\'s nothing in the rule book for that.'],
+ worm:['Through the wormhole! That is either genius or an accident.'],
+ comet:['Hit by a comet. I\'ve run out of things to say.'],
+ tree:['Into the tree. Trees are ninety percent air, they say.','Timber. No? Just a thud, then.','The tree didn\'t move, {n}. It was there the whole time.'],
+ 'tree again':['Another tree. It\'s personal now.'],
+ ped:['That\'s hit a pedestrian! They\'re fine. They\'re not fine.','That\'s a member of the public. Look casual.'],
+ roof:['It\'s on the roof. Has anybody got a ladder?','That\'s on a roof. Someone\'s gutters will need a look.'],
+ arch:['Through the arch! Are you joking?','Straight through the arch. Napoleon would have loved that.'],
+ fell:['Off the edge. Mind out below!','It\'s gone over the side. We may hear from a lawyer.'],
+ wall:['Off the wall. We\'ll say you meant it.','Off the building, and that\'s somebody\'s window.'],
+ 'putt in':['In it goes.','Never in doubt. Slightly in doubt.','Holed it. Put that one on the wall.','Rolled it in, {n}. Smooth.'],
+ 'putt lip':['Oh, it\'s lipped out! That is robbery.','Too fast. The hole wanted nothing to do with it.'],
+ 'putt near':['So close. Tap that in and say nothing.','Missed. Only just, but it still counts.'],
+ 'putt far':['Still {d} to go. That was more of a suggestion.','Hmm. Same again, please, only better.','{d} left. The greenkeeper has turned away.'],
+ ghost:['Just a practice one. Nobody saw. I saw.','A practice swing. Let\'s hope it was only that.','Good to get that one out of the way.']};
+let talkOn=LS('dp_talk')!='off',talkMute=LS('dp_talk')=='mute',talkVoice=null,talkNow=null,talkLast='',talkT=[],capT=0,talkPrimed=false;const said=[];
+const SY=()=>window.speechSynthesis;
+// a British man if the phone has one, and voices on the phone itself before ones that need the internet
+function pickVoice(){try{const V=SY().getVoices().filter(v=>/^en/i.test(v.lang)),sc=v=>(v.localService?4:0)+(/en[-_]GB/i.test(v.lang)?3:0)+(/daniel|arthur|george|ryan|(^|[^e])male|gbb|gbd|rjs/i.test(v.name)?2:0);talkVoice=V.sort((a,b)=>sc(b)-sc(a))[0]||null}catch(e){}}
+// phones only let a page speak after a tap, so the first tap says nothing, silently
+function primeTalk(){if(talkPrimed||!SY())return;talkPrimed=true;try{pickVoice();const u=new SpeechSynthesisUtterance(' ');u.volume=0;SY().speak(u)}catch(e){}}
+document.addEventListener('click',primeTalk,true);
+try{if(SY()&&SY().addEventListener)SY().addEventListener('voiceschanged',pickVoice)}catch(e){}
+function hush(){talkT.forEach(clearTimeout);talkT=[];clearTimeout(capT);document.getElementById('cmt')?.remove();try{if(SY()&&(SY().speaking||SY().pending))SY().cancel()}catch(e){}}
+addEventListener('popstate',hush);document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});
+const SPK=m=>`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/>${m?'<path d="M16 9.5l5 5M21 9.5l-5 5"/>':'<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'}</svg>`;
+function say(t){if(!talkOn||document.hidden)return;clearTimeout(capT);let d=document.getElementById('cmt');if(!d){d=document.createElement('div');d.id='cmt';document.body.appendChild(d)}
+ d.innerHTML=`<span aria-hidden="true">${esc(t)}</span>${SY()?`<button aria-label="${talkMute?'Turn the commentator\'s voice on':'Mute the commentator'}">${SPK(talkMute)}</button>`:''}`;
+ const b=d.querySelector('button');if(b)b.onclick=()=>{talkMute=!talkMute;LSset('dp_talk',talkMute?'mute':'on');if(talkMute)try{SY().cancel()}catch(e){}b.innerHTML=SPK(talkMute);b.setAttribute('aria-label',talkMute?'Turn the commentator\'s voice on':'Mute the commentator')};
+ capT=setTimeout(()=>d.remove(),Math.max(3000,1200+t.length*75));
+ if(talkMute||!SY())return;if(!talkVoice)pickVoice();
+ const go=()=>{try{const u=talkNow=new SpeechSynthesisUtterance(t);if(talkVoice){u.voice=talkVoice;u.lang=talkVoice.lang}else u.lang='en-GB';u.rate=.98;u.pitch=.9;SY().speak(u)}catch(e){}};
+ if(SY().speaking||SY().pending){SY().cancel();talkT.push(setTimeout(go,80))}else go()}
+function talkKey(s){const d=s.distance!=null?s.distance:Math.hypot(s.X||0,(s.Y||0)-cur.pin);
+ if(s.putt)return s.holed?'putt in':s.water?'water':s.lip?'putt lip':d<1?'putt near':'putt far';
+ if(s.gone)return'hole';if(s.water)return cur.place=='volcano'?'lava':cur.place=='space'?'space':'water';
+ if(s.holed||d<.6)return cur.lh&&cur.lh.shots>0?'holed':'ace';
+ if(s.ghost)return'ghost';if(s.comet)return'comet';if(s.worm)return'worm';if(s.jet)return s.jet==2?'rock':'fountain';
+ if(s.ped)return'ped';if(s.fell)return'fell';if(s.roof)return'roof';if(s.thru)return'arch';if(s.tree)return'tree';
+ if(d<3)return'stiff';let f='';try{f=s.X!=null?holeSurf(s.X,s.Y):''}catch(e){}
+ if(f=='green'||!f&&d<13.5)return'green';if(f=='sand'&&cur.place!='volcano')return'sand';if(s.walls)return'wall';
+ if(cur.lh&&d>55)return f=='fairway'||f=='street'?'fairway':'rough';if(d<22)return'near';if(d>75)return'miles';
+ const x=s.side||0,y=s.long||0;return Math.abs(x)>Math.abs(y)?(x<0?'left':'right'):y<0?'short':'long'}
+const sayDist=(s,d)=>{const n=Math.max(1,Math.round(s.putt?(YD?d*3.2808:d):YD?d*1.0936:d)),u=s.putt&&YD?['foot','feet']:YD?['yard','yards']:['metre','metres'];return`${n} ${u[n==1?0:1]}`};
+const sayClub=c=>/LW$/.test(c)?'lob wedge':c=='SW'?'sand wedge':c=='PW'?'pitching wedge':(c||'club').toLowerCase();
+function talkLine(key,s,who){const L=(LINES[key]||[]).filter(t=>who||!t.includes('{n}'));if(!L.length)return'';const fresh=L.filter(t=>!said.includes(t)),l=fresh.length?fresh:L.filter(t=>t!=said[said.length-1]),t=(l.length?l:L)[Math.floor(Math.random()*(l.length||L.length))];
+ said.push(t);if(said.length>24)said.shift();return t.replace('{n}',who).replace('{d}',sayDist(s,s.distance||0)).replace('{c}',sayClub(s.club)).replace(/^./,c=>c.toUpperCase())}
+// the switch at the bottom of the home screen, next to the one for units
+const talkTxt=()=>`Commentary: ${talkOn?talkMute?'words only':'on':'off'} (tap to switch)`;
+function talkBtn(){const u=$('un');if(!u||$('tk'))return;const b=u.cloneNode();b.id='tk';b.textContent=talkTxt();u.after(b);
+ b.onclick=()=>{[talkOn,talkMute]=!talkOn?[true,false]:talkMute?[false,false]:[true,true];LSset('dp_talk',talkOn?talkMute?'mute':'on':'off');hush();b.textContent=talkTxt()}}
+new MutationObserver(talkBtn).observe($('panel'),{childList:true,subtree:true});
+// called as the ball leaves. Returns what to do when it stops. other = someone else's shot
+function talkShot(s,other){hush();if(!talkOn||!cur)return()=>{};let key;try{key=talkKey(s)}catch(e){return()=>{}}
+ // no names if the phone's only voice works over the internet, so they aren't sent anywhere
+ const who=talkVoice&&!talkVoice.localService?'':s.by!=null?s.by:!other&&user&&profile&&profile.name||'',good=['ace','holed','stiff','green'].includes(key),bad=/water|lava|space|hole|miles|tree|rock|left|right|roof/.test(key)&&key!='holed';
+ if(!s.putt&&(s.carry||0)>90&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&(good||bad)&&Math.random()<(key=='ace'||key=='stiff'?.9:.45)){const m=talkLine(bad&&Math.random()<.65?'mid bad':'mid good',s,who);talkT.push(setTimeout(()=>say(m),850))}
+ return()=>{const same=key==talkLast&&LINES[key+' again'];talkLast=key;if(['green','near','short','long','fairway','rough','putt far','wall'].includes(key)&&Math.random()<(mode=='range'?.65:.25))return;say(talkLine(same?key+' again':key,s,who))}}
+function flyBall(s,id='fc'){flying++;const talkEnd=talkShot(s,id=='pc');const T0=s.putt&&!matchMedia('(prefers-reduced-motion: reduce)').matches?Math.min(8000,s.path.length*30):matchMedia('(prefers-reduced-motion: reduce)').matches?0:s.path?Math.min(cur&&cur.urban?9000:6000,3000*s.path.length/121):3000,t0=performance.now(),
   // a short shot plays its flight quicker and its roll a little slower, so both look like real time. fl: how much of the path is flight
   q=s.putt||s.tree||!(s.carry>0)?1:airQ(s.carry),n=s.path?s.path.length:1,fl=s.path?Math.min(1,(s.nFlight||121)/n):1,ta=fl*q,tb=(1-fl)*(1+.8*(1-q)),T=T0*(ta+tb),
   warp=u=>{const t=u*(ta+tb);return q==1?u:t<ta?t/ta*fl:Math.min(1,fl+(t-ta)/(tb||1)*(1-fl))};
  return new Promise(res=>{const step=now=>{const k=T?warp(Math.min(1,(now-t0)/T)):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
-  if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);if(s.holed)setTimeout(()=>beep(880,.18,.12),120);flying--;res()}};requestAnimationFrame(step)})}
+  if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);if(s.holed)setTimeout(()=>beep(880,.18,.12),120);talkEnd();flying--;res()}};requestAnimationFrame(step)})}
 /* ---- leagues: private groups with their own daily shot. league is null in the open channel ---- */
 let league=null,leagues=[],leaguesOK=false,LM=null;
 const LK=()=>league?':'+league.id:'';
@@ -2452,8 +2539,8 @@ function mtRec(was,s,club){const o={b:was.b.map(r2),l:was.l,c:club,e:s.water?'wa
 function mtUnrec(r){if(!r||typeof r!='object'||!Array.isArray(r.b)||r.b.length!=2||!r.b.every(v=>typeof v=='number'&&Math.abs(v)<3000)||!LIE_TXT[r.l])return null;
  const club=[...CLUBS.map(c=>c[0]),'¾ LW','½ LW','¼ LW','Chip','Putter'].includes(r.c)?r.c:'',end=r.e=='water'||r.e=='holed'||LIE_TXT[r.e]?r.e:'rough',o={b:r.b,l:r.l,club,end,k:Math.round(recNum(r.k,1,20,1))};let s;
  if(r.p){const n=r.n,k=r.kk;if(r.l!='green'||!Array.isArray(r.p)||!Number.isInteger(n)||n<2||n>600||!Number.isInteger(k)||k<1||r.p.length!=2*(Math.ceil((n-1)/k)+1)||!r.p.every(v=>typeof v=='number'&&Math.abs(v)<200))return null;
-  const P=unthin({n,k,p:r.p.flatMap((v,i)=>i%2?[v,0]:[v])}),E=P[P.length-1];s={putt:1,carry:Math.hypot(...E),curve:0,drift:0,aim:recNum(r.a,-120,120),path:P,nFlight:2,X:E[0],Y:E[1],roll:0};s.dir=s.aim}
- else{const h=rowShot({shot:r.s});if(!h||!Array.isArray(r.x))return null;s={carry:h.ce,ce:h.ce,curve:h.curve,drift:h.drift,aim:h.aim,dir:h.dir,roll:h.roll,spin:h.spin,X:recNum(r.x[0],-900,900),Y:recNum(r.x[1],-900,900),xm:1,hitT:null};
+  const P=unthin({n,k,p:r.p.flatMap((v,i)=>i%2?[v,0]:[v])}),E=P[P.length-1];s={by:'',putt:1,carry:Math.hypot(...E),curve:0,drift:0,aim:recNum(r.a,-120,120),path:P,nFlight:2,X:E[0],Y:E[1],roll:0};s.dir=s.aim}
+ else{const h=rowShot({shot:r.s});if(!h||!Array.isArray(r.x))return null;s={by:'',carry:h.ce,ce:h.ce,curve:h.curve,drift:h.drift,aim:h.aim,dir:h.dir,roll:h.roll,spin:h.spin,X:recNum(r.x[0],-900,900),Y:recNum(r.x[1],-900,900),xm:1,hitT:null};
   s.face=Math.asin(Math.max(-1,Math.min(1,h.curve/(h.ce||1))))*180/Math.PI;if(h.loft)Object.assign(s,{loft:h.loft,lh:h.lh});if(h.shape)s.shapeTxt=h.shape;if(h.tree)s.tree=true;
   const F=h.f&&unthin(h.f),L=h.r&&unthin(h.r);if(F&&L)Object.assign(s,{path:F.concat(L.slice(1)),nFlight:F.length,landed:h.landed})}
  s.club=club;s.water=end=='water';if(r.h===1)addDrop(s);o.s=s;return o}
