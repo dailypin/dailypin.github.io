@@ -114,6 +114,39 @@
   match_replays:a=>{const m=mfind(a.p_match);return{data:Object.keys((m&&m.reps)||{}).map(Number).filter(h=>{const r=mr(m,mthem(m),h),i=mr(m,'u1',h);return r&&(m.holes==1||m.status=='done'||i&&i.done)}),error:null}},
   match_replay:a=>{const m=mfind(a.p_match);return{data:(m&&m.reps||{})[a.p_hole]||[],error:null}},
   match_resign:a=>{const m=mfind(a.p_match);m.status='done';m.resigned='u1';m.winner=mthem(m);return{data:mj(m),error:null}}});
+ /* rounds of up to four. The made-up friends join after a couple of seconds, play their own ball a hole at a time, and in a scramble hit once you have.
+    The rules are the database's (supabase/migrations/20261228160000_rounds.sql), written again here in short */
+ const RS=DB.rounds=[],rside=(r,u)=>r.kind=='stroke'?u:String(r.players.find(p=>p.id==u).team),rin=(r,s)=>r.players.filter(p=>p.status=='in'&&rside(r,p.id)==s),rsc=(r,s,h)=>r.scores.find(x=>x.side==s&&x.hole==h),rdn=(r,s)=>r.scores.filter(x=>x.side==s&&x.done).length,rno=x=>({data:null,error:{code:'P0001',message:x}});
+ const rpl=(id,team=1,status='invited')=>({id,name:prof(id).name,avatar_v:prof(id).avatar_v||null,team,status,idle:false});
+ const mkr=(id,holes,kind,host,players,status,mins=0)=>{const r={id,seed:id,holes,kind,host,status,players,scores:[],hits:[],t:Date.now(),updated_at:ago(mins),created_at:ago(mins)};RS.push(r);return r};
+ mkr('demo-r1',3,'scramble','u2',[rpl('u2',1,'in'),rpl('u1'),rpl('u3',1,'in')],'open',6);
+ {const r=mkr('demo-r2',3,'stroke','u4',[rpl('u4',1,'in'),rpl('u1',1,'in'),rpl('u2',1,'in'),rpl('u3',1,'in')],'done',1600);[['u4',[4,5,4]],['u1',[3,5,4]],['u2',[4,4,6]],['u3',[5,6,5]]].forEach(([u,l])=>l.forEach((n,i)=>r.scores.push({side:u,hole:i+1,shots:n,turn:n,done:true,dist:0,state:{g:5}})))}
+ const rcheck=r=>{if(r.status=='open'){if(r.players.some(p=>p.status=='invited'))return;const L=r.players.filter(p=>p.status=='in');if(L.length<2){r.status='cancelled';return}if(r.kind=='teams'&&L.length<4){r.kind='scramble';r.players.forEach(p=>p.team=1)}r.status='active';return}
+  if(r.status!='active')return;for(const s of r.kind=='stroke'?[]:['1','2']){const x=r.scores.find(q=>q.side==s&&!q.done),L=rin(r,s);if(!x||!L.length)continue;const H=r.hits.filter(h=>h.side==s&&h.hole==x.hole&&h.turn==x.turn);if(!L.every(p=>H.some(h=>h.u==p.id))&&!H.some(h=>h.holed&&h.shots==x.shots+1))continue;const b=[...H].sort((a,c)=>c.holed-a.holed||a.shots-c.shots||a.dist-c.dist)[0];Object.assign(x,{shots:b.shots,turn:x.turn+1,done:b.done,dist:b.done?0:b.dist,state:{...b.state,u:b.u}})}
+  const S=[...new Set(r.players.filter(p=>p.status=='in').map(p=>rside(r,p.id)))];if(!r.players.some(p=>p.status=='invited')&&S.every(s=>rdn(r,s)==r.holes)||r.kind=='teams'&&S.length<2)r.status='done';if(r.kind=='stroke'&&S.length<2&&!r.players.some(p=>p.status=='invited'))r.status='cancelled'};
+ const rput=(r,u,h,turn,o)=>{const s=rside(r,u);let x=rsc(r,s,h);if(!x)r.scores.push(x={side:s,hole:h,shots:0,turn:0,done:false,dist:0,state:null});r.hits.push({side:s,hole:h,turn,u,...o});if(r.kind=='stroke')Object.assign(x,{shots:o.shots,turn:turn+1,done:o.done,dist:o.done?0:o.dist,state:o.state});r.updated_at=new Date().toISOString()};
+ const rbot=r=>{const dt=Date.now()-r.t;if(dt<2500)return;r.t=Date.now();const inv=r.players.find(p=>p.status=='invited'&&p.id!='u1');if(inv){inv.status='in';rcheck(r);return}if(r.status!='active')return;
+  if(r.kind=='stroke'){for(const p of r.players)if(p.id!='u1'&&p.status=='in'&&rdn(r,p.id)<r.holes&&Math.random()<.7)rput(r,p.id,rdn(r,p.id)+1,0,{shots:3+Math.floor(Math.random()*3),done:true,holed:true,dist:0,state:{g:5}})}
+  else for(const s of ['1','2']){const L=rin(r,s);if(!L.length||rdn(r,s)>=r.holes)continue;const h=rdn(r,s)+1,x=rsc(r,s,h),turn=x?x.turn:0,H=r.hits.filter(q=>q.side==s&&q.hole==h&&q.turn==turn),me=H.find(q=>q.u=='u1'),b=L.find(p=>p.id!='u1'&&!H.some(q=>q.u==p.id));if(!b)continue;
+   if(s!=rside(r,'u1')){L.forEach(p=>rput(r,p.id,h,turn,{shots:3+Math.floor(Math.random()*2),done:true,holed:true,dist:0,state:{g:5}}));continue}
+   if(!me)continue; // your team-mates' balls finish somewhere near yours
+   const k=me.done?6:Math.max(1.5,me.dist*.18),o=[(Math.random()*2-1)*k,(Math.random()*2-1)*k],better=!me.done&&Math.random()<.5;rput(r,b.id,h,turn,{shots:me.shots,done:false,holed:false,dist:Math.max(.7,+((me.done?2:me.dist)+(better?-.5:1)*Math.hypot(...o)).toFixed(2)),state:{...me.state,b:[me.state.b[0]+o[0],me.state.b[1]+o[1]],l:me.state.l=='green'||me.done?'green':me.state.l=='tee'?'fairway':me.state.l}});
+   if(me.state.l=='green'||me.done)r.hits[r.hits.length-1].state.b=me.state.b}
+  rcheck(r)};
+ const rj=r=>{const{hits,t,...o}=r;return JSON.parse(JSON.stringify({...o,balls:r.kind=='stroke'?[]:hits.filter(h=>{const x=rsc(r,h.side,h.hole);return x&&!x.done&&x.turn==h.turn}).map(h=>({u:h.u,side:h.side,hole:h.hole,dist:h.dist,holed:h.holed,l:h.state.l}))}))};
+ const rfind=id=>RS.find(r=>r.id==id&&r.players.some(p=>p.id=='u1')),rme=r=>r.players.find(p=>p.id=='u1');
+ Object.assign(RPC,{
+  round_list:()=>{RS.forEach(rbot);return{data:RS.filter(r=>r.status!='cancelled'&&/in/.test(rme(r).status)).map(rj),error:null}},
+  round_get:a=>{const r=rfind(a.p_round);if(!r)return rno('That round isn\'t there any more.');rbot(r);return{data:rj(r),error:null}},
+  round_create:a=>{const L=[];for(const n of a.p_names){const p=DB.profiles.find(x=>x.name==String(n).trim().toLowerCase());if(!p)return rno(`There's no player called ${n}.`);if(p.id=='u1')return rno('You\'re already in it.');L.push(p)}
+   const r=mkr('demo-r'+nextId++,a.p_holes,a.p_kind,'u1',[rpl('u1',1,'in'),...L.map((p,i)=>rpl(p.id,a.p_kind=='teams'&&i?2:1))],a.p_kind=='stroke'?'active':'open');r.seed=uuid();return{data:rj(r),error:null}},
+  round_respond:a=>{const r=rfind(a.p_round);if(r.host=='u1'&&!a.p_yes)r.status='cancelled';else rme(r).status=a.p_yes?'in':'out';r.t=Date.now();rcheck(r);return{data:rj(r),error:null}},
+  round_hit:a=>{const r=rfind(a.p_round);if(!r||r.status!='active')return rno('This round is over.');const s=rside(r,'u1'),x=rsc(r,s,a.p_hole);if((x?x.turn:0)!=a.p_turn)return rno('That shot has already been taken.');
+   rput(r,'u1',a.p_hole,a.p_turn,{shots:a.p_shots,done:a.p_done,holed:a.p_holed,dist:a.p_dist,state:a.p_state,shot:a.p_shot});r.t=Date.now();rcheck(r);return{data:rj(r),error:null}},
+  round_leave:a=>{const r=rfind(a.p_round);rme(r).status='left';rcheck(r);return{data:rj(r),error:null}},
+  round_drop:a=>{const r=rfind(a.p_round);r.players.find(p=>p.id==a.p_user).status='left';rcheck(r);return{data:rj(r),error:null}},
+  // the made-up friends have no real shots, so theirs are a copy of yours
+  round_replay:a=>{const r=rfind(a.p_round);return{data:r.hits.filter(h=>h.u=='u1'&&h.hole==a.p_hole&&h.shot).map(h=>h.shot),error:null}}});
  const user={id:'u1'};
  window.supabase={createClient:()=>({from:q,rpc:async(n,a)=>RPC[n]?RPC[n](a||{}):({data:null,error:null}),
   auth:{getSession:async()=>({data:{session:{user}}}),getUser:async()=>({data:{user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({})},
