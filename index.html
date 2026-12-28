@@ -290,10 +290,6 @@ function longHole(par,r=Math.random,style='park',ver=MT_GEN){if(style=='city')re
 function cityView(c,C,L,to,dr){const mv=b=>{const[x,y]=to([b.x,b.y]),o={...b,x,y,sx:b.x,sy:b.y};delete o.see;if(b.tx!=null){[o.tx,o.ty]=dr(b.tx,b.ty)}if(b.nx!=null){[o.nx,o.ny]=dr(b.nx,b.ny)}return o},near=(L2,a,z)=>(L2||[]).map(mv).filter(b=>b.y>a&&Math.hypot(b.x,b.y)<z);
  Object.assign(c,{urban:1,city:C.city,shape:{th:0,el:0},line:L,round:C.round,arch:C.arch,trees:[],bend:null,wat:C.wat&&mv(C.wat),deco:near(C.deco,-1e3,170),peds:near(C.peds,-1e3,230).filter(b=>Math.hypot(b.x,b.y)>9),parks:near(C.parks,-1e3,230)});
  c.blds=near(C.blds,-1e3,330).map(b=>!b.lm&&!b.veh&&Math.hypot(b.x,b.y)>150?{...b,extra:null,frames:0,plain:Math.hypot(b.x,b.y)>220?1:b.plain}:b);
- // the rest of the city: solid for a ball that runs that far, and drawn when the camera follows it there
- c.far=(C.blds||[]).map(mv).filter(b=>Math.hypot(b.x,b.y)>=330);
- let A=null;c.along=(x,y)=>{A=A||{b:(C.blds||[]).map(mv).map(b=>[b,b.lm||b.veh?b:{...b,extra:null,frames:0},b.lm||b.veh?b:{...b,extra:null,frames:0,plain:1}]),d:[...(C.deco||[]),...(C.parks||[])].map(mv)};
-  const o=[];for(const t of A.b){const d=Math.hypot(t[0].x-x,t[0].y-y);if(d<330)o.push(t[d<150?0:d<220?1:2])}return{blds:o,deco:A.d.filter(b=>Math.hypot(b.x-x,b.y-y)<200)}};
  if(C.sky)c.sky=C.sky.map(b=>{const y=Math.max(c.pin+140,4.6*b.h*b.sc);return{...b,x:-.04*(y+70),y}})}
 // the hole seen from the ball
 // the nearest line to the caddie's that misses the rocks and fountains, for a shot of d metres
@@ -573,7 +569,7 @@ const inGap=(b,x,y,z)=>{if(!b.gap)return false;const k=b.sc||1,ac=(x-b.x)*b.nx+(
 const inBld=(b,x,y,z)=>{const dx=x-b.x,dy=y-b.y,k=b.sc||1;if(b.round)return z<b.h&&Math.hypot(dx,dy)<b.hw;return !inGap(b,x,y,z)&&z<b.h*k&&Math.abs(dx*b.tx+dy*b.ty)<b.hd*k&&Math.abs(dx*b.nx+dy*b.ny)<b.hw*k};
 /* urban bounce: after the flight the ball skips along the street, kicks off walls and checks up on the green.
    Returns the whole path in world metres [x, y, height], the flight first. */
-function urbanPath(sb,a,c){const T=airT(sb.carry)*Math.sqrt(sb.lh||1),P=[],du=1/120,B=c.far&&c.far.length?[...c.blds,...c.far]:c.blds||[],[px,py]=pinXY(c),PD=c.peds||[];
+function urbanPath(sb,a,c){const T=airT(sb.carry)*Math.sqrt(sb.lh||1),P=[],du=1/120,B=c.blds||[],[px,py]=pinXY(c),PD=c.peds||[];
  // which person (if any) the ball touches between p and q: within half a metre of them and below head height
  const pedHit=(p,q)=>{const dx=q[0]-p[0],dy=q[1]-p[1],L2=dx*dx+dy*dy||1e-9;for(let i=0;i<PD.length;i++){const d=PD[i],t=Math.max(0,Math.min(1,((d.x-p[0])*dx+(d.y-p[1])*dy)/L2)),
   x=p[0]+dx*t,y=p[1]+dy*t,z=p[2]+(q[2]-p[2])*t;if(z<1.8&&Math.hypot(x-d.x,y-d.y)<.7)return i}return-1};
@@ -588,14 +584,14 @@ function urbanPath(sb,a,c){const T=airT(sb.carry)*Math.sqrt(sb.lh||1),P=[],du=1/
    const m=Math.hypot(dx,dy)||1,n=[dx/m,dy/m],vn=v[0]*n[0]+v[1]*n[1];if(vn<0){v[0]-=2*vn*n[0];v[1]-=2*vn*n[1];const sp=Math.hypot(v[0],v[1])||1,to=Math.max(b.kick,sp*.8);v[0]*=to/sp;v[1]*=to/sp}return}
   const side=Math.abs(ac)/b.hw>=Math.abs(al)/b.hd,
   n=b.round?[dx/(Math.hypot(dx,dy)||1),dy/(Math.hypot(dx,dy)||1)]:side?[b.nx*Math.sign(ac),b.ny*Math.sign(ac)]:[b.tx*Math.sign(al),b.ty*Math.sign(al)],vn=v[0]*n[0]+v[1]*n[1];
-  const e=b.glass?1.94:1.7+.12*(RO.skim||0),kp=b.glass?.97:.86+.08*(RO.skim||0);if(vn<0){v[0]-=e*vn*n[0];v[1]-=e*vn*n[1];v[0]*=kp;v[1]*=kp}};
+  const e=b.glass?1.94:1.7,kp=b.glass?.97:.86;if(vn<0){v[0]-=e*vn*n[0];v[1]-=e*vn*n[1];v[0]*=kp;v[1]*=kp}};
  // coming down on a roof: bounce and roll across it, and drop off the edge or come to rest up there
  const onRoof=(b,p0)=>p0[2]>=b.h*(b.sc||1)-.01;let roof=false;
  const roofHit=(b,p0,q,v2,dt)=>{roof=true;p0[0]=q[0];p0[1]=q[1];p0[2]=b.h*(b.sc||1);
   if(b.unseen){const dx=q[0]-b.x,dy=q[1]-b.y,m=Math.hypot(dx,dy)||1;v2[0]+=dx/m*4;v2[1]+=dy/m*4} // the ball can't rest on a dome
   if(v2[2]<-2){v2[2]*=-.45;v2[0]*=.7;v2[1]*=.7;return'roof'}
   v2[2]=0;const sp=Math.hypot(v2[0],v2[1]),d=4*dt;if(sp<=d)return'stop';v2[0]*=(sp-d)/sp;v2[1]*=(sp-d)/sp;return'roof'};
- let pos=null,v=null,walls=0,bounces=0,first=true;const RO={}; // RO.skim: how much the ball is skimming (see skimOf)
+ let pos=null,v=null,walls=0,bounces=0,first=true;
  let ped=null,water=false,kicks=0;
  for(let i=0;i<=120;i++){const w=W(i*du),b=i&&B.find(b=>inBld(b,w[0],w[1],w[2]));
   if(i){const h=pedHit(P[P.length-1],w);if(h>=0){const d=PD[h];P.push([d.x,d.y,Math.min(w[2],1)],[d.x+.3,d.y+.3,0]);ped={id:h,i:P.length-2};return{path:P,nFlight:P.length,walls:0,bounces:0,ped}}}
@@ -604,15 +600,11 @@ function urbanPath(sb,a,c){const T=airT(sb.carry)*Math.sqrt(sb.lh||1),P=[],du=1/
  const nFlight=P.length;
  if(!v){const p1=P[P.length-1],p0=P[P.length-2];v=[(p1[0]-p0[0])/(du*T),(p1[1]-p0[1])/(du*T),(p1[2]-p0[2])/(du*T)];pos=[p1[0],p1[1],0]}
  // then the same bounce and roll as every other hole (spin, roll, the cup), with the buildings as walls and people stopping the ball
- const DR=c.drop||0,cup=cupStop(),R=bounceRoll(P,v,pos,sb.loft||0,Object.assign(RO,{spin:sb.spin||0,slope:DR?null:slopeFn(),
+ const DR=c.drop||0,cup=cupStop(),R=bounceRoll(P,v,pos,sb.loft||0,{spin:sb.spin||0,slope:DR?null:slopeFn(),
   ...(DR?{floor:(x,y)=>B.some(b=>b.turf&&inBld(b,x,y,-1))?0:-DR}:{}), // off the edge of the roof there's only the street
   surf:(x,y)=>{const f=surf(x,y);return f=='grass'?'fairway':f},
-  wall:(p0,q,v2,dt)=>{
-   // a skimming ball runs along the kerb instead of leaving the street
-   if(RO.skim&&c.line&&q[2]<.6&&onStreet(c,p0[0],p0[1])&&!onStreet(c,q[0],q[1])){let e=null;for(const z of c.line){const d=Math.hypot(z[0]-q[0],z[1]-q[1]);if(!e||d<e[0])e=[d,z]}
-    const nx=(e[1][0]-q[0])/e[0],ny=(e[1][1]-q[1])/e[0],vn=v2[0]*nx+v2[1]*ny;if(vn<0){v2[0]-=1.35*vn*nx;v2[1]-=1.35*vn*ny;return'kerb'}}
-   const b=B.find(b=>inBld(b,q[0],q[1],DR&&p0[2]<0?q[2]:Math.max(0,q[2])));if(!b)return false;if(onRoof(b,p0))return roofHit(b,p0,q,v2,dt);wall(b,p0,v2);return true},
-  stop:(p0,q,PP)=>{const h=pedHit(p0,q);if(h>=0){const d=PD[h];PP.push([d.x,d.y,Math.min(q[2],1)]);ped={id:h,i:PP.length-1};return{rest:[d.x+.3,d.y+.3,0]}}return cup?cup(p0,q):null}}));
+  wall:(p0,q,v2,dt)=>{const b=B.find(b=>inBld(b,q[0],q[1],DR&&p0[2]<0?q[2]:Math.max(0,q[2])));if(!b)return false;if(onRoof(b,p0))return roofHit(b,p0,q,v2,dt);wall(b,p0,v2);return true},
+  stop:(p0,q,PP)=>{const h=pedHit(p0,q);if(h>=0){const d=PD[h];PP.push([d.x,d.y,Math.min(q[2],1)]);ped={id:h,i:PP.length-1};return{rest:[d.x+.3,d.y+.3,0]}}return cup?cup(p0,q):null}});
  return{path:P,nFlight,walls:walls+R.walls,bounces:R.bounces,ped,water:R.water,roll:R.roll,stop:R.stop,fell:R.fell,roof:DR?!R.fell&&P[P.length-1][2]<-1||P[P.length-1][2]>1:P[P.length-1][2]>1,thru:B.some(b=>b.gap&&P.some((q,i)=>{if(!i)return false;const p=P[i-1],al=z=>(z[0]-b.x)*b.tx+(z[1]-b.y)*b.ty,a0=al(p),a1=al(q);if(a0>=0||a1<0)return false;const t=a0/(a0-a1),m=j=>p[j]+(q[j]-p[j])*t;return inGap(b,m(0),m(1),m(2))})),offRoof:roof}}
 /* a person on the pavement, about 1.75 m tall. Hit, they're on the ground clutching a leg, with an "Ow!" */
 const pedDown=(s,k,p)=>!!(s&&s.ped&&s.path&&cur.peds&&cur.peds[s.ped.id]===p&&Math.round(k*(s.path.length-1))>=s.ped.i);
@@ -837,14 +829,13 @@ GEN.style0=[['cliff',.19],['beach',.17],['links',.19]]; // up to 1 January 2027:
 GEN.style=[['cliff',.15],['beach',.30],['links',.21]]; // from ODDS_FROM. A beach on a short hole becomes a clifftop, so there are more of those than it looks
 /* a day someone wants to choose: {'2027-01-01':{style:'cliff'}} or {wild:['snow','bowl']} or {hill:'down'} or {storm:150} (mph) or {place:'moon'} (or 'volcano'). Everything else about the day still comes from
    the generator, and it needs no other code. Old entries can just be deleted */
-const PICKS={'2026-12-28':{style:'cliff'},'2026-12-30':{style:'beach'}};
+const PICKS={'2026-12-28':{style:'cliff'},'2026-12-30':{style:'beach'},'2027-01-01':{storm:120}};
 // when a new rule starts, so that nobody's hole changes halfway through a day. Holes that aren't a day's hole always get the newest rules
 const since=(seed,day)=>seed.length!=10||seed>=day;
 /* new things are tried out in the tester modes and 1v1s first. To let one into the daily hole, give it the first day it can turn up: a day that hasn't started yet.
-   DAILY_PLACES_FROM: the moon and the volcano (the daily-reminder function then needs the pins of the moon days, which are twice as long).
-   DAILY_SKIM: true lets a low driver skim along the road on the daily city holes */
-const NOT_YET='9999-12-31',DAILY_STORMS_FROM=NOT_YET,DAILY_PLACES_FROM=NOT_YET,DAILY_SKIM=false;
-const ODDS_FROM=NOT_YET; // the day parkland got rarer, and beaches, cities, the moon, the volcano and the giant trees more common
+   DAILY_PLACES_FROM: the moon and the volcano (the daily-reminder function then needs the pins of the moon days, which are twice as long) */
+const NOT_YET='9999-12-31',DAILY_STORMS_FROM='2027-01-01',DAILY_PLACES_FROM=NOT_YET;
+const ODDS_FROM='2027-01-02'; // the day parkland got rarer, and beaches, cities, the moon, the volcano and the giant trees more common
 function addStyle(c,seed){if(c.bend==null||(PICKS[seed]||{}).place||c.urban||c.water&&c.water.feat)return c;const r=rngFrom('style-'+seed);let k=pick(r,since(seed,ODDS_FROM)?GEN.style:GEN.style0);k=(PICKS[seed]||{}).style||k||(seed[0]=='o'?['cliff','beach','links',null][Math.floor(r()*4)]:null);if(!k)return c; // Odd bag ('o' seeds) gets the new kinds more often
 if(k=='beach'&&c.pin<115)k='cliff'; // a short hole has no room for a beach
  const sp=Math.hypot(...c.wind),q=k=='links'?Math.min(1.3,Math.max(1,10/sp)):Math.min(1,7/sp);c.wind=c.wind.map(w=>w*q); // links are windier, and a gale never blows on the coast
@@ -1748,9 +1739,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('.zbtn');if(!b)re
  document.querySelectorAll('.zbtn').forEach(x=>{x.innerHTML=zIcon();x.setAttribute('aria-label',topView?'Zoom in to the 3D view':'Zoom out to the top-down map')});const f=$('fc');if(f&&!full)f.classList.toggle('top',topView);document.body.classList.toggle('topv',topView)});
 function holePreview(ctl){fcShot={s:{carry:cur.pin,curve:0,drift:0,face:0},still:false};return`<div class="fwrap"><canvas id="fc" class="flight pre${topView?' top':''}" role="img" aria-label="The hole from the tee: ${esc(windTxt(cur.wind))}"></canvas>${zBtn()}${ctl?flightCtl()+spinCtl():''}</div>`}
 function flightSVG(s,still){fcShot={s,still};return`<div class="fwrap"><canvas id="fc" class="flight${topView?' top':''}" role="img" aria-label="${shapeName(s)} ball flight"></canvas>${zBtn()}</div>`}
-/* skimming: a low, fast ball landing at a shallow angle on tarmac barely slows. It skips, then runs until the air and the road stop it, which can be hundreds
-   of metres. 0 = an ordinary landing, 1 = flat out. ang = landing angle in degrees, spd = landing speed in m/s */
-const SKIM={keep:.965,fr:.55,drag:.0016},skimOf=(ang,spd,sp)=>Math.max(0,Math.min(1,(33-ang)/9))*Math.max(0,Math.min(1,(spd-38)/15))*(sp<0?1:.45);
 /* bounce and roll (the same mechanics as urban holes): after the flight the ball bounces, then rolls to a stop.
    How lively it is depends on what it lands on: the green checks up, the fairway runs, rough grabs it, sand stops it dead, water keeps it.
    Returns the path in metres [x, y, height above the ground], the flight first (nFlight points). */
@@ -1778,14 +1766,14 @@ function flightOut(sb,a){const T=airT(sb.carry),du=1/120,P=[];for(let i=0;i<=120
 function bounceRoll(P,v,pos,loft,o){const dt=1/30,MN=isAt('moon'),g=MN?3.2:9.8,EB=MN?1.6:1,L=pos.slice(),sp=o.spin||0,dl=Math.hypot(v[0],v[1])||1,D=[v[0]/dl,v[1]/dl],
   // how much spin bites: steeper landings (high shots, short clubs) and slower ones grip more. Arcade-strong, so even a driver checks a little
   ang=Math.atan2(-v[2],dl)*180/Math.PI,spd=Math.hypot(dl,v[2]),cf=Math.max(.2,Math.min(1.35,(.35+(ang-30)*.034)*Math.max(.5,Math.min(1.2,1.4-spd/45))*1.3));
- let first=true,fr=1,bounces=0,walls=0,water=false,fell=false,n=0,stop=null;const sk=o.skim=cur.urban&&(DAILY_SKIM||cur.lh||mode)&&o.surf(pos[0],pos[1])=='street'?skimOf(ang,spd,sp):0,mix=(a,b)=>a+(b-a)*sk,st=sk?4:2; // st: a long skim keeps fewer points, so it still fits in a replay
- for(let t=0;t<(sk?40:15);t+=dt){v[2]-=g*dt;const q=[pos[0]+v[0]*dt,pos[1]+v[1]*dt,pos[2]+v[2]*dt];
-  {const hit=o.wall&&o.wall(pos,q,v,dt);if(hit=='stop')break;if(hit=='roof'){if(++n%st==0)P.push(pos.slice());continue}if(hit){if(hit!='kerb')walls++;continue}}
+ let first=true,fr=1,bounces=0,walls=0,water=false,fell=false,n=0,stop=null;
+ for(let t=0;t<15;t+=dt){v[2]-=g*dt;const q=[pos[0]+v[0]*dt,pos[1]+v[1]*dt,pos[2]+v[2]*dt];
+  {const hit=o.wall&&o.wall(pos,q,v,dt);if(hit=='stop')break;if(hit=='roof'){if(++n%2==0)P.push(pos.slice());continue}if(hit){walls++;continue}}
   if(o.stop&&(stop=o.stop(pos,q,P))){pos=stop.rest;break}
   pos=q;const fl=o.floor?o.floor(pos[0],pos[1]):0;if(fl<0&&pos[2]<=fl){pos[2]=fl;fell=true;P.push(pos.slice());break}if(pos[2]<=fl){pos[2]=0;const sf=o.surf(pos[0],pos[1]);if(sf=='water'){water=true;P.push(pos.slice());break}const S=ROLL[sf];
-   if(first||v[2]<-(S.min||1.5)){const F=S.first,vz=first?Math.min(-v[2],F.cap):-v[2],keep=first?Math.max(-.9,Math.min(.95,F.keep*(loft<0?1-.25*loft:1-.3*loft)*(sp<0?1+.3*cf:1)-[0,0,.4,.85,1.2][sp+1]*cf*S.grip)):sf=='street'?mix(S.keep,SKIM.keep):S.keep;if(first)fr=sp==1?1+.6*cf*S.grip:sp<0?1-.2*cf*S.grip:1;v[2]=vz*S.e*EB;v[0]*=keep;v[1]*=keep;if(first&&keep<0){const bs=Math.hypot(v[0],v[1]),cap=sp>2?8.5:6;if(bs>cap){v[0]*=cap/bs;v[1]*=cap/bs}}first=false;bounces++}
-   else{v[2]=0;const G=o.slope&&o.slope(pos[0],pos[1]);if(G){v[0]+=G.x*dt;v[1]+=G.y*dt}const sp2=Math.hypot(v[0],v[1]),dec=(sk&&sf=='street'?mix(S.fr*fr,SKIM.fr)+SKIM.drag*sk*sp2*sp2:S.fr*fr*(G?G.fr:1))*dt;if(sp2<=dec){P.push(pos.slice());break}v[0]*=(sp2-dec)/sp2;v[1]*=(sp2-dec)/sp2}}
-  if(++n%st==0)P.push(pos.slice())}
+   if(first||v[2]<-(S.min||1.5)){const F=S.first,vz=first?Math.min(-v[2],F.cap):-v[2],keep=first?Math.max(-.9,Math.min(.95,F.keep*(loft<0?1-.25*loft:1-.3*loft)*(sp<0?1+.3*cf:1)-[0,0,.4,.85,1.2][sp+1]*cf*S.grip)):S.keep;if(first)fr=sp==1?1+.6*cf*S.grip:sp<0?1-.2*cf*S.grip:1;v[2]=vz*S.e*EB;v[0]*=keep;v[1]*=keep;if(first&&keep<0){const bs=Math.hypot(v[0],v[1]),cap=sp>2?8.5:6;if(bs>cap){v[0]*=cap/bs;v[1]*=cap/bs}}first=false;bounces++}
+   else{v[2]=0;const G=o.slope&&o.slope(pos[0],pos[1]);if(G){v[0]+=G.x*dt;v[1]+=G.y*dt}const sp2=Math.hypot(v[0],v[1]),dec=S.fr*fr*(G?G.fr:1)*dt;if(sp2<=dec){P.push(pos.slice());break}v[0]*=(sp2-dec)/sp2;v[1]*=(sp2-dec)/sp2}}
+  if(++n%2==0)P.push(pos.slice())}
  // roll: how far it ended past where it landed, along the way it was going (negative: it spun back)
  P.push(pos.slice());return{bounces,walls,water,fell,stop,roll:(pos[0]-L[0])*D[0]+(pos[1]-L[1])*D[1]}}
 // a whole shot on an open hole: the flight, then the bounce and roll on whatever it lands on
@@ -2200,8 +2188,6 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
  // in flight the camera swings onto the straight line from the tee to where the ball ends up, so the shot heads away from you
  if(k>0&&s&&s.carry!=null){let F=s.path&&s.path.length?s.path[s.path.length-1]:null;if(!F){const A0=rad(s.dir!=null?s.dir:s.aim||0),sb=SH?{...s,carry:s.ce||s.carry,xm:1}:s,E1=ball3(sb,1);F=rot(E1[0],E1[1],A0);if(cur.urban&&s.X!=null)F=[s.X,s.Y]}
   const tt=cur.trick&&!turned(s)?trickTurn(s,k):null;if((ahead(s,F)>8||tt!=null)&&!PU){const T=tt!=null?tt:-Math.atan2(F[0],F[1]),q=Math.max(0,Math.min(1,k/.3)),w=q*q*(3-2*q)*(1-e);yaw+=Math.atan2(Math.sin(T-yaw),Math.cos(T-yaw))*w;camX*=1-w}} // and the camera sits on that line, not off to one side
- // a long skim round the corners: the camera keeps to its line over the rooftops and turns its head to watch the ball
- if(k>0&&!PU&&skims(s)){const B=skimBall(s,k),[wx,wy]=vw(camX,camY,-yaw),b=vw(...B),w=ease2(Math.min(1,k/.25))*(1-e);yaw-=Math.atan2(b[0]-camX,Math.max(20,b[1]-camY))*w;[camX,camY]=vw(wx,wy)}
  const U3=!!cur.urban&&D3;HAZE=U3?[168,192,208]:[77,117,128];FOGY=U3?camY:null;const lift=SH||PU?()=>0:landLift;
  // e: how far the camera has climbed towards the map (full screen only)
  const cam=e>0?zoomCam(W,H,hz,f,CH,camY,e,mapFit(s,k,W,H,FS)):null,zc=cam&&Math.cos(cam.th),zs=cam&&Math.sin(cam.th),hzE=cam?Math.max(-200,cam.py-cam.S*Math.tan(cam.th)/cam.q):hz,up2=cam?ease2((e-.3)/.45):0;
@@ -2256,8 +2242,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,FS=f
     if(k>0||TN||!b.corner)for(let i=1;i<24;i++){const t=i/24;const sx=CX+(F[0]-CX)*t,sy=CY+(F[1]-CY)*t,sz=CH+(FZ-CH)*t;if(sz<bh&&gap(b,sx,sy)<1&&!inGap(b,sx,sy,sz)){a=.25*near;break}}
     if(k>0&&turned(s)&&a>.25)for(let i=1;i<24;i++){const t=i/24;if(CH*(1-t)<bh&&gap(b,CX*(1-t),CY*(1-t))<1){a=.25*near;break}}
     if(k>0&&k<1&&b.see!=null)a=b.see+(a-b.see)*.14;b.see=a;return a};
-  const AL=skims(s)&&k>0&&cur.along?cur.along(CX,CY):null,BL=AL?AL.blds:cur.blds||[],DL=AL?AL.deco:[...(cur.deco||[]),...(cur.parks||[])];
-  const DR=cur.drop||0,prG=DR?(x,y,z=0,abs)=>pr(x,y,z-DR,abs):pr;(cur.sky||[]).forEach(b=>drawLandmark(c,prG,b,CH+DR));if(U3)for(const p of AL?DL.filter(b=>b.park):cur.parks||[]){quad(bldCorners(p),'#6a9550');quad(bldCorners({...p,hw:p.hw-1.4,hd:p.hd-1.4}),'#73a058')}if(U3)bldShadows(c,prG,BL.filter(b=>!b.unseen&&(cam||vw(b.x,b.y)[1]>camY-45)).map(b=>DR?{...b,h:b.h+DR}:b));(cur.trees||[]).slice().sort((a,b)=>vw(b.x,b.y)[1]-vw(a.x,a.y)[1]).forEach(tree);NEARY=U3&&!cam?camY+1.7:-1e9;[...BL,...(cur.peds||[]),...DL].map(b=>[vw(b.x,b.y)[1],b]).filter(d=>cam||d[0]>camY-45).sort((a,b)=>b[0]-a[0]).forEach(([,b])=>{if(b.ped)return drawPed(c,pr,b,pedDown(s,k,b));if(b.lamp)return drawLamp(c,prG,b);if(b.park)return drawPark(c,pr,b,CH);if(b.bollard)return drawBollard(c,pr,b);if(b.wall)return drawSolid(c,pr,b,b.parts,CH);if(b.dtree)return drawDTree(c,prG,b);if(b.unseen)return;const so=U3&&!cam?solidity(b):1;if(so<.02)return;const ga=c.globalAlpha;c.globalAlpha=ga*so;drawBld(c,prG,DR?{...b,h:b.h+DR}:b,CH+DR);if(b.turf)roofTurf(c,pr,b,quad,disc);c.globalAlpha=ga});NEARY=-1e9;
+  const DR=cur.drop||0,prG=DR?(x,y,z=0,abs)=>pr(x,y,z-DR,abs):pr;(cur.sky||[]).forEach(b=>drawLandmark(c,prG,b,CH+DR));if(U3)for(const p of cur.parks||[]){quad(bldCorners(p),'#6a9550');quad(bldCorners({...p,hw:p.hw-1.4,hd:p.hd-1.4}),'#73a058')}if(U3)bldShadows(c,prG,(cur.blds||[]).filter(b=>!b.unseen&&(cam||vw(b.x,b.y)[1]>camY-45)).map(b=>DR?{...b,h:b.h+DR}:b));(cur.trees||[]).slice().sort((a,b)=>vw(b.x,b.y)[1]-vw(a.x,a.y)[1]).forEach(tree);NEARY=U3&&!cam?camY+1.7:-1e9;[...(cur.blds||[]),...(cur.peds||[]),...(cur.deco||[]),...(cur.parks||[])].map(b=>[vw(b.x,b.y)[1],b]).filter(d=>cam||d[0]>camY-45).sort((a,b)=>b[0]-a[0]).forEach(([,b])=>{if(b.ped)return drawPed(c,pr,b,pedDown(s,k,b));if(b.lamp)return drawLamp(c,prG,b);if(b.park)return drawPark(c,pr,b,CH);if(b.bollard)return drawBollard(c,pr,b);if(b.wall)return drawSolid(c,pr,b,b.parts,CH);if(b.dtree)return drawDTree(c,prG,b);if(b.unseen)return;const so=U3&&!cam?solidity(b):1;if(so<.02)return;const ga=c.globalAlpha;c.globalAlpha=ga*so;drawBld(c,prG,DR?{...b,h:b.h+DR}:b,CH+DR);if(b.turf)roofTurf(c,pr,b,quad,disc);c.globalAlpha=ga});NEARY=-1e9;
   if(cur.trick&&FS&&!cam){const g=c.createLinearGradient(0,0,0,H*.4);g.addColorStop(0,'rgba(12,38,58,.72)');g.addColorStop(.7,'rgba(12,38,58,.5)');g.addColorStop(1,'rgba(12,38,58,0)');c.fillStyle=g;c.fillRect(0,0,W,H*.4)}}
  if(!SH)sideTrees(c,W,pr,camY);
  if((cur.storm||cur.gust)&&FS)stormSky(c,W,H,...(cur.gust?vw(cur.gust[1],cur.gust[0]):[vC,vA]),tm);
@@ -2450,13 +2435,9 @@ function windBadge(c,wa,wc,ws){c.save();c.translate(30,30);c.fillStyle='rgba(0,0
 // the camera starts behind the tee, waits for the ball to climb, then tracks it down the fairway
 // city holes: the camera's whole journey, worked out once per shot. It stays 60 m or more behind the ball along the line from the tee to where it stops,
 // hangs back when a ricochet is about to swing the ball wide, never reverses, and is smoothed so it eases away and eases to a stop
-const skims=s=>!!(s&&s.path&&s.roll>200&&cur.lh&&cur.urban&&!cur.trick); // a shot that ran a long way down the street
-const skimTracks=new WeakMap(),skimBall=(s,k)=>{const P=s.path;let T=skimTracks.get(P);if(!T||T.length!==P.length){const n=P.length,w=[];for(let q=-16;q<=16;q++)w.push(Math.exp(-q*q/90));const W=w.reduce((a,b)=>a+b);
-  T=P.map((_,i)=>[0,1].map(j=>w.reduce((a,g,q)=>a+g*P[Math.max(0,Math.min(n-1,i+q-16))][j],0)/W));skimTracks.set(P,T)}
- const i=Math.max(0,Math.min(1,k))*(T.length-1),a=Math.floor(i),b=Math.ceil(i);return[0,1].map(j=>T[a][j]+(T[b][j]-T[a][j])*(i-a))};
 const camTracks=new WeakMap(),cityCam=(s,k)=>{const P=s.path;if(!P||P.length<2)return null;let T=camTracks.get(P);
  if(!T||T.n!==P.length){const n=P.length,F=P[n-1],d=Math.hypot(F[0],F[1]);T={n,y:null};camTracks.set(P,T);
-  const TK=cur.trick&&!turned(s);if(ahead(s,F)>8||TK){const raw=P.map(p=>TK?Math.max(-30,Math.hypot(p[0],Math.max(0,p[1]))-66):Math.max(-30,(p[0]*F[0]+p[1]*F[1])/d-Math.max(60,(skims(s)?1.5:3.2)*Math.abs(p[0]*F[1]-p[1]*F[0])/d+6))),w=[];for(let i=n-2;i>=0;i--)raw[i]=Math.min(raw[i],raw[i+1]);for(let q=-24;q<=24;q++)w.push(Math.exp(-q*q/162));const W=w.reduce((a,b)=>a+b);
+  const TK=cur.trick&&!turned(s);if(ahead(s,F)>8||TK){const raw=P.map(p=>TK?Math.max(-30,Math.hypot(p[0],Math.max(0,p[1]))-66):Math.max(-30,(p[0]*F[0]+p[1]*F[1])/d-Math.max(60,3.2*Math.abs(p[0]*F[1]-p[1]*F[0])/d+6))),w=[];for(let i=n-2;i>=0;i--)raw[i]=Math.min(raw[i],raw[i+1]);for(let q=-24;q<=24;q++)w.push(Math.exp(-q*q/162));const W=w.reduce((a,b)=>a+b);
    T.y=raw.map((_,i)=>w.reduce((a,g,q)=>a+g*raw[Math.max(0,Math.min(n-1,i+q-24))],0)/W)}}
  if(!T.y)return null;const i=Math.max(0,Math.min(1,k))*(T.n-1),a=Math.floor(i);return T.y[a]+(T.y[Math.ceil(i)]-T.y[a])*(i-a)};
 // which way the camera faces on a trick hole: smoothly round after the ball, wherever the walls send it
@@ -2473,9 +2454,8 @@ function flyBall(s,id='fc'){flying++;const T0=s.putt&&!matchMedia('(prefers-redu
   // a short shot plays its flight quicker and its roll a little slower, so both look like real time. fl: how much of the path is flight
   MN=T0&&isAt('moon')&&!s.putt&&!s.tree&&s.carry>0,q=s.putt||s.tree||!(s.carry>0)?1:airQ(s.carry),n=s.path?s.path.length:1,fl=s.path?Math.min(1,(s.nFlight||121)/n):1,
   // on the moon the ball hangs: the flight and the bounces both play at about half their real time, however far it goes
-  LR=T0&&skims(s), // a long skim down the street: the flight at its usual speed, then the run
-  ta=LR?3000:MN?airT(s.carry)*1000/1.9:fl*q,tb=LR?Math.min(7500,(1-fl)*n*32):MN?Math.min(4200,(1-fl)*n*35):(1-fl)*(1+.8*(1-q)),T=MN||LR?ta+tb:T0*(ta+tb),
-  warp=u=>{if(u>=1)return 1;const t=u*(ta+tb);return q==1&&!MN&&!LR?u:t<ta?t/ta*fl:Math.min(1,fl+(t-ta)/(tb||1)*(1-fl))};
+  ta=MN?airT(s.carry)*1000/1.9:fl*q,tb=MN?Math.min(4200,(1-fl)*n*35):(1-fl)*(1+.8*(1-q)),T=MN?ta+tb:T0*(ta+tb),
+  warp=u=>{if(u>=1)return 1;const t=u*(ta+tb);return q==1&&!MN?u:t<ta?t/ta*fl:Math.min(1,fl+(t-ta)/(tb||1)*(1-fl))};
  return new Promise(res=>{const step=now=>{const k=T?warp(Math.min(1,(now-t0)/T)):1,cv=$(id);if(!cv){flying--;res();return}renderFlight(cv,s,k,camAt(s,k));
   if(k<1)requestAnimationFrame(step);else{beep(330,.08,.08);if(s.holed)setTimeout(()=>beep(880,.18,.12),120);flying--;res()}};requestAnimationFrame(step)})}
 /* ---- leagues: private groups with their own daily shot. league is null in the open channel ---- */
