@@ -1057,7 +1057,7 @@ function addWild(c,seed){const W=c.water,feat=W&&W.feat;Object.assign(c,rollFX(r
  return c}
 // a daily city hole gets features too
 const cityFX=(c,seed)=>Object.assign(c,rollFX(rngFrom('wild-'+seed),{city:1,len:c.pin,harbour:!!(c.wat&&c.wat.hw>100),gale:Math.hypot(...c.wind)>9,month:/^\d{4}-/.test(seed)?+seed.slice(5,7):12}));
-const fxNames=c=>(c.fleet?[...(mode=='rig'||c.lh?[]:['North Sea']),...(c.storm?[c.storm]:[])]:c.place?mode==c.place?[]:[PLACES[c.place].name]:c.storm||c.gust?[c.storm||c.lh.storm]:[]).concat((c.fx||[]).map(k=>FX[k].name)),fxHint=c=>(c.fleet?'Over the rig to the far deck. '+(c.swq>.5?'The decks are going wild, so watch the waves and pick your moment. ':'The decks move with the waves. '):c.place?isAt('volcano',c)&&c.climb>5?'Up the volcano. Come up short and it rolls back down. ':isAt('volcano',c)&&c.teeUp>5?'Off the side of the volcano. The floor is lava. ':PLACES[c.place].hint:'')||stormHint(c)||((c.fx||[]).map(k=>FX[k]).sort((a,b)=>b.cost-a.cost)[0]||{hint:''}).hint; // just the one that matters most
+const fxNames=c=>(c.fleet?(c.storm?[c.storm]:[]):c.place?mode==c.place?[]:[PLACES[c.place].name]:c.storm||c.gust?[c.storm||c.lh.storm]:[]).concat((c.fx||[]).map(k=>FX[k].name)),fxHint=c=>(c.fleet?'Over the rig to the far deck. '+(c.swq>.5?'The decks are going wild, so watch the waves and pick your moment. ':'The decks move with the waves. '):c.place?isAt('volcano',c)&&c.climb>5?'Up the volcano. Come up short and it rolls back down. ':isAt('volcano',c)&&c.teeUp>5?'Off the side of the volcano. The floor is lava. ':PLACES[c.place].hint:'')||stormHint(c)||((c.fx||[]).map(k=>FX[k]).sort((a,b)=>b.cost-a.cost)[0]||{hint:''}).hint; // just the one that matters most
 const cupK=()=>has('bucket')?2.4:1;
 const hillTxt=c=>{const u=dropOf(c);return u?`${u>0?'\u25bc Downhill':'\u25b2 Uphill'}, plays ${U(playsLike(c))}`:''};
 const waterCol=c=>isAt('volcano',c)?'#f0601c':has('snow',c)?'#b9dcea':'#2f78a8';
@@ -1375,7 +1375,7 @@ function fleetBits(c,M,sc){const poly=(ps,col)=>{c.fillStyle=col;c.beginPath();p
   if(d.green){const[px,py]=pinXY(cur);for(const[R,h]of[[16,'#5fb060'],[14.4,'#7cc566']])poly(Array.from({length:44},(_,i)=>[px+R*Math.cos(i*Math.PI/22),py+R*Math.sin(i*Math.PI/22)]),h)}
   for(const o of d.obs){const B=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,w])=>deckXY(d,o.a+a*o.l,o.w+w*o.b));poly(B.map(([x,y])=>[x+Math.min(7,o.h*.2),y-Math.min(5,o.h*.15)]),'rgba(8,24,34,.25)');poly(B,day(o.col,1.05))}}}
 // a day at sea, instead of whatever the day would have been
-const seaDay=k=>{const r=rngFrom('rig-day1200-'+k);return r()<RIG_P.day?rigCourse(r):null};
+const seaDay=k=>{const r=rngFrom('rig-day50231-'+k);return r()<RIG_P.day?rigCourse(r):null};
 const dayHole=d=>{const k=dayKey(d);return seaDay(k)||(isUrbanDay(d)?trickDay(k)||cityFX(urbanCourse('pin-'+d,urbanCity(d),true),k):dress(course('pin-'+d),k))};
 const TODAY=dayHole(DAY);
 
