@@ -1375,7 +1375,7 @@ function fleetBits(c,M,sc){const poly=(ps,col)=>{c.fillStyle=col;c.beginPath();p
   if(d.green){const[px,py]=pinXY(cur);for(const[R,h]of[[16,'#5fb060'],[14.4,'#7cc566']])poly(Array.from({length:44},(_,i)=>[px+R*Math.cos(i*Math.PI/22),py+R*Math.sin(i*Math.PI/22)]),h)}
   for(const o of d.obs){const B=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,w])=>deckXY(d,o.a+a*o.l,o.w+w*o.b));poly(B.map(([x,y])=>[x+Math.min(7,o.h*.2),y-Math.min(5,o.h*.15)]),'rgba(8,24,34,.25)');poly(B,day(o.col,1.05))}}}
 // a day at sea, instead of whatever the day would have been
-const seaDay=k=>{const r=rngFrom('rig-day1200-'+k);return r()<RIG_P.day?rigCourse(r):null};
+const seaDay=k=>{const r=rngFrom('rig-day50231-'+k);return r()<RIG_P.day?rigCourse(r):null};
 const dayHole=d=>{const k=dayKey(d);return seaDay(k)||(isUrbanDay(d)?trickDay(k)||cityFX(urbanCourse('pin-'+d,urbanCity(d),true),k):dress(course('pin-'+d),k))};
 const TODAY=dayHole(DAY);
 
