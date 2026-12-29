@@ -323,7 +323,7 @@
     const yD = mul(s0, o.upsideDown ? 1 : -1), zD = rotT((o.screenYaw || 0) * D), xD = cross(yD, zD), bodyShaft = o.upsideDown ? [0, 1, 0] : SHAFT;
     const q0 = qfromMatrix([[xD[0], yD[0], zD[0]], [xD[1], yD[1], zD[1]], [xD[2], yD[2], zD[2]]]);
 
-    const top = 100 * D, tBs = 0.8, tPause = 0.08, tDs = 0.36, tau = 0.07, rhoBs = hand * 50 * D;
+    const top = (o.top || 100) * D, tBs = o.tBs || 0.8, tPause = 0.08, tDs = o.tDs || 0.36, tau = 0.07, rhoBs = hand * 50 * D;
     const t1 = 0.8, t2 = t1 + tBs, t3 = t2 + tPause, t4 = t3 + tDs, total = t4 + 1.3;
     const uImp = Math.SQRT1_2, vEnd = 4 * top / tDs;
     function pose(t) {
