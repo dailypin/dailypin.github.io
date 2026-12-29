@@ -113,6 +113,47 @@
     if (q.kind == 'straight' || Math.abs(s.p) < (q.name == 'hook' || q.name == 'slice' ? 6 : 2.5)) return { ...L, ok: false, title: q.kind == 'straight' ? 'Get it back on line' : `Take the ${q.name} out` , how: tip([{ ...s, w: 100, x: Math.abs(s.x) > SIDE ? s.x : (s.c * h > 0 ? 1 : -1) * (SIDE + 1), y: 0 }]).how };
     return { ...L, ok: false, title: `Take the ${q.name} out`, how: ['Swing straight down the line', s.p > 0 ? `Not out to the ${R}` : `Not across to the ${Lf}`, 'Bring the screen back to square'] };
   }
+  // what each piece of advice means and why it helps. First match wins, so the more particular ones come first
+  const WHY = [[/hold still/i, 'The game takes how you hold the phone before you swing as square. If it\'s drifting then, everything after is measured from the wrong place.'],
+    [/roll.*less/i, 'Your forearms are turning over too much. Let them turn later and more gently, so the screen still faces the target as you hit.'],
+    [/forearms/i, 'As you come through the ball, turn your back forearm over your front one. That brings the screen round and closes the face.'],
+    [/back to square/i, 'The screen should face the same way at the ball as it did when you held still. Try it slowly, stop at the ball and look.'],
+    [/quiet/i, 'Your wrists are turning the phone over too early, and that closes the face. Move it with your arms and body instead.'],
+    [/back of your/i, 'Your front hand is the one nearer the target. Keep the back of it facing the target as you hit, and the screen stays square too.'],
+    [/shoulder height/i, 'A short backswing leaves no room to build speed. Get your hands level with your shoulders before you start down.'],
+    [/through it/i, 'Your power comes from your fastest moment. Keep speeding up past the ball instead of stopping at it.'],
+    [/finish high/i, 'End with your hands up by your front shoulder. If they finish low, you slowed down too soon.'],
+    [/count it/i, 'Say "one" going back and "two" coming through. The same rhythm every time helps the face come back to the same place.'],
+    [/easy speed/i, 'Smooth, not hard. Rushing is the easiest way to lose control of the face.'],
+    [/same count/i, 'Nothing to fix here. Copy the rhythm and the finish of this one.'],
+    [/draw or a fade/i, 'Pick Draw or Fade at the top, and this page shows you how to bend one on purpose.'],
+    [/aim as|same aim/i, 'Don\'t turn to allow for the bend. The ball starts to one side and curves back to your line by itself.'],
+    [/swing less/i, 'It\'s the right move, just a smaller one. The further you swing to the side, the more it bends.'],
+    [/not (out|across)/i, 'Your hands were heading to one side of the target as you hit. Imagine a second ball just in front of this one, and swing through both.'],
+    [/out to the/i, 'As you come through, send your hands away from your body, to the $R of the target. That\'s an in-to-out path, and it\'s what makes a draw.'],
+    [/across to the/i, 'As you come through, send your hands across your body, to the $L of the target. That\'s an out-to-in path, and it\'s what makes a fade.'],
+    [/down the line/i, 'Picture a straight track from the ball to the flag, and send your hands along it.'],
+    [/firm|hold the face/i, 'Don\'t let your wrists turn over as you hit. That keeps the screen pointing a little away from your path, which is what bends it.'],
+    [/face close/i, 'Let your forearms turn over a touch more as you hit, so the screen comes round towards the target.'],
+    [/same swing path/i, 'You swung in the right direction. Leave that alone and only change the face.']];
+  const why = (cue, h) => { const w = WHY.find(v => v[0].test(cue)); return w ? w[1].replace('$R', h > 0 ? 'right' : 'left').replace('$L', h > 0 ? 'left' : 'right') : ''; };
+  /* the long version, in plain words: what the ball did, what the club did to make it, what to change, and how you'll know it worked.
+     L: one swing, or your last few. goal: straight, draw or fade */
+  function explain(L, goal) {
+    const n = L.length, many = n > 1, z = L[n - 1], h = z.h || 1, m = f => mean(L.map(f)), s = many ? { h, p: m(v => v.p), f: m(faceOf), e: m(v => v.e), x: m(v => v.x), s: m(v => v.s || 0), c: m(v => v.c || 0), w: m(v => v.w) } : z;
+    const F = faceOf(s), P = s.p, g = F - P, q = read(s), side = v => v * h > 0 ? 'right' : 'left', st = (s.s || 0) * h, N = v => `${Math.max(1, Math.round(Math.abs(v)))}°`, sp = L.map(faceOf), lo = Math.min(...sp), hi = Math.max(...sp), wide = many && hi - lo > 14 && Math.abs(F) < (hi - lo) / 3;
+    const went = `${Math.abs(st) < 3 ? 'on your line' : `to the ${side(st)} of your line`}`, bend = q.kind == 'straight' ? '' : side(s.c), end = Math.abs(s.x) <= SIDE ? 'close to where you aimed' : `to the ${s.x > 0 ? 'right' : 'left'}`, soft = s.w < WEAK * 100;
+    const what = wide ? `There isn't one pattern yet. Some of your last ${n} went left and some went right.` : many ? `On average your last ${n} started ${went}${bend ? `, then bent ${bend}` : ' and flew fairly straight'}, finishing ${end}.` : `The ball started ${went}${bend ? `, then bent ${bend}` : ' and flew straight'}, and finished ${end}.`;
+    const face = Math.abs(F) < 1.5 ? 'the screen was facing almost exactly where it did when you held still, so your face was square' : `the screen had turned ${N(F)} to the ${side(F)} of where it faced when you held still. That's ${F > 0 ? 'an open' : 'a closed'} face, and it's the main thing that decides where the ball starts${Math.abs(F) < 3 ? '' : Math.abs(st) < 3 ? `. The game forgives some of it, so ${many ? 'they' : 'it'} still started near your line` : st * F < 0 ? '. The game forgives some of it, so here your path had more say' : ''}`;
+    const path = Math.abs(P) < 1.5 ? 'Your hands were moving straight at the target' : `Your hands were moving ${N(P)} to the ${side(P)} of the target`, gap = q.kind == 'straight' ? 'The face and the path nearly matched, so the ball hardly bent' : `The face pointed ${side(g)} of that path, and a ball always bends towards the side the face points`;
+    const reason = wide ? `Your face was anywhere from ${fTxt(lo)} to ${fTxt(hi)} at the ball. When it changes that much, each shot starts somewhere different. Make it repeat first, then worry about direction.` : `As you hit it${many ? ', on average' : ''}, ${face}.`, reason2 = wide ? '' : `${path}. ${gap}.`;
+    const wP = goal == 'draw' ? 5 : goal == 'fade' ? -5 : 0, dF = wP / 2 - F, dP = wP - P, need = []; // what has to change
+    if (Math.abs(dF) >= 2) need.push(`turn the screen about ${N(dF)} more to the ${side(dF)} by the time you hit`); if (Math.abs(dP) >= 2.5) need.push(`swing about ${N(dP)} more to the ${side(dP)}`);
+    const shape = goal == 'straight' ? 'For a straight shot, the screen and your hands both go at the target.' : `A ${goal} starts ${side(wP)} of the target and bends back. To get that, swing about 5° to the ${side(wP)}, with the screen pointing about half that far.`;
+    const change = `${shape} ${wide ? 'Your first job is doing the same thing every time, and the steps below help with that.' : need.length ? `From here, ${need.join(', and ')}.` : 'You\'re already close, so keep doing what you\'re doing.'}`.trim() + (soft ? ` You also used about ${Math.round(s.w)}% power, so give it a fuller swing.` : '');
+    const good = goal == 'straight' ? 'The ball starts on your line and stays there, and the Strike page shows your face and path both within about 3°.' : `The ball starts a little ${side(wP)}, bends back ${side(-wP)} and finishes near your line.`;
+    return { what: what + (soft && !many ? ` It came up short, because you used ${Math.round(s.w)}% power.` : ''), face: reason, path: reason2, change, good };
+  }
   const note = (t, o) => { const L = load(), s = L.find(x => x.t == t); if (s) { Object.assign(s, o); try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) {} } };
   /* you, on a normal day: the average of up to 10 other swings. best: the closest one to the target that still has its recording */
   const avg = (L, f) => { const v = L.map(f).filter(x => x != null && isFinite(x)); return v.length > 2 ? mean(v) : null; };
@@ -157,6 +198,6 @@
     const ok = Math.abs(s.x) <= SIDE, open = s.e > 0;
     return { ok, head: ok ? 'Straight' : s.x > 0 ? 'Right' : 'Left', say: ok ? 'Same again.' : `Face ${Math.round(Math.abs(s.e))}° too ${open ? 'open. Roll your forearms.' : 'closed. Quiet wrists.'}` };
   }
-  const api = { load, add, pack, recOf, entry, miss, avgMiss, fault, measure, keep, fill, fromFlight, usual, bestOf, say, trend, ratio, faceOf, tip, lesson, read, answer, note, rangeBall, SIDE, WEAK };
+  const api = { why, explain, load, add, pack, recOf, entry, miss, avgMiss, fault, measure, keep, fill, fromFlight, usual, bestOf, say, trend, ratio, faceOf, tip, lesson, read, answer, note, rangeBall, SIDE, WEAK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SwingCoach = api;
 })(typeof self !== 'undefined' ? self : this);
