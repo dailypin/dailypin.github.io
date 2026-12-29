@@ -62,10 +62,13 @@
     x.font = '800 14px Archivo, sans-serif'; const w = x.measureText(s).width + 18, X = cl(p[0] + dx - (dx < 0 ? w : 0), 6, W - w - 6), Y = p[1] + dy;
     x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(dx < 0 ? X + w : X, Y); x.stroke(); x.fillStyle = col; x.beginPath(); x.arc(p[0], p[1], 3.5, 0, 7); x.fill(); x.beginPath(); x.roundRect(X, Y - 13, w, 26, 13); x.fill(); x.fillStyle = '#0d2a1a'; x.textAlign = 'left'; x.fillText(s, X + 9, Y + 5);
   }
+  const thEnd = (A, m, t) => { let i = A.t.length - 1; while (i > 0 && A.t[i] > t) i--; return m.th[i]; };
   function play(cv, A, o = {}) {
     const hand = o.hand || 1, m = o.m, tr = track(A, m, hand), t0 = A.t[A.i0], tS = Math.max(t0, A.t[m.iTake] - 260), tTop = A.t[m.iTop], tI = A.impact.t, tE = Math.min(A.t[A.t.length - 1], Math.max(tI + 420, A.t[A.iEnd]));
     // the film's own clock: real time going back, slow coming down and through, and a stop at the hit
-    const DOWN = .2, THRU = .4, T1 = tTop - tS, T2 = T1 + (tI - tTop) / DOWN, T3 = T2 + 500, T4 = T3 + (tE - tI) / THRU, TL = T4 + 1000;
+    const DOWN = .2, THRU = .4, T1 = tTop - tS, T2 = T1 + (tI - tTop) / DOWN, T3 = T2 + 500, T4 = T3 + (tE - tI) / THRU, T5 = T4 + 750, TL = T5 + 900;
+    // the phone stops recording soon after the hit, so from there the golfer carries on to a full finish by himself
+    const c1 = G().at(2.2).slice(11, 14), c2 = G().at(HIT).slice(11, 14), GN = nrm(cross(nrm(c1), nrm(c2))), last = tr(tE), g0 = Math.max(HIT, arc().thru(Math.max(0, thEnd(A, m, tE)))), carry = u => { const w = ease(u), k = G().at(g0 + (3.25 - g0) * w), gc = nrm(k.slice(11, 14)), q = ease(u * 1.6), club = nrm(mix(last.B.club, gc, q)); return { k: q < 1 ? mix(last.B.k, k, ease(u * 3)) : k, club, face: nrm(mix(last.B.face, cross(GN, gc), q)), raw: 1 }; };
     const real = c => c < T1 ? tS + c : c < T2 ? tTop + (c - T1) * DOWN : c < T3 ? tI : Math.min(tE, tI + (c - T3) * THRU);
     // the line the club head took, worked out once
     const line = (T, a, b, n) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return { t, p: T(t).tip }; });
@@ -79,11 +82,11 @@
     const phase = () => c < T1 ? 0 : c < T1 + 60 ? 1 : c < T2 ? 2 : c < T3 ? 3 : 4;
     function frame(dt) {
       if (on) { c += dt; if (c >= TL) c = 0; } if (!dg) yaw += (want - yaw) * Math.min(1, dt / 130);
-      const F = fit(cv); if (!F) return; const [x, W, H] = F, t = real(c), P = tr(t), r = G().draw(0, yaw, G().PAL, P.B), pr = r.pr;
+      const F = fit(cv); if (!F) return; const [x, W, H] = F, t = real(c), P = tr(t); if (c > T4) P.B = carry(Math.min(1, (c - T4) / 750)); const r = G().draw(0, yaw, G().PAL, P.B), pr = r.pr;
       scene(x, W, H); stage(x, W, H, hand, 1, null, size); turf(x, pr);
       if (ghost && best) best.forEach(([n, L]) => path(x, pr, L.map(v => v.p), 'rgba(255,255,255,.75)', 2, [2, 7]));
       parts(x, r.parts);
-      const now = t < tTop ? 0 : t < tI ? 1 : 2; mine.forEach(([n, L], i) => { if (i > now) return; const Q = L.filter(v => v.t <= t).map(v => v.p); if (i == now) Q.push(P.tip); x.globalAlpha = i == now || now == 2 && i == 1 ? 1 : .3; path(x, pr, Q, COL[n], (i == now ? 5 : 3.4) * (o.small ? 1.7 : 1)); }); x.globalAlpha = 1;
+      const now = t < tTop ? 0 : t < tI ? 1 : 2; mine.forEach(([n, L], i) => { if (i > now) return; const Q = L.filter(v => v.t <= t).map(v => v.p); if (i == now && c <= T4) Q.push(P.tip); x.globalAlpha = i == now || now == 2 && i == 1 ? 1 : .3; path(x, pr, Q, COL[n], (i == now ? 5 : 3.4) * (o.small ? 1.7 : 1)); }); x.globalAlpha = 1;
       // the ball waits, then goes
       const g = c < T3 ? 0 : (c - T3) / 1000; if (g < 2.6) { const d = g * 620, q = pr([BALL[0] + d * Math.cos(st), BALL[1] + g * 190, BALL[2] + d * Math.sin(st)]); if (g) path(x, pr, [BALL, [BALL[0] + d * Math.cos(st), BALL[1] + g * 190, BALL[2] + d * Math.sin(st)]], 'rgba(255,255,255,.4)', 2); x.fillStyle = '#fff'; x.beginPath(); x.arc(q[0], q[1], 4.6, 0, 7); x.fill(); }
       const ph = phase(), lab = o.face && (c < 240 || ph == 3), on3 = l => mark(x, pr([0, 1, 2].map(j => r.s.H[j] + r.s.club[j] * l))), pF = lab && on3(8), pS = lab && on3(48), pH = lab && on3(HEAD);
@@ -95,7 +98,7 @@
     cv.onpointermove = e => { if (!dg) return; mv = Math.max(mv, Math.abs(e.clientX - dg[0])); yaw = want = dg[1] + (e.clientX - dg[0]) * .6 * hand; };
     cv.onpointerup = () => { if (dg && mv < 6) set(!on); dg = null; }; cv.onpointercancel = () => { dg = null; };
     return { stop, get playing() { return on; }, toggle() { set(!on); }, seek(u) { c = cl(u, 0, .999) * TL; set(false); }, from(v) { const t = YAW[v]; want = t + 360 * Math.round((yaw - t) / 360); }, compare(v) { ghost = v; }, hasBest: !!best,
-      go(i) { c = [0, T1 + 1, T1 + (T2 - T1) * .55, T2 + 1, T4 - 1][i]; set(false); } };
+      go(i) { c = [0, T1 + 1, T1 + (T2 - T1) * .55, T2 + 1, T5 - 1][i]; set(false); } };
   }
 
   /* ---------- the hit, from above ---------- */

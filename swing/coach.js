@@ -9,6 +9,9 @@
   const SIDE = 6, WEAK = .9; // a straight ball finishes within SIDE metres of the line; a full one uses WEAK or more of its power
   const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.filter(s => s && isFinite(s.x) && isFinite(s.y) && isFinite(s.w) && isFinite(s.e)) : []; } catch (e) { return []; } };
   // play is your daily shots (open or league) and 1v1 matches; the driving range counts too. Practice swings and tester modes aren't kept
+  /* a swing for a shot this phone has no recording of: the path and face are the shot's own, from how the ball flew.
+     The backswing and the speed are typical ones, so nothing is said about them */
+  function rebuild(s, lab) { try { const h = s.h || 1, A = lab.analyze(lab.makeSwing({ hand: h, path: h * s.p, faceToPath: h * (faceOf(s) - s.p), top: 150, noise: 0 }), { hand: h }); return A.error ? null : A; } catch (e) { return null; } }
   const isPlay = s => /^(day|match)/.test(s.src || '');
   // rec: the phone's readings (SwingLab's rec), kept beside the log so the breakdown and replay can be opened again
   function add(s, rec, iEnd) {
@@ -213,6 +216,6 @@
     const ok = Math.abs(s.x) <= SIDE, open = s.e > 0;
     return { ok, head: ok ? 'Straight' : s.x > 0 ? 'Right' : 'Left', say: ok ? 'Same again.' : `Face ${Math.round(Math.abs(s.e))}° too ${open ? 'open. Roll your forearms.' : 'closed. Quiet wrists.'}` };
   }
-  const api = { meant, worked, pattern, why, explain, load, add, pack, recOf, entry, miss, avgMiss, fault, measure, keep, fill, fromFlight, usual, bestOf, say, trend, ratio, faceOf, tip, lesson, read, answer, note, rangeBall, SIDE, WEAK };
+  const api = { rebuild, meant, worked, pattern, why, explain, load, add, pack, recOf, entry, miss, avgMiss, fault, measure, keep, fill, fromFlight, usual, bestOf, say, trend, ratio, faceOf, tip, lesson, read, answer, note, rangeBall, SIDE, WEAK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SwingCoach = api;
 })(typeof self !== 'undefined' ? self : this);
