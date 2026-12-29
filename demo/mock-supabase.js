@@ -139,7 +139,7 @@
   round_list:()=>{RS.forEach(rbot);return{data:RS.filter(r=>r.status!='cancelled'&&/in/.test(rme(r).status)).map(rj),error:null}},
   round_get:a=>{const r=rfind(a.p_round);if(!r)return rno('That round isn\'t there any more.');rbot(r);return{data:rj(r),error:null}},
   round_create:a=>{const L=[];for(const n of a.p_names){const p=DB.profiles.find(x=>x.name==String(n).trim().toLowerCase());if(!p)return rno(`There's no player called ${n}.`);if(p.id=='u1')return rno('You\'re already in it.');L.push(p)}
-   const r=mkr('demo-r'+nextId++,a.p_holes,a.p_kind,'u1',[rpl('u1',1,'in'),...L.map((p,i)=>rpl(p.id,a.p_kind=='teams'&&i?2:1))],a.p_kind=='stroke'?'active':'open');r.seed=uuid();return{data:rj(r),error:null}},
+   const r=mkr('demo-r'+nextId++,a.p_holes,a.p_kind,'u1',[rpl('u1',1,'in'),...L.map((p,i)=>rpl(p.id,a.p_kind=='teams'&&i?2:1))],a.p_kind=='stroke'?'active':'open');r.seed=uuid();r.gimme=a.p_gimme??2;return{data:rj(r),error:null}},
   round_respond:a=>{const r=rfind(a.p_round);if(r.host=='u1'&&!a.p_yes)r.status='cancelled';else rme(r).status=a.p_yes?'in':'out';r.t=Date.now();rcheck(r);return{data:rj(r),error:null}},
   round_hit:a=>{const r=rfind(a.p_round);if(!r||r.status!='active')return rno('This round is over.');const s=rside(r,'u1'),x=rsc(r,s,a.p_hole);if((x?x.turn:0)!=a.p_turn)return rno('That shot has already been taken.');
    rput(r,'u1',a.p_hole,a.p_turn,{shots:a.p_shots,done:a.p_done,holed:a.p_holed,dist:a.p_dist,state:a.p_state,shot:a.p_shot});r.t=Date.now();rcheck(r);return{data:rj(r),error:null}},
