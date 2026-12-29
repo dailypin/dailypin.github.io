@@ -6,7 +6,7 @@
  const day=new Date().toISOString().slice(0,10), now=Date.now(), ago=m=>new Date(now-m*60e3).toISOString();
  const L1='lg-sunday';
  const DB=window.__DB={
-  profiles:[{id:'u1',name:'you',mulligans:1,tester:false,avatar_v:null},{id:'u2',name:'craig',avatar_v:1},{id:'u3',name:'sam',avatar_v:null},{id:'u4',name:'jess',avatar_v:1}],
+  profiles:[{id:'u1',name:'you',mulligans:1,tester:false,avatar_v:null},{id:'u2',name:'craig',avatar_v:1},{id:'u3',name:'sam',avatar_v:null},{id:'u4',name:'jess',avatar_v:1},...'adam_putts alfie amelia bigdave birdiebeth caddiecarl callum chip_charlie connor daisy eaglejoe ella fairwayfran george grace hacker_harry jacko jessica_w lewis longballlou megan mulligan_mo parfive_pete rory_b samwise sandy_sue the_shank tommo'.split(' ').map((name,i)=>({id:'x'+i,name,avatar_v:null}))],
   // the open channel (comments and photos on, as with app_config.open_social): you've played today, so its board shows
   scores:[{id:10,user_id:'u1',day,distance:5.2,club:'7 iron',carry:150,long:-2,side:4.8,water:false,retake_started:null,retake:null,created_at:ago(90)},
           {id:11,user_id:'u2',day,distance:2.1,club:'9 iron',carry:131,long:1,side:-1.8,water:false,created_at:ago(80)},
@@ -33,7 +33,7 @@
   delete r.token;return r};
  function q(t){let cols='*',opts={},op='select',payload=null,single=0;const f=[];let ord=null,lim=null;
   const b={select(c,o){if(op=='select'){cols=c||'*';opts=o||{}}return b},eq(k,v){f.push(r=>r[k]==v);return b},gte(k,v){f.push(r=>r[k]>=v);return b},not(k,o,v){f.push(r=>r[k]!=null);return b},
-   order(k,o){ord=[k,!o||o.ascending!==false];return b},limit(n){lim=n;return b},maybeSingle(){single=1;return b},single(){single=2;return b},
+   order(k,o){ord=[k,!o||o.ascending!==false];return b},limit(n){lim=n;return b},range(x,y){lim=y-x+1;return b},maybeSingle(){single=1;return b},single(){single=2;return b},
    insert(p){op='insert';payload=p;return b},update(p){op='update';payload=p;return b},delete(){op='delete';return b},upsert(p){op='insert';payload=p;return b},
    then(res,rej){try{res(run())}catch(e){rej(e)}}};
   function run(){const T=DB[t]||(DB[t]=[]);
