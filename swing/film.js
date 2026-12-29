@@ -194,20 +194,25 @@
     function frame(dt) {
       if (!still()) c += dt; const F = fit(cv); if (!F) return; const [x, W, H] = F; let t = .4, yaw = -64, pitch = 8, zoom = 1, size = [300, 300], roll = 0, tilt = 0, name = '';
       if (step == 0) yaw = -62 + 16 * Math.sin(c / 1700);
-      if (step == 1) { zoom = 3.3; size = null; yaw = 36; const u = Math.sin(c / 1250); roll = 34 * cl(u * 1.5, -1, 1); name = Math.abs(roll) < 7 ? 'Square' : roll > 0 ? 'Open' : 'Closed'; }
+      if (step == 1) { zoom = 1.95; size = null; yaw = 36; const u = Math.sin(c / 1250); roll = 34 * cl(u * 1.5, -1, 1); name = Math.abs(roll) < 7 ? 'Square' : roll > 0 ? 'Open' : 'Closed'; }
       if (step == 2) { const i = Math.floor(c / 3400) % 3; tilt = [0, 15, -15][i]; name = ['Straight', 'In-to-out', 'Out-to-in'][i]; t = Math.min(2.86, 1.95 + (c % 3400) / 1000 * .36); yaw = -84; pitch = 34; size = [330, 400]; }
       if (step == 3) { t = Math.min(3.3, .8 + (c % 4300) / 1000 * .8); yaw = -24; size = [350, 374]; }
       const near = step == 2 ? ease(1 - Math.abs(t - 2.38) / .5) : 0, k = g.at(t), a0 = tilt * D * hand, u0 = dir(t), club = nrm(mix(u0, [u0[0] * Math.cos(a0) - u0[2] * Math.sin(a0), u0[1], u0[0] * Math.sin(a0) + u0[2] * Math.cos(a0)], near));
       let face = nrm(cross(N, club)); const w = cross(club, face), ro = roll * D; if (ro) { const sg = w[2] > 0 ? 1 : -1; face = nrm(face.map((v, i) => v * Math.cos(ro) + sg * w[i] * Math.sin(ro))); }
-      const B = { k, club, face, pitch, raw: 1 }, r = g.draw(t, yaw, g.PAL, B), pr = r.pr, on = l => r.s.H.map((v, i) => v + club[i] * l); scene(x, W, H); stage(x, W, H, hand, zoom, step == 1 ? pr([3, 62, 33]) : null, size); if (step == 2) x.translate(-12, -52); if (step == 3) x.translate(26, 0); turf(x, pr);
+      const B = { k, club, face, pitch, raw: 1 }, r = g.draw(t, yaw, g.PAL, B), pr = r.pr, on = l => r.s.H.map((v, i) => v + club[i] * l); scene(x, W, H); stage(x, W, H, hand, zoom, step == 1 ? pr([10, 43, 50]) : null, size); if (step == 2) x.translate(-12, -52); if (step == 3) x.translate(26, 0); turf(x, pr);
       if (step == 2) { const v = [Math.cos(a0), Math.sin(a0)], P = l => [BALL[0] + v[0] * l, 1, BALL[2] + v[1] * l]; path(x, pr, [P(-95), P(150)], '#ffd23f', 6); const e = pr(P(170)), m = [[-1, 1], [-1, -1]].map(([l, s]) => pr([P(142)[0] - v[1] * 14 * s, 1, P(142)[2] + v[0] * 14 * s])); x.fillStyle = '#ffd23f'; x.beginPath(); x.moveTo(e[0], e[1]); m.forEach(q => x.lineTo(q[0], q[1])); x.fill(); }
       parts(x, r.parts); const bl = pr([BALL[0] + (t > 2.38 ? (t - 2.38) * 700 : 0), BALL[1] + (t > 2.38 ? (t - 2.38) * 210 : 0), BALL[2]]); x.fillStyle = '#fff'; x.beginPath(); x.arc(bl[0], bl[1], 4.6, 0, 7); x.fill();
       if (step == 0) path(x, pr, [on(21), on(74)], '#ffd23f', 5);
-      if (step == 1) { const q = on(9), e = q.map((v, i) => v + face[i] * 17); path(x, pr, [q, e], '#ff8a92', 2.2); } // which way the screen is pointing
+      if (step == 1) { // a big club head that turns with the screen, and an arrow out of each to show they point the same way
+        const wd = nrm(cross(club, face)), sg = wd[2] > 0 ? 1 : -1, C = on(76).map((v, i) => v + wd[i] * sg * 7), at = (a, b, d) => pr(C.map((v, i) => v + wd[i] * sg * a + club[i] * b + face[i] * d)), poly = (Q, col) => { x.fillStyle = col; x.beginPath(); Q.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.fill(); };
+        const plate = d => [at(-9, -5, d), at(11, -9, d), at(11, 6, d), at(-9, 6, d)]; path(x, pr, [on(21), on(74)], '#dfe7e1', 3); poly(plate(-3), '#8fa79a'); poly(plate(0), '#ff8a92');
+        const arrow = q => { const e = q.map((v, i) => v + face[i] * 26), a = pr(q), t = pr(e), an = Math.atan2(t[1] - a[1], t[0] - a[0]), w = d => [t[0] - 8 * Math.cos(an + d), t[1] - 8 * Math.sin(an + d)]; path(x, pr, [q, e], '#fff', 2.4); poly([[t[0] + 3 * Math.cos(an), t[1] + 3 * Math.sin(an)], w(.55), w(-.55)], '#fff'); };
+        arrow(on(14)); arrow(C); }
       const A = mark(x, pr(on(8))), S = mark(x, pr(on(50))), E = mark(x, pr(on(HEAD)));
       x.restore(); const sd = hand;
       if (step == 0) { tag(x, W, 'Your phone', A, 46 * sd, -26, '#fff'); tag(x, W, 'Shaft', S, 44 * sd, -10, '#ffd23f'); tag(x, W, 'Club head', E, -44 * sd, -34, '#c4e2ce'); }
-      if (step == 1 || step == 2) { x.font = "800 20px 'Archivo Black', Archivo, sans-serif"; x.textAlign = 'center'; const q = x.measureText(name).width + 32; x.fillStyle = step == 1 ? '#ff8a92' : '#ffd23f'; x.beginPath(); x.roundRect(W / 2 - q / 2, 12, q, 38, 19); x.fill(); x.fillStyle = '#0d2a1a'; x.fillText(name, W / 2, 38); }
+      if (step == 1) { tag(x, W, 'Screen', A, 62 * sd, -4, '#ffd23f'); tag(x, W, 'Club face', E, 58 * sd, -26, '#ff8a92'); }
+      if (step == 1 || step == 2) { x.font = "800 20px 'Archivo Black', Archivo, sans-serif"; x.textAlign = 'center'; const q = x.measureText(name).width + 32; x.fillStyle = step == 1 ? '#ff8a92' : '#ffd23f'; x.beginPath(); const y = step == 1 ? H - 48 : 12; x.roundRect(W / 2 - q / 2, y, q, 38, 19); x.fill(); x.fillStyle = '#0d2a1a'; x.fillText(name, W / 2, y + 26); }
       if (step == 3) { const v = cl(quick(t) / top, 0, 1), X = hand > 0 ? 22 : W - 40, h = H - 70, pk = t > 2.36; x.fillStyle = 'rgba(8,26,17,.8)'; x.beginPath(); x.roundRect(X, 34, 18, h, 9); x.fill(); x.fillStyle = '#ffd23f'; x.beginPath(); x.roundRect(X, 34 + h * (1 - v), 18, Math.max(4, h * v), 9); x.fill(); if (pk) { x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(X - 5, 34); x.lineTo(X + 23, 34); x.stroke(); } x.fillStyle = '#f3fff6'; x.font = '800 14px Archivo, sans-serif'; x.textAlign = hand > 0 ? 'left' : 'right'; x.fillText('Speed', hand > 0 ? 14 : W - 14, 24); }
     }
     return { stop: run(cv, frame) };
