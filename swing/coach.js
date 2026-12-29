@@ -154,6 +154,21 @@
     const good = goal == 'straight' ? 'The ball starts on your line and stays there, and the Strike page shows your face and path both within about 3°.' : `The ball starts a little ${side(wP)}, bends back ${side(-wP)} and finishes near your line.`;
     return { what: what + (soft && !many ? ` It came up short, because you used ${Math.round(s.w)}% power.` : ''), face: reason, path: reason2, change, good };
   }
+  /* what you were trying to hit with each swing. You mark it; anything you haven't marked counts as straight, as most shots are meant to be */
+  const meant = s => s.m == 'draw' || s.m == 'fade' ? s.m : 'straight', worked = (s, g = meant(s)) => g == 'straight' ? fault(s) == 'good' : read(s).kind == g && read(s).on; // straight: it finished close to the line, with enough on it. A draw or fade has to bend that way too
+  // the same thing going wrong again and again, in the swings you meant to go one way. Each habit: what it is, how many of them had it, and the one move that helps most
+  function pattern(L, goal) {
+    const n = L.length; if (!n) return null; const h = L[n - 1].h || 1, wP = goal == 'draw' ? 5 : goal == 'fade' ? -5 : 0, wF = wP / 2, R = v => v * h > 0 ? 'right' : 'left', cnt = f => L.filter(f).length, F = s => faceOf(s) - wF, P = s => s.p - wP;
+    const H = [
+      { k: 'open', n: cnt(s => F(s) > 3), t: goal == 'draw' ? 'Your face stays too open to draw it' : 'Your face keeps opening', cue: 'Roll your forearms through' },
+      { k: 'closed', n: cnt(s => F(s) < -3), t: goal == 'fade' ? 'Your face is too closed to fade it' : 'Your face keeps closing', cue: goal == 'fade' ? 'Keep your front hand firm' : 'Keep your wrists quiet' },
+      { k: 'out', n: cnt(s => P(s) > 3), t: `You swing too far ${R(1)}${goal == 'straight' ? '' : ' for a ' + goal}`, cue: goal == 'fade' ? `Swing across to the ${R(-1)}` : 'Swing straight down the line' },
+      { k: 'in', n: cnt(s => P(s) < -3), t: `You swing too far ${R(-1)}${goal == 'straight' ? '' : ' for a ' + goal}`, cue: goal == 'draw' ? `Swing out to the ${R(1)}` : 'Swing straight down the line' },
+      { k: 'soft', n: cnt(s => !s.old && s.w < WEAK * 100), t: 'You keep easing off', cue: 'Hands back to shoulder height' }].sort((a, b) => b.n - a.n);
+    const ok = cnt(s => worked(s, goal)), top = H[0], both = H.find(q => q.k == 'open').n + H.find(q => q.k == 'closed').n, need = Math.max(1, Math.ceil(n * .4));
+    const main = ok >= n * .7 ? { k: 'good', n: ok, t: 'This one\'s working', cue: 'Same count, same finish' } : top.n >= need ? top : both >= n * .5 || n > 2 ? { k: 'mixed', n: both, t: 'No two are the same yet', cue: 'Count it: one back, two through' } : { k: 'near', n: 0, t: 'Close, but not quite', cue: 'Hold still first' };
+    return { n, ok, main, face: mean(L.map(faceOf)), path: mean(L.map(s => s.p)), habits: H.filter(q => q.n), count: k => (H.find(q => q.k == k) || {}).n || 0, h };
+  }
   const note = (t, o) => { const L = load(), s = L.find(x => x.t == t); if (s) { Object.assign(s, o); try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) {} } };
   /* you, on a normal day: the average of up to 10 other swings. best: the closest one to the target that still has its recording */
   const avg = (L, f) => { const v = L.map(f).filter(x => x != null && isFinite(x)); return v.length > 2 ? mean(v) : null; };
@@ -183,7 +198,7 @@
   }
   // how one number has moved: your last few swings against the few before. key: miss, face, path, tempo or power
   const TR = { miss: { f: miss, good: [0, SIDE] }, face: { f: faceOf, good: [-3, 3] }, path: { f: s => s.p, good: [-3, 3] }, tempo: { f: s => s.td ? ratio(s) : null, good: [2.4, 3.6] }, power: { f: s => s.old ? null : s.w, good: [90, 105] } };
-  function trend(key, L) { const T = TR[key], P = L.map(s => ({ s, v: T.f(s) })).filter(q => q.v != null && isFinite(q.v)).slice(-24), n = Math.min(10, Math.floor(P.length / 2)), a = mean(P.slice(-n).map(q => q.v)), b = mean(P.slice(-2 * n, -n).map(q => q.v)), far = q => Math.max(0, T.good[0] - q, q - T.good[1]); return { P, n, now: a, was: b, good: T.good, gain: mean(P.slice(-2 * n, -n).map(q => far(q.v))) - mean(P.slice(-n).map(q => far(q.v))) }; }
+  function trend(key, L, goal) { const wP = goal == 'draw' ? 5 : goal == 'fade' ? -5 : 0, up = key == 'path' ? wP : key == 'face' ? wP / 2 : 0, T = { f: TR[key].f, good: TR[key].good.map(v => v + up) }, P = L.map(s => ({ s, v: T.f(s) })).filter(q => q.v != null && isFinite(q.v)).slice(-24), n = Math.min(10, Math.floor(P.length / 2)), a = mean(P.slice(-n).map(q => q.v)), b = mean(P.slice(-2 * n, -n).map(q => q.v)), far = q => Math.max(0, T.good[0] - q, q - T.good[1]); return { P, n, now: a, was: b, good: T.good, gain: mean(P.slice(-2 * n, -n).map(q => far(q.v))) - mean(P.slice(-n).map(q => far(q.v))) }; }
   // a range ball, for what you're working on: was it good enough, and what to say about it
   function rangeBall(kind, s) {
     if (kind == 'draw' || kind == 'fade') {
@@ -198,6 +213,6 @@
     const ok = Math.abs(s.x) <= SIDE, open = s.e > 0;
     return { ok, head: ok ? 'Straight' : s.x > 0 ? 'Right' : 'Left', say: ok ? 'Same again.' : `Face ${Math.round(Math.abs(s.e))}° too ${open ? 'open. Roll your forearms.' : 'closed. Quiet wrists.'}` };
   }
-  const api = { why, explain, load, add, pack, recOf, entry, miss, avgMiss, fault, measure, keep, fill, fromFlight, usual, bestOf, say, trend, ratio, faceOf, tip, lesson, read, answer, note, rangeBall, SIDE, WEAK };
+  const api = { meant, worked, pattern, why, explain, load, add, pack, recOf, entry, miss, avgMiss, fault, measure, keep, fill, fromFlight, usual, bestOf, say, trend, ratio, faceOf, tip, lesson, read, answer, note, rangeBall, SIDE, WEAK };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SwingCoach = api;
 })(typeof self !== 'undefined' ? self : this);
