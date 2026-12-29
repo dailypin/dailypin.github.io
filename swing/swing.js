@@ -98,6 +98,27 @@
     return { peakAccel: peak, peakSpin: gpk, power, twist: atPk, face: Math.max(-5, Math.min(5, atPk * 0.045)) };
   }
 
+  /* ---------- how far forward the ball is placed (the height and spin test) ----------
+     Held still, gravity says how the shaft hangs and how far the screen tips, but not which way is north. Two things tip the screen:
+     placing the ball forward or back (the whole phone leans along the target line), and turning the phone a little in your hands.
+     rho is that turn in your usual grip (radians, from normalTurn). Anything beyond it counts as placing the ball.
+     U: up, in the phone's axes. SH: the shaft's axis. lean: degrees, + = ball forward, hands behind, screen up. T: the target in the phone's axes */
+  function leanOf(U, SH, hand, rho = 0) {
+    const sz = Math.min(1, Math.abs(dot(SH, U))), fz = dot(FACE, U), cl = d => Math.sqrt(1 - Math.min(1, sz / Math.cos(d)) ** 2);
+    let lo = -55 * D, hi = 55 * D;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (Math.cos(rho) * Math.sin(m) + Math.sin(rho) * cl(m) * Math.cos(m) > fz) hi = m; else lo = m; }
+    const d = (lo + hi) / 2, c = cl(d), sl = Math.sqrt(1 - c * c), cr = Math.cos(rho), sr = Math.sin(rho);
+    // the shaft and the screen in the world: turned in the hands by rho, then leaned by d along the target line
+    const tip = v => [v[0], v[1] * Math.cos(d) - v[2] * Math.sin(d), v[1] * Math.sin(d) + v[2] * Math.cos(d)];
+    const s = tip([hand * c, 0, -sl]), f = tip([hand * sl * sr, cr, c * sr]), x = cross(s, f), X = cross(SH, FACE);
+    return { lean: d / D, T: add(add(mul(SH, s[1]), mul(FACE, f[1])), mul(X, x[1])) };
+  }
+  const normalTurn = (U, SH) => { const c = Math.sqrt(1 - Math.min(1, dot(SH, U) ** 2)); return Math.asin(Math.max(-.42, Math.min(.42, dot(FACE, U) / Math.max(.2, c)))); };
+  const upOf = (g, sigma) => { const U = mul(norm(g), sigma); return { U, SH: U[1] >= 0 ? [0, -1, 0] : [0, 1, 0] }; };
+  // live, from one gravity reading
+  const leanNow = (g, ua, hand, rho) => { const { U, SH } = upOf(g, isApple(ua) ? -1 : 1); return leanOf(U, SH, hand, rho).lean; };
+  const smooth = (x, a, b) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+
   /* ---------- analysis ---------- */
   function analyze(rec, opt = {}) {
     const hand = opt.hand || rec.hand || 1, L = MODEL.club;
@@ -181,6 +202,14 @@
       Td = norm(sub(FACE, mul(Ud, dot(FACE, Ud))));
       Rd = cross(Td, Ud);
     }
+    // rec.lean: height comes from where the ball is placed. A real lean would swing the target line round if it were taken from the shaft
+    // alone, so it moves over to the screen's direction as the lean grows. Small ones are left exactly as they were
+    let lean = 0, leanW = 0, turn = 0;
+    if (rec.lean) {
+      const l = leanOf(Ud, SH, hand, rec.lean.rho || 0); lean = l.lean; leanW = smooth(Math.abs(lean), 2, 6); turn = normalTurn(Ud, SH);
+      const flat = v => norm(sub(v, mul(Ud, dot(v, Ud))));
+      if (leanW > 0) { Td = flat(add(mul(flat(Td), 1 - leanW), mul(flat(l.T), leanW))); Rd = cross(Td, Ud); }
+    }
     const q0 = qfromMatrix([Rd, Td, Ud]);
 
     // integrate the gyro from address
@@ -201,6 +230,8 @@
       lin.push(S[i].lin || 0);
     }
     const s0 = sW[i0], f0 = fW[i0];
+    // where the shaft and screen would have been with the ball in the usual place (the same as they were, unless it's a real lean)
+    const unlean = (v, w = leanW) => { if (!w) return v; const a = -lean * w * D; return [v[0], v[1] * Math.cos(a) - v[2] * Math.sin(a), v[1] * Math.sin(a) + v[2] * Math.cos(a)]; }, su = unlean(s0), fu = unlean(f0), sTop = lean ? unlean(s0, 1) : s0;
     const maxSpin = Math.max(...S.slice(i0).map(s => Math.hypot(s.r[0], s.r[1], s.r[2])));
 
     // events
@@ -211,9 +242,9 @@
     let iEnd = n - 1; while (iEnd > iStart && t[iEnd] > tEnd) iEnd--;
     let iPk = iStart; for (let i = iStart; i <= iEnd; i++) if (speed[i] > speed[iPk]) iPk = i;
     // the backswing is often slow enough not to count as the start, so look for the top all the way back to address
-    let iTop = i0; for (let i = i0; i <= iPk; i++) if (dot(sW[i], s0) < dot(sW[iTop], s0)) iTop = i;
+    let iTop = i0; for (let i = i0, back = false; i <= iPk; i++) { const c = dot(sW[i], sTop); if (rec.lean) { if (c < .3) back = true; else if (back && c > .85) break; } if (c < dot(sW[iTop], sTop)) iTop = i; } // with a lean, stop once it's back at the ball: a big finish isn't the top
     if (iTop >= iPk) iTop = Math.max(i0, iPk - 1);
-    let iImp0 = iTop; for (let i = iTop; i <= iEnd; i++) if (dot(sW[i], s0) > dot(sW[iImp0], s0)) iImp0 = i;
+    let iImp0 = iTop; for (let i = iTop; i <= iEnd; i++) if (dot(sW[i], sTop) > dot(sW[iImp0], sTop)) iImp0 = i;
 
     // swing plane: the axis the shaft swings around on the way down (twist about the shaft left out)
     let nsum = [0, 0, 0];
@@ -237,8 +268,18 @@
 
     // Q maps device -> world (x right of target, y target, z up) directly, because q0 was built from those axes
     const vI = mul(cross(wI, sI), MODEL.club);              // clubhead velocity, hands as the pivot
-    const path = hAng(vI);
-    const face = wrap(hAng(fI) - hAng(f0));
+    let face = wrap(hAng(fI) - hAng(f0));
+    let path = hAng(vI), steep = Math.atan2(vI[2], Math.hypot(vI[0], vI[1])) / D;
+    // a ball placed back is met earlier in the arc, and one placed forward later, which would turn every low shot into a push and every
+    // high one into a pull. So the path is read where the club would have met a ball in the usual place
+    if (leanW > 0) {
+      const sp = norm(sub(su, mul(nrm, dot(su, nrm))));
+      const th = s => Math.atan2(dot(nrm, cross(sp, s)), dot(sp, s));
+      for (let i = iTop + 1; i <= iEnd; i++) { const p = th(sW[i - 1]), c = th(sW[i]); if (p < 0 && c >= 0 && c - p < 2) {
+        const u = -p / (c - p), v = cross(add(mul(wW[i - 1], 1 - u), mul(wW[i], u)), norm(add(mul(sW[i - 1], 1 - u), mul(sW[i], u)))); path = hAng(v); steep = Math.atan2(v[2], Math.hypot(v[0], v[1])) / D;
+        // the face: halfway between swinging back to exactly how you set up, and making your usual swing at a ball that's been moved
+        const fn = add(mul(fW[i - 1], 1 - u), mul(fW[i], u)); face += leanW * wrap(hAng(fn) - hAng(fu) - face) / 2; break; } }
+    }
     const faceToPath = wrap(face - path);
     const attack = Math.atan2(vI[2], Math.hypot(vI[0], vI[1])) / D;
     const planeAngle = Math.acos(Math.min(1, Math.abs(nrm[2]))) / D;
@@ -263,7 +304,7 @@
       t, s: sW, f: fW, speed, roll, lin, n: nrm, i0, iStart, iTop, iPk, iEnd, impact: { k, frac, t: tI, s: sI, f: fI, v: vI, found: impactFound },
       path, planePath, face, faceToPath, attack, planeAngle, twist,
       clubSpeed: len(vI), spinAtImpact: len(sub(wI, mul(sI, dot(wI, sI)))) / D,
-      returnErr: angBetween(sI, s0), maxSpin, check, targetFromScreen, s0, f0,
+      ...(rec.lean ? { lean, steep, turn } : {}), returnErr: angBetween(sI, s0), maxSpin, check, targetFromScreen, s0, f0,
     };
   }
 
@@ -313,6 +354,7 @@
     const hand = o.hand || 1, hz = o.hz || 60, noise = o.noise || 0, gyroBias = o.bias || [0, 0, 0];
     const pathT = (o.path || 0) * D, faceT = ((o.path || 0) + (o.faceToPath || 0)) * D;
     const lie = 60 * D, cx = hand * Math.cos(lie), sz = Math.sin(lie);
+    // o.lean: the ball placed forward (+) or back (degrees). o.turn: the phone turned in the hands. The swing itself stays the same
     const s0 = [cx, 0, -sz], T = [0, 1, 0];
     const rotT = a => add(mul(T, Math.cos(a)), mul(cross(s0, T), Math.sin(a)));   // T turned about the shaft
     const d = rotT(Math.atan(Math.tan(pathT) / sz));                                // travel direction at impact
@@ -320,13 +362,18 @@
     const rhoImp = Math.atan(Math.tan(faceT) / sz);
     // device axes in world at address: top of phone up the shaft, screen towards the target (optionally turned)
     // o.upsideDown: top of the phone towards the ball instead of at the hands
-    const yD = mul(s0, o.upsideDown ? 1 : -1), zD = rotT((o.screenYaw || 0) * D), xD = cross(yD, zD), bodyShaft = o.upsideDown ? [0, 1, 0] : SHAFT;
+    const yD = mul(s0, o.upsideDown ? 1 : -1), zD = rotT(((o.screenYaw || 0) - hand * (o.turn || 0)) * D), xD = cross(yD, zD), bodyShaft = o.upsideDown ? [0, 1, 0] : SHAFT;
     const q0 = qfromMatrix([[xD[0], yD[0], zD[0]], [xD[1], yD[1], zD[1]], [xD[2], yD[2], zD[2]]]);
 
     const top = (o.top || 100) * D, tBs = o.tBs || 0.8, tPause = 0.08, tDs = o.tDs || 0.36, tau = 0.07, rhoBs = hand * 50 * D;
     const t1 = 0.8, t2 = t1 + tBs, t3 = t2 + tPause, t4 = t3 + tDs, total = t4 + 1.3;
     const uImp = Math.SQRT1_2, vEnd = 4 * top / tDs;
+    const qLean = qaxis([1, 0, 0], (o.lean || 0) * D);
     function pose(t) {
+      const p = arc(t); if (!o.lean || t > t2) return p;
+      return t < t1 ? qmul(qLean, p) : qslerp(qmul(qLean, p), p, (1 - Math.cos(Math.PI * (t - t1) / tBs)) / 2);
+    }
+    function arc(t) {
       let th = 0, rho = 0;
       if (t < t1) { th = 0; rho = 0; }
       else if (t < t2) { const u = (t - t1) / tBs, e = (1 - Math.cos(Math.PI * u)) / 2; th = -top * e; rho = rhoBs * e; }
@@ -360,6 +407,6 @@
     };
   }
 
-  const api = { MODEL, analyze, shot, idealFace, makeSwing, wrap };
+  const api = { leanNow, MODEL, analyze, shot, idealFace, makeSwing, wrap };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SwingLab = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -25,7 +25,7 @@
   // about 12 KB a swing: rounded readings, from just before the swing to just after it. Works out to the same numbers
   function pack(rec, iEnd) {
     const S = rec.samples.slice(0, iEnd ? iEnd + 20 : undefined), t0 = S[0].t;
-    return { v: 1, hand: rec.hand, tArm: rec.tArm - t0, tEnd: S[S.length - 1].t - t0, at: rec.at, ua: rec.ua, gravitySign: rec.gravitySign,
+    return { v: 1, hand: rec.hand, tArm: rec.tArm - t0, tEnd: S[S.length - 1].t - t0, at: rec.at, ua: rec.ua, gravitySign: rec.gravitySign, lean: rec.lean,
       s: S.map(x => [rd(x.t - t0, 10), rd(x.iv || 0, 100), x.g.map(v => rd(v, 100)), x.a ? x.a.map(v => rd(v, 100)) : 0, x.r ? x.r.map(v => rd(v, 10)) : 0, rd(x.lin || 0, 100)]) };
   }
   function recOf(s) {
