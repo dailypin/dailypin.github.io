@@ -56,6 +56,12 @@
     path(x, pr, [BALL, [400, 0, 68]], 'rgba(255,255,255,.5)', 1.6, [4, 7]);
   }
 
+  // words on the picture, the right way round even when it's mirrored for a left-hander. mark() works out where a point of the drawing is on the screen
+  const mark = (x, q) => { const m = x.getTransform(), d = Math.min(2.5, devicePixelRatio || 1); return [(m.a * q[0] + m.c * q[1] + m.e) / d, (m.b * q[0] + m.d * q[1] + m.f) / d]; };
+  function tag(x, W, s, p, dx, dy, col) {
+    x.font = '800 14px Archivo, sans-serif'; const w = x.measureText(s).width + 18, X = cl(p[0] + dx - (dx < 0 ? w : 0), 6, W - w - 6), Y = p[1] + dy;
+    x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(dx < 0 ? X + w : X, Y); x.stroke(); x.fillStyle = col; x.beginPath(); x.arc(p[0], p[1], 3.5, 0, 7); x.fill(); x.beginPath(); x.roundRect(X, Y - 13, w, 26, 13); x.fill(); x.fillStyle = '#0d2a1a'; x.textAlign = 'left'; x.fillText(s, X + 9, Y + 5);
+  }
   function play(cv, A, o = {}) {
     const hand = o.hand || 1, m = o.m, tr = track(A, m, hand), t0 = A.t[A.i0], tS = Math.max(t0, A.t[m.iTake] - 260), tTop = A.t[m.iTop], tI = A.impact.t, tE = Math.min(A.t[A.t.length - 1], Math.max(tI + 420, A.t[A.iEnd]));
     // the film's own clock: real time going back, slow coming down and through, and a stop at the hit
@@ -80,7 +86,9 @@
       const now = t < tTop ? 0 : t < tI ? 1 : 2; mine.forEach(([n, L], i) => { if (i > now) return; const Q = L.filter(v => v.t <= t).map(v => v.p); if (i == now) Q.push(P.tip); x.globalAlpha = i == now || now == 2 && i == 1 ? 1 : .3; path(x, pr, Q, COL[n], (i == now ? 5 : 3.4) * (o.small ? 1.7 : 1)); }); x.globalAlpha = 1;
       // the ball waits, then goes
       const g = c < T3 ? 0 : (c - T3) / 1000; if (g < 2.6) { const d = g * 620, q = pr([BALL[0] + d * Math.cos(st), BALL[1] + g * 190, BALL[2] + d * Math.sin(st)]); if (g) path(x, pr, [BALL, [BALL[0] + d * Math.cos(st), BALL[1] + g * 190, BALL[2] + d * Math.sin(st)]], 'rgba(255,255,255,.4)', 2); x.fillStyle = '#fff'; x.beginPath(); x.arc(q[0], q[1], 4.6, 0, 7); x.fill(); }
-      x.restore(); if (o.onTime) o.onTime(c / TL, phase());
+      const ph = phase(), lab = o.face && (c < 240 || ph == 3), on3 = l => mark(x, pr([0, 1, 2].map(j => r.s.H[j] + r.s.club[j] * l))), pF = lab && on3(8), pS = lab && on3(48), pH = lab && on3(HEAD);
+      x.restore(); if (lab) { const sd = pH[0] >= pF[0] ? 1 : -1; tag(x, W, ph == 3 ? o.face : 'Face: your screen', pF, -34 * sd, -26, '#ff8a92'); tag(x, W, 'Shaft', pS, 40 * sd, -20, '#ffd23f'); }
+      if (o.onTime) o.onTime(c / TL, ph);
     }
     const stop = run(cv, frame, o.small), set = v => { on = v; if (o.onPlay) o.onPlay(on); };
     cv.onpointerdown = e => { dg = [e.clientX, yaw]; mv = 0; try { cv.setPointerCapture(e.pointerId); } catch (_) {} };
@@ -179,5 +187,30 @@
     }
     return { stop: run(cv, frame) };
   }
-  root.SwingFilm = { play, strike, speed, move, teach };
+  /* ---------- what the game takes as the shaft, the face, the path and the power ---------- */
+  function explain(cv, step, o = {}) {
+    const hand = o.hand || 1, g = G(), dir = t => { const k = g.at(t); return nrm(k.slice(11, 14)); }, N = nrm(cross(dir(2.2), dir(2.38))); let c = still() ? 1900 : 0;
+    const quick = t => Math.acos(cl(dot(dir(t - .012), dir(t + .012)), -1, 1)); let top = 0; for (let t = 1; t < 3; t += .02) top = Math.max(top, quick(t));
+    function frame(dt) {
+      if (!still()) c += dt; const F = fit(cv); if (!F) return; const [x, W, H] = F; let t = .4, yaw = -64, pitch = 8, zoom = 1, size = [300, 300], roll = 0, tilt = 0, name = '';
+      if (step == 0) yaw = -62 + 16 * Math.sin(c / 1700);
+      if (step == 1) { zoom = 3.3; size = null; yaw = 36; const u = Math.sin(c / 1250); roll = 34 * cl(u * 1.5, -1, 1); name = Math.abs(roll) < 7 ? 'Square' : roll > 0 ? 'Open' : 'Closed'; }
+      if (step == 2) { const i = Math.floor(c / 3400) % 3; tilt = [0, 15, -15][i]; name = ['Straight', 'In-to-out', 'Out-to-in'][i]; t = Math.min(2.86, 1.95 + (c % 3400) / 1000 * .36); yaw = -84; pitch = 34; size = [330, 400]; }
+      if (step == 3) { t = Math.min(3.3, .8 + (c % 4300) / 1000 * .8); yaw = -24; size = [350, 374]; }
+      const near = step == 2 ? ease(1 - Math.abs(t - 2.38) / .5) : 0, k = g.at(t), a0 = tilt * D * hand, u0 = dir(t), club = nrm(mix(u0, [u0[0] * Math.cos(a0) - u0[2] * Math.sin(a0), u0[1], u0[0] * Math.sin(a0) + u0[2] * Math.cos(a0)], near));
+      let face = nrm(cross(N, club)); const w = cross(club, face), ro = roll * D; if (ro) { const sg = w[2] > 0 ? 1 : -1; face = nrm(face.map((v, i) => v * Math.cos(ro) + sg * w[i] * Math.sin(ro))); }
+      const B = { k, club, face, pitch, raw: 1 }, r = g.draw(t, yaw, g.PAL, B), pr = r.pr, on = l => r.s.H.map((v, i) => v + club[i] * l); scene(x, W, H); stage(x, W, H, hand, zoom, step == 1 ? pr([3, 62, 33]) : null, size); if (step == 2) x.translate(-12, -52); if (step == 3) x.translate(26, 0); turf(x, pr);
+      if (step == 2) { const v = [Math.cos(a0), Math.sin(a0)], P = l => [BALL[0] + v[0] * l, 1, BALL[2] + v[1] * l]; path(x, pr, [P(-95), P(150)], '#ffd23f', 6); const e = pr(P(170)), m = [[-1, 1], [-1, -1]].map(([l, s]) => pr([P(142)[0] - v[1] * 14 * s, 1, P(142)[2] + v[0] * 14 * s])); x.fillStyle = '#ffd23f'; x.beginPath(); x.moveTo(e[0], e[1]); m.forEach(q => x.lineTo(q[0], q[1])); x.fill(); }
+      parts(x, r.parts); const bl = pr([BALL[0] + (t > 2.38 ? (t - 2.38) * 700 : 0), BALL[1] + (t > 2.38 ? (t - 2.38) * 210 : 0), BALL[2]]); x.fillStyle = '#fff'; x.beginPath(); x.arc(bl[0], bl[1], 4.6, 0, 7); x.fill();
+      if (step == 0) path(x, pr, [on(21), on(74)], '#ffd23f', 5);
+      if (step == 1) { const q = on(9), e = q.map((v, i) => v + face[i] * 17); path(x, pr, [q, e], '#ff8a92', 2.2); } // which way the screen is pointing
+      const A = mark(x, pr(on(8))), S = mark(x, pr(on(50))), E = mark(x, pr(on(HEAD)));
+      x.restore(); const sd = hand;
+      if (step == 0) { tag(x, W, 'Your phone', A, 46 * sd, -26, '#fff'); tag(x, W, 'Shaft', S, 44 * sd, -10, '#ffd23f'); tag(x, W, 'Club head', E, -44 * sd, -34, '#c4e2ce'); }
+      if (step == 1 || step == 2) { x.font = "800 20px 'Archivo Black', Archivo, sans-serif"; x.textAlign = 'center'; const q = x.measureText(name).width + 32; x.fillStyle = step == 1 ? '#ff8a92' : '#ffd23f'; x.beginPath(); x.roundRect(W / 2 - q / 2, 12, q, 38, 19); x.fill(); x.fillStyle = '#0d2a1a'; x.fillText(name, W / 2, 38); }
+      if (step == 3) { const v = cl(quick(t) / top, 0, 1), X = hand > 0 ? 22 : W - 40, h = H - 70, pk = t > 2.36; x.fillStyle = 'rgba(8,26,17,.8)'; x.beginPath(); x.roundRect(X, 34, 18, h, 9); x.fill(); x.fillStyle = '#ffd23f'; x.beginPath(); x.roundRect(X, 34 + h * (1 - v), 18, Math.max(4, h * v), 9); x.fill(); if (pk) { x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(X - 5, 34); x.lineTo(X + 23, 34); x.stroke(); } x.fillStyle = '#f3fff6'; x.font = '800 14px Archivo, sans-serif'; x.textAlign = hand > 0 ? 'left' : 'right'; x.fillText('Speed', hand > 0 ? 14 : W - 14, 24); }
+    }
+    return { stop: run(cv, frame) };
+  }
+  root.SwingFilm = { play, strike, speed, move, teach, explain };
 })(typeof self !== 'undefined' ? self : this);
