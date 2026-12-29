@@ -2234,7 +2234,7 @@ function bindClubs(){const row=$('cps');if(!row)return;const B=[...row.children]
  B.forEach((b,i)=>{b.onclick=()=>pick(i);b.onkeydown=e=>{const s={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(s){e.preventDefault();pick((i+s+B.length)%B.length,1)}}});
  clubSync();mid(B[clubI()]);$('cgo').onclick=()=>address(clubI())}
 // how long the aim arrow is: as far as a full swing with the picked club carries. It keeps that length while the ball flies. def: when no club has been picked
-function aimLen(k,def){if(cur.putt||cur.range)return def;if(k<=0&&($('cps')||['ready','address','swing','howto'].includes(phase)))cur._aimL=clubCarry(clubI());else if(k<=0)return def;return cur._aimL>5?cur._aimL:def}
+function aimLen(k,def){if(cur.putt)return def;if(k<=0&&($('cps')||['ready','address','swing','howto'].includes(phase)))cur._aimL=clubCarry(clubI());else if(k<=0)return def;return cur._aimL>5?cur._aimL:def}
 // the distance beside the tip of the arrow, on the way to the shot
 function aimTag(c,x,y,L,W){if(cur.putt||cur.range||!$('cps'))return;const s=U(L);c.save();c.font='800 13px Archivo,sans-serif';c.textAlign='center';c.textBaseline='middle';const w=c.measureText(s).width+16,X=x+18+w>W?x-14-w/2:x+14+w/2;c.fillStyle='rgba(8,30,20,.82)';c.beginPath();c.roundRect?c.roundRect(X-w/2,y-12,w,24,12):c.rect(X-w/2,y-12,w,24);c.fill();c.fillStyle='#fff';c.fillText(s,X,y+1);c.restore()}
 // where the picked club comes down along your aim, before any side wind: a gold ring on the hole. Not where buildings are in the way
