@@ -69,7 +69,7 @@
  const RPC={
   check_name:()=>({data:null,error:null}),
   // the real database hides a comment once 3 different players report it
-  report_comment:a=>{if(a.p_kind=='round'){RS.forEach(r=>(r.notes||[]).forEach(n=>{if(n.id==a.p_id)n.hidden=true}));return{data:null,error:null}}const T=DB[a.p_kind=='open'?'comments':'league_comments'],c=T.find(x=>x.id==a.p_id);if(!c)return err('That comment isn\'t there any more.');if(c.user_id=='u1')return err('You can delete your own comment instead.');c.reports=(c.reports||0)+1;if(c.reports>=3)c.hidden=true;return{data:null,error:null}},
+  report_comment:a=>{if(a.p_kind=='round'){RS.forEach(r=>(r.notes||[]).concat(r.chat||[]).forEach(n=>{if(n.id==a.p_id)n.hidden=true}));return{data:null,error:null}}const T=DB[a.p_kind=='open'?'comments':'league_comments'],c=T.find(x=>x.id==a.p_id);if(!c)return err('That comment isn\'t there any more.');if(c.user_id=='u1')return err('You can delete your own comment instead.');c.reports=(c.reports||0)+1;if(c.reports>=3)c.hidden=true;return{data:null,error:null}},
   start_shot:()=>{if(todayRow('scores'))return err('already started');const tok=uuid();DB.scores.push({id:nextId++,user_id:'u1',day,distance:null,token:tok,created_at:new Date().toISOString()});return{data:tok,error:null}},
   submit_shot:a=>submit('scores',null,a),
   retake_shot:a=>retake('scores',null,a.p_via),
@@ -154,7 +154,10 @@
    return{data:JSON.parse(JSON.stringify({balls:L.map(q=>({u:q.u,side:q.side,turn:q.turn,shots:q.shots,dist:q.dist,holed:!!q.holed,done:!!q.done,b:q.state.b,l:q.state.l,c:q.state.c})),notes:(r.notes||[]).filter(n=>n.hole==h&&!n.hidden)})),error:null}},
   round_comment:a=>{const r=rfind(a.p_round),t=String(a.p_body).trim();if(/(https?:\/\/|www\.)/i.test(t))return rno('Links aren\'t allowed in comments.');if(/\b(sh[i1]t|f+u+c+k|knob|twat)/i.test(t))return rno('Please keep comments friendly. That one isn\'t allowed.');
    const add=(by,body)=>(r.notes=r.notes||[]).push({id:nextId++,hole:a.p_hole,side:a.p_side,turn:a.p_turn,u:a.p_ball,by,name:prof(by).name,avatar_v:prof(by).avatar_v||null,body,at:new Date().toISOString(),pre:!r.hits.some(q=>q.u==a.p_ball&&q.hole==a.p_hole&&q.turn==a.p_turn)});add('u1',t);const o=r.players.find(p=>p.id!='u1'&&p.status=='in');if(o)setTimeout(()=>add(o.id,'Ha, I\'ll take that'),5000);return RPC.round_balls(a)},
-  round_comment_delete:a=>{RS.forEach(r=>r.notes=(r.notes||[]).filter(n=>n.id!=a.p_id));return{data:null,error:null}},
+  round_chat:a=>{const r=rfind(a.p_round);return{data:JSON.parse(JSON.stringify((r.chat||[]).filter(n=>!n.hidden))),error:null}},
+  round_say:a=>{const r=rfind(a.p_round),t=String(a.p_body).trim();if(/(https?:\/\/|www\.)/i.test(t))return rno('Links aren\'t allowed in comments.');if(/\b(sh[i1]t|f+u+c+k|knob|twat)/i.test(t))return rno('Please keep comments friendly. That one isn\'t allowed.');
+   const add=(by,body)=>(r.chat=r.chat||[]).push({id:nextId++,by,name:prof(by).name,avatar_v:prof(by).avatar_v||null,body,at:new Date().toISOString()});add('u1',t);const o=r.players.find(p=>p.id!='u1'&&p.status=='in'&&t.toLowerCase().includes('@'+p.name));if(o)setTimeout(()=>add(o.id,'@you we\'ll see about that'),5000);return RPC.round_chat(a)},
+  round_comment_delete:a=>{RS.forEach(r=>{r.notes=(r.notes||[]).filter(n=>n.id!=a.p_id);r.chat=(r.chat||[]).filter(n=>n.id!=a.p_id)});return{data:null,error:null}},
   // the made-up friends have no real shots, so theirs are a copy of yours
   round_replay:a=>{const r=rfind(a.p_round);return{data:r.hits.filter(h=>h.u=='u1'&&h.hole==a.p_hole&&h.shot).map(h=>h.shot),error:null}}});
  const user={id:'u1'};
