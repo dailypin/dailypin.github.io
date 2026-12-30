@@ -375,9 +375,9 @@ function cityView(c,C,L,to,dr){const mv=b=>{const[x,y]=to([b.x,b.y]),o={...b,x,y
 // on the volcano's steep slopes it matters where the ball comes down: find the spot where the shot and the ground meet, straight ahead
 const steepAt=(x,y)=>climbAt(y)+teeBank(x,y);
 function steepGain(carry,lh){const TU=cur.teeUp||0;if(!TU&&!cur.climb)return 0;const K=.85*carry/(4.6*apexOf(carry)*lh);let a=0,b=carry+K*TU;for(let i=0;i<24;i++){const m=(a+b)/2;m<carry+K*(TU-steepAt(0,m))?a=m:b=m}return a-carry}
-function clearAim(c,d){const T=[...c.spires.map(([x,y,r,h])=>[x,y,r+1.5,h+1]),...c.jets.map(j=>[j[0],j[1],jetR(j)+1.5,j[2]+1])],A=apexOf(d),keep=cur;let best=c.aim0,bm=-1e9;cur=c;
+function clearAim(c,d){const T=[...c.spires.map(([x,y,r,h])=>[x,y,r+1.5,h+1]),...c.jets.map(j=>[j[0],j[1],j])],A=apexOf(d),keep=cur;let best=c.aim0,bm=-1e9;cur=c;
  try{const G=(x,y)=>climbAt(y)+teeBank(x,y);for(const o of[0,2,-2,4,-4,6,-6,8,-8,10,-10,13,-13,16,-16,20,-20]){const a=rad(c.aim0+o),sx=Math.sin(a),sy=Math.cos(a);if(o&&(c.lay?lavaAt(d*sx,d*sy):Math.abs(d*Math.sin(rad(o)))>9))continue;const gE=G(d*sx,d*sy),TU=c.teeUp||0;let m=1;
-  for(const[x,y,r,h]of T){const f=x*sx+y*sy,u=f/d,e=Math.abs(x*sy-y*sx)-r;if(f<=0||u>1.12||u<1&&4*A*u*(1-u)+gE*u*u+TU*(1-u*u)>h+G(x,y))continue;m=Math.min(m,e)}
+  for(const[x,y,r,h]of T){const f=x*sx+y*sy,u=f/d;if(h==null){if(f>0&&u<=1.12)m=Math.min(m,jetGap(r,y*sx-x*sy,Math.max(0,4*A*u*(1-u)+gE*u*u+TU*(1-u*u)-G(x,y)))-1.8);continue}const e=Math.abs(x*sy-y*sx)-r;if(f<=0||u>1.12||u<1&&4*A*u*(1-u)+gE*u*u+TU*(1-u*u)>h+G(x,y))continue;m=Math.min(m,e)}
   if(m>=0)return c.aim0+o;if(m-Math.abs(o)*.05>bm){bm=m-Math.abs(o)*.05;best=c.aim0+o}}}finally{cur=keep}return best}
 // the caddie at the volcano: the longest club that comes down on the fairway with room to spare from the rivers and the lava round the green
 function volcanoLay(c,L,D){const k=LIE_K[c.lh.lie]||1,spot=e=>{for(let i=1;i<L.length;i++)for(let t=0;t<1;t+=.1){const x=L[i-1][0]+(L[i][0]-L[i-1][0])*t,y=L[i-1][1]+(L[i][1]-L[i-1][1])*t;if(y>0&&Math.hypot(x,y)>=e)return[x,y]}return null};let best=null;const keep=cur;cur=c;
@@ -389,7 +389,7 @@ function longView(){const H=LH,[bx,by]=H.ball,D=Math.hypot(H.pin[0]-bx,H.pin[1]-
  const CT=H.city,L=(CT?H.road:H.P).map(to),n=L.length-1,row=y=>{for(let i=n;i>0;i--){const a=L[i-1],b=L[i];if(a[1]<=y&&y<b[1]){const t=(y-a[1])/(b[1]-a[1]),l=Math.hypot(b[0]-a[0],b[1]-a[1]);return[a[0]+(b[0]-a[0])*t,(H.W[i-1]+(H.W[i]-H.W[i-1])*t)*Math.min(2.2,l/(b[1]-a[1]))]}}return y>=L[n][1]?CT?[L[n][0],11]:[0,9]:[L[0][0],-6]};
  const T=Array.from({length:49},(_,i)=>row(-40+(D+46)*i/48)),fw={y0:-40,cy:D/2,at:y=>{const v=Math.max(0,Math.min(47.999,(y+40)/(D+46)*48)),i=Math.floor(v),f=v-i;return[T[i][0]+(T[i+1][0]-T[i][0])*f,T[i][1]+(T[i+1][1]-T[i][1])*f]}};
  const W=H.ponds.map(p=>{const[x,y]=to(p);return{x,y:y-D,rx:p[2],ry:p[2],...(p[3]?{isl:p[3],where:''}:{})}}),sand=H.sand.map(p=>[...to(p),p[2],p[3]+spin]);while(sand.length<3)sand.push([0,0,0,0]);
- const w2=(x,y)=>[bx+x*q[0]+y*u[0],by+x*q[1]+y*u[1]],sea=H.sea&&((x,y)=>shoreAt(H.sea,...w2(x,y))),c={lh:H,fx:H.fx||[],storm:H.storm,place:H.place,...(H.dome?{dome:H.dome}:{}),...(H.spires&&!H.jets?{spires:H.spires.map(j=>[...to(j),...j.slice(2)])}:{}),...(H.jets?{shelf:H.shelf,jets:H.jets.map(j=>[...to(j),j[2],j[3]]),spires:H.spires.map(j=>[...to(j),j[2],j[3]]),lavaSet:longScene(H).map(j=>[...to(j),...j.slice(2)]),rivers:H.rivers.map(([x,y,a,b,h])=>[...to([x,y]),a*q[0]+b*q[1],a*u[0]+b*u[1],h])}:{}),pin:D,bend:.01,style:H.style,shore:H.sea,sea,coast:H.sea?[bx,by,...q,...u]:null,wind:[H.wind[0]*u[0]+H.wind[1]*u[1],H.wind[0]*q[0]+H.wind[1]*q[1]],water:W[0],water2:W[1],sand,fw,
+ const w2=(x,y)=>[bx+x*q[0]+y*u[0],by+x*q[1]+y*u[1]],sea=H.sea&&((x,y)=>shoreAt(H.sea,...w2(x,y))),c={lh:H,fx:H.fx||[],storm:H.storm,place:H.place,...(H.dome?{dome:H.dome}:{}),...(H.spires&&!H.jets?{spires:H.spires.map(j=>[...to(j),...j.slice(2)])}:{}),...(H.jets?{shelf:H.shelf,jets:H.jets.map(j=>[...to(j),...j.slice(2)]),spires:H.spires.map(j=>[...to(j),j[2],j[3]]),lavaSet:longScene(H).map(j=>[...to(j),...j.slice(2)]),rivers:H.rivers.map(([x,y,a,b,h])=>[...to([x,y]),a*q[0]+b*q[1],a*u[0]+b*u[1],h])}:{}),pin:D,bend:.01,style:H.style,shore:H.sea,sea,coast:H.sea?[bx,by,...q,...u]:null,wind:[H.wind[0]*u[0]+H.wind[1]*u[1],H.wind[0]*q[0]+H.wind[1]*q[1]],water:W[0],water2:W[1],sand,fw,
   // trees right on top of the ball, or between it and the camera, are left out
   woods:H.woods.map(t=>[...to(t),...t.slice(2)]).filter(([x,y])=>!(y<7&&y>-60&&Math.abs(x)<14)&&Math.hypot(x,y)>8)};
  // short of a full wedge you pick how much of a swing the ball gets, and swing as normal
@@ -477,7 +477,7 @@ function flatCoast(c,at){const[bx,by,qx,qy,ux,uy]=cur.coast,C=cur.shore,lo=(X,Y)
   c.fillStyle=k&&a[0]-a[1]>ROCK?'#dcc48f':rock;c.beginPath();q.forEach((p,j)=>j?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fill()}}
 const cap1=t=>t.replace(/^./,c=>c.toUpperCase());
 // a drop at the volcano is moved a few steps if a fountain or a rock is right in front of it, so nobody is stuck behind one
-function freeDrop(x,y){if(!cur.spires)return[x,y];const T=[...(cur.jets||[]).map(j=>[j[0],j[1],jetR(j)]),...cur.spires];let best=[x,y],bm=-1e9;
+function freeDrop(x,y){if(!cur.spires)return[x,y];const T=[...(cur.jets||[]).flatMap(j=>j[3]==2?[-1,1].map(e=>[j[0]+e*jetR(j),j[1],2*jetFat(j)]):[[j[0],j[1],jetR(j)]]),...cur.spires];let best=[x,y],bm=-1e9;
  for(const b of[0,6,12,18])for(const o of[0,4,-4,8,-8,12,-12]){const X=x+o,Y=y-b;if(inWater(cur,X,Y-cur.pin)||cur.jets&&Math.hypot(X,Y-cur.pin)<lavaIsl()+2)continue;const l=Math.hypot(X,cur.pin-Y)||1,a=-X/l,c=(cur.pin-Y)/l;let m=3;
   for(const[p,q,r]of T){const f=(p-X)*a+(q-Y)*c;if(f>-3&&f<60)m=Math.min(m,Math.abs((p-X)*c-(q-Y)*a)-r)}m-=(b+Math.abs(o))*.02;if(m>2)return[X,Y];if(m>bm){bm=m;best=[X,Y]}}return best}
 function longDone(s){const H=LH;H.shots++;let x=s.X,y=s.Y,putts=0,lie;
@@ -1098,7 +1098,7 @@ function placeHole(H,k,r,ver=MT_GEN){H.place=k;
   H.P=H.P.map(far);H.W=H.W.map(w=>w*1.5);H.len*=2;H.pin=far(o);const n=H.P.length-1;
   for(const t of H.par==3?[.55,.8]:[.3,.45,.62,.8])if(H.sand.length<8){const i=Math.round(n*t),e=(r()<.5?-1:1)*H.W[i]*(.35+r()*.4);H.sand.push([H.P[i][0]+e,H.P[i][1],7,r()-.5])}} // craters in the fairway
  H.fx=H.fx.filter(x=>(k=='moon'?MOON_FX:['bowl','bucket']).includes(x));if(k=='moon'){H.wind=solarWind(r);H.woods=[];if(ver>7&&r()<DOME_P){H.dome=DOME_R;H.sand=H.sand.filter(b=>Math.abs(Math.hypot(b[0]-H.pin[0],b[1]-H.pin[1])-DOME_R)>b[2]*1.4+1)}longMoon(H,r)}
- else{const off=(q,g)=>Math.hypot(q[0]-H.pin[0],q[1]-H.pin[1])>g;delete H.climb;delete H.teeUp;{const k=r(),b=H.par>3;if(k<(b?.6:.42))H.climb=Math.round(10+r()*5);if(k>(b?.4:.42)&&k<.86)H.teeUp=Math.round(9+r()*5)}H.shelf=10;if(H.par==3)H.wind=H.wind.map(v=>v*1.5);H.ponds=[[...H.pin,36,16]];H.sand=H.sand.filter(b=>off(b,44+b[2]));H.woods=[];longVolcano(H,r)}return H}
+ else{const off=(q,g)=>Math.hypot(q[0]-H.pin[0],q[1]-H.pin[1])>g;delete H.climb;delete H.teeUp;{const k=r(),b=H.par>3;if(k<(b?.6:.42))H.climb=Math.round(10+r()*5);if(k>(b?.4:.42)&&k<.86)H.teeUp=Math.round(9+r()*5)}H.shelf=10;if(H.par==3)H.wind=H.wind.map(v=>v*1.5);H.ponds=[[...H.pin,36,16]];H.sand=H.sand.filter(b=>off(b,44+b[2]));H.woods=[];longVolcano(H,r,ver>8)}return H}
 // a one-shot hole: not in a city, on an island green or between trees, where there'd be no way to play the wind. force: always, for the tester mode
 function addStorm(c,seed,force){const r=rngFrom('storm-'+seed),on=r()<STORM_P.day;if(!force&&(!on||seed[0]=='o')||c.urban||c.leg||c.corr||c.water&&c.water.isl)return c;
  const S=stormWind(r,playsLike(c));if(S){Object.assign(c,S);c.fx=(c.fx||[]).filter(k=>!['oak','gate','wall','dome'].includes(k))}return c}
@@ -1167,11 +1167,29 @@ const lavaAt=(x,y)=>{if(y>cur.pin+130||cur.putt)return false;const[gx,gy]=greenM
  const X=HEX,Y=HEX*1.7320508,md=(a,b)=>a-b*Math.floor(a/b),ax=md(x,X)-X/2,ay=md(y,Y)-Y/2,bx=md(x-X/2,X)-X/2,by=md(y-Y/2,Y)-Y/2,a=ax*ax+ay*ay<bx*bx+by*by;return rock0(x-(a?ax:bx),y-(a?ay:by))>0};
 /* what's in the way at the volcano, all kept off the straight line to the flag on a one-shot hole.
    jets: lava fountains [x, y, height], standing in the lava. spires: basalt rocks [x, y, radius, height]. ash: deep ash that plays like sand, in the same shape as a bunker.
-   A fountain is [x, y, height, kind]. JET_K has, for each kind: how wide it is, how much taller or shorter, and how hard it throws the ball out and up.
+   A fountain is [x, y, height, kind, size]; size is 1 if left out. JET_K has, for each kind: how wide it is, how much taller or shorter, and how hard it throws the ball out and up.
    0 a geyser, 1 a palm (low and wide), 2 an arch, 3 three spouts, 4 a little volcano. No kind comes up twice until they've all been used */
-const JET_K=[[2.6,1.14,4,18],[5.6,.62,12,8],[4.6,.86,7,11],[4.4,1,7,12],[4.6,.8,9,10]],jetR=j=>JET_K[j[3]||0][0];
-function jetKinds(J,seed){const r=rngFrom('kinds'+seed);let bag=[];J.forEach(j=>{const tight=J.some(o=>o!==j&&Math.hypot(o[0]-j[0],o[1]-j[1])<24);if(!bag.length)bag=[0,1,2,3,4].map(k=>[r(),k]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
- let i=tight?bag.findIndex(k=>k!=1):0;if(i<0){bag=[0,2,3,4,1];i=0}j[3]=bag.splice(i,1)[0];j[2]*=JET_K[j[3]][1]})}
+const JET_K=[[2.6,1.14,4,18],[5.6,.62,12,8],[4.6,.86,7,11],[4.4,1,7,12],[4.6,.8,9,10]],jetR=j=>JET_K[j[3]||0][0]*(j[4]||1);
+/* the melt of a fountain, in streams: [path p(u), half width w(u), steps]. It's drawn from these and the ball hits these, so what you see is what's there.
+   (X, Y) is the foot, R how far out it reaches, H the height, m how thick (all in the same units, up = smaller Y). sd, tm and beat move it about a little */
+function jetStreams(kd,X,Y,R,H,m,sd,tm,beat){const L=[],run=(p,w,n=14)=>L.push([p,w,n]),dir=sd%2<1?1:-1;
+ if(kd==1)[-1,.96,-.7,.66,-.38,.36,0].forEach((a,i)=>{const U=H*(1.02-.42*a*a)*(1+.07*Math.sin(tm*2.3+i*1.7)),top=a?1/1.62:1;run(u=>[X+a*R*1.18*u,Y-(a?U*(1-((u-top)/top)**2):U*u*.92)],u=>m*(.74-.40*u)*(a?1:1.15))});
+ else if(kd==2)run(u=>[X+dir*R*(2*u-1),Y-H*(.97+.03*beat)*4*u*(1-u)*(1-.06*Math.sin(u*9-tm*5))],u=>m*(.92-.28*u+.12*Math.sin(u*14-tm*9)),24);
+ else if(kd==3)[[-.68,.56,0],[.74,.42,2.1],[.04,.96,4.2]].forEach(([a,k,f])=>{const U=H*k*(1+.12*Math.sin(tm*2.1+f+sd)),X0=X+a*R;run(u=>[X0+a*m*u*u*1.3+Math.sin(tm*4+u*5+f)*.12*m*u,Y-U*u],u=>m*(.44+.95*Math.exp(-u*8)+.24*Math.sin(Math.PI*u))*(1-.72*u**4))});
+ else if(kd==4){const K=H*.46,U=H-K;for(const[a,k]of[[-.9,.62],[.86,.58],[-.42,.86],[.46,.82],[0,1]])run(u=>[X+a*R*.8*u,Y-K-U*k*(.9+.1*beat)*(a?1-((u-.68)/.68)**2:u)],u=>m*(.56-.36*u))}
+ else{const U=H*(.95+.05*beat);run(u=>[X+Math.sin(tm*3+u*4+sd)*.18*m*u,Y-U*.86*u],u=>m*(.72+1.5*Math.exp(-u*10)+.30*Math.max(0,Math.sin(u*15-tm*8))**3)*(1-.35*u),22);
+  for(const a of[-1,1,-.5,.5])run(u=>[X+a*m*2.5*u,Y-U*.8-U*.17*(1-((u-.6)/.6)**2)*(1.15-Math.abs(a)*.3)],u=>m*(.44-.28*u),8)}
+ return L}
+const jetFat=j=>1+((j[4]||1)-1)*.6,jetSeed=j=>Math.abs(j[0]*3.7+j[1]*1.9),jetGeo=new WeakMap();
+// how far a point is from the melt: a metres to the right of the foot as you look at it, z metres up. Less than 0 = in it
+function jetGap(j,a,z){let G=jetGeo.get(j);if(!G){G=jetStreams(j[3]||0,0,0,jetR(j),j[2],jetFat(j),jetSeed(j),0,.5).map(([p,w,n])=>Array.from({length:n+1},(_,i)=>[p(i/n)[0],-p(i/n)[1],w(i/n)]));jetGeo.set(j,G)}
+ let b=99;for(const L of G)for(let i=1;i<L.length;i++){const[x,y,w]=L[i-1],[p,q,v]=L[i],dx=p-x,dy=q-y,t=Math.max(0,Math.min(1,((a-x)*dx+(z-y)*dy)/(dx*dx+dy*dy||1)));b=Math.min(b,Math.hypot(a-x-dx*t,z-y-dy*t)-w-(v-w)*t)}
+ if(j[3]==4){const K=j[2]*.46;if(z<K)b=Math.min(b,Math.abs(a)-jetR(j)*(1.18-.82*Math.max(0,z)/K))} // the cone
+ return b}
+// a rock is widest at the foot, as it's drawn: its radius a share t of the way up
+const CRAG=[[0,1.28],[.24,1.02],[.58,.80],[.88,.56],[1,.34]],cragR=t=>{for(let i=1;i<5;i++)if(t<=CRAG[i][0]){const[a,r]=CRAG[i-1],[b,q]=CRAG[i];return r+(q-r)*(t-a)/(b-a)}return .34};
+function jetKinds(J,seed){const r=rngFrom('kinds'+seed);let bag=J.some(j=>j[3]!=null)?[0,1,3,4].map(k=>[r(),k]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]):[];J.forEach(j=>{if(j[3]!=null)return;const tight=J.some(o=>o!==j&&Math.hypot(o[0]-j[0],o[1]-j[1])<24);if(!bag.length)bag=[0,1,2,3,4].map(k=>[r(),k]).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
+ let i=tight?bag.findIndex(k=>k!=1):0;if(i<0){bag=[0,2,3,4,1];i=0}j[3]=bag.splice(i,1)[0];j[2]*=JET_K[j[3]][1];if(j[4]&&j[3]==1)j[4]=Math.min(j[4],1.6)})}
 function volcanoFor(c){const o={rivers:[],jets:[],spires:[],ash:[]};c.vk=o;const keep=cur;cur=c;try{const r=rngFrom('jets'+c.pin+(c.off||0)),P=c.pin,F=fairwayShape(),far=(L,x,y,d)=>L.every(j=>Math.hypot(j[0]-x,j[1]-y)>d),R2=(a,b)=>a+r()*(b-a);
   // a lake of lava across the middle, and on a longer hole a river after it
   const lh=Math.max(9,Math.min(30,P*R2(.15,.22))),ly=Math.max(24+lh,P*R2(.4,.48));o.rivers.push([F.at(ly)[0],ly,0,1,lh]);
@@ -1184,16 +1202,17 @@ function volcanoFor(c){const o={rivers:[],jets:[],spires:[],ash:[]};c.vk=o;const
   for(let t=0;t<90&&o.spires.length<4;t++){const y=R2(34,P-36),[m,w]=F.at(y),x=m+(r()<.5?-1:1)*R2(.5,1.5)*w;if(y<34||y>P-36||Math.abs(x)<8||lavaAt(x,y)||!far(o.jets,x,y,11)||!far(o.spires,x,y,24))continue;o.spires.push([x,y,R2(1.8,3),R2(7,13)])}
   for(let t=0;t<90&&o.ash.length<3;t++){const y=R2(26,P-40),[m,w]=F.at(y),x=m+R2(-.9,.9)*w,z=R2(4.5,6.5);if(y<26||y>P-40||o.rivers.some(v=>riverE(v,x,y)>-z-2)||!far(o.ash,x,y,22)||!far(o.spires,x,y,10))continue;o.ash.push([x,y,z,r()*3])}jetKinds(o.jets,c.pin+'/'+(c.off||0))}finally{cur=keep}return o}
 // the same for a whole hole, along its fairway. Here they do get in the way
-function longVolcano(H,r){const n=H.P.length-1,R2=(a,b)=>a+r()*(b-a),A=[0];for(let i=1;i<=n;i++)A.push(A[i-1]+Math.hypot(H.P[i][0]-H.P[i-1][0],H.P[i][1]-H.P[i-1][1]));
+function longVolcano(H,r,big){big=big&&H.par>3;const n=H.P.length-1,R2=(a,b)=>a+r()*(b-a),A=[0];for(let i=1;i<=n;i++)A.push(A[i-1]+Math.hypot(H.P[i][0]-H.P[i-1][0],H.P[i][1]-H.P[i-1][1]));
  const len=A[n],dp=(x,y)=>Math.hypot(x-H.pin[0],y-H.pin[1]),far=(L,x,y,d)=>L.every(j=>Math.hypot(j[0]-x,j[1]-y)>d),at=(d,e)=>{let i=A.findIndex(a=>a>=d);i=Math.max(1,Math.min(n-1,i<0?n-1:i));const a=H.P[i-1],b=H.P[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l],p=H.P[i];return{x:p[0]+u[1]*e,y:p[1]-u[0]*e,u,w:H.W[i]}},sd=()=>r()<.5?-1:1;
  H.rivers=[];H.jets=[];H.spires=[];const N=H.par-1,K=H.par>3?0:Math.floor(r()*2),lo=len>220?70:34,hi=len-(len>220?72:52); // K: which one is the lake
  for(let i=0;i<N&&hi>lo;i++){const p=at(lo+(hi-lo)*(i+.5+R2(-.12,.12))/N,0),t=R2(-.15,.15),c=Math.cos(t),q=Math.sin(t);H.rivers.push([p.x,p.y,p.u[0]*c+p.u[1]*q,p.u[1]*c-p.u[0]*q,i==K?Math.min(len*.12,R2(18,26)):R2(8,13)]);
   // the lake has a gate: a fountain either side of the middle
-  if(i==K){const g=H.par>3?R2(8.5,10.5):R2(7.5,9.5),h=H.par>3?R2(22,28):.13*len+R2(8,12);for(const e of[-g,g])H.jets.push([p.x+p.u[1]*e,p.y-p.u[0]*e,h])}else{const d=sd()*R2(13,18);H.jets.push([p.x+p.u[1]*d,p.y-p.u[0]*d,R2(16,26)])}}
+  if(big){if(i==K&&r()<.6)H.jets.push([p.x,p.y,R2(28,36),2,R2(2.5,3)]) /* or one giant arch to hit through */;else if(i==K){const g=R2(11,13);for(const e of[-g,g])H.jets.push([p.x+p.u[1]*e,p.y-p.u[0]*e,R2(28,36),null,1.5])}else{const d=sd()*R2(15,22);H.jets.push([p.x+p.u[1]*d,p.y-p.u[0]*d,R2(30,42),null,R2(1.7,2.2)])}}
+  else if(i==K){const g=H.par>3?R2(8.5,10.5):R2(7.5,9.5),h=H.par>3?R2(22,28):.13*len+R2(8,12);for(const e of[-g,g])H.jets.push([p.x+p.u[1]*e,p.y-p.u[0]*e,h])}else{const d=sd()*R2(13,18);H.jets.push([p.x+p.u[1]*d,p.y-p.u[0]*d,R2(16,26)])}}
  const dry=(x,y,m)=>H.rivers.every(([a,b,c,d,h])=>Math.abs((x-a)*c+(y-b)*d)>h+m);
- for(let t=0;t<200&&H.jets.length<H.par+2;t++){const p=at(R2(40,len-20),0),d=sd()*(Math.max(p.w,8)+H.shelf+4+r()*10),x=p.x+p.u[1]*d,y=p.y-p.u[0]*d;if(H.P.every((q,j)=>Math.hypot(q[0]-x,q[1]-y)>Math.max(H.W[j],8)+H.shelf+3)&&dp(x,y)>26&&far(H.jets,x,y,34))H.jets.push([x,y,R2(20,34)])}
+ for(let t=0;!big&&t<200&&H.jets.length<H.par+2;t++){const p=at(R2(40,len-20),0),d=sd()*(Math.max(p.w,8)+H.shelf+4+r()*10),x=p.x+p.u[1]*d,y=p.y-p.u[0]*d;if(H.P.every((q,j)=>Math.hypot(q[0]-x,q[1]-y)>Math.max(H.W[j],8)+H.shelf+3)&&dp(x,y)>26&&far(H.jets,x,y,34))H.jets.push([x,y,R2(20,34)])}
  for(let t=0;t<60&&H.spires.length<2;t++){const a=r()*6.283,x=H.pin[0]+Math.cos(a)*27,y=H.pin[1]+Math.sin(a)*27,e=H.P[Math.max(0,n-8)];if((x-H.pin[0])*(e[0]-H.pin[0])+(y-H.pin[1])*(e[1]-H.pin[1])<-6*dp(...e)&&far(H.jets,x,y,9)&&far(H.spires,x,y,25))H.spires.push([x,y,R2(2.4,3.6),R2(9,16)])}
- for(let t=0;t<200&&H.spires.length<H.par+1;t++){const p=at(R2(50,len-45),0),d=R2(-1.5,1.5)*p.w,x=p.x+p.u[1]*d,y=p.y-p.u[0]*d;if(dp(x,y)>64&&dry(x,y,6)&&far(H.jets,x,y,12)&&far(H.spires,x,y,26))H.spires.push([x,y,R2(1.8,3.2),R2(7,14)])}
+ for(let t=0;t<200&&H.spires.length<H.par+1;t++){const p=at(R2(50,len-45),0),d=R2(-1.5,1.5)*p.w,x=p.x+p.u[1]*d,y=p.y-p.u[0]*d;if(dp(x,y)>64&&dry(x,y,6)&&far(H.jets,x,y,big?20:12)&&far(H.spires,x,y,26))H.spires.push([x,y,R2(1.8,3.2),R2(7,14)])}
  H.sand=H.sand.filter(b=>dry(b[0],b[1],b[2]+2)).slice(0,3);for(let t=0;t<200&&H.sand.length<8;t++){const p=at(R2(60,len-45),0),d=R2(-.9,.9)*p.w,x=p.x+p.u[1]*d,y=p.y-p.u[0]*d,z=R2(4.5,7);if(dp(x,y)>46+z&&dry(x,y,z+3)&&far(H.sand,x,y,24)&&far(H.spires,x,y,10))H.sand.push([x,y,z,r()*3])}jetKinds(H.jets,Math.round(len*100))}
 /* the moon: dark craters count as water, and boulders, a lander and a moon base knock the ball away.
    spires there are [x,y,how wide,how tall,what]: 0 or nothing a boulder, 1 the lander, 2 a dome */
@@ -1215,9 +1234,10 @@ const spireWall=T=>(pos,q,v)=>{for(const[x,y,r,h]of T){const a=q[0]-x,b=q[1]-y,l
 // P is the flight. If it goes through a fountain, the rest of it becomes a tumble away from there
 function jetHit(P,T){const dt=T/120,G=(x,y)=>climbAt(y)+teeBank(x,y),e0=P[P.length-1],gE=G(e0[0],e0[1]),TU=cur.teeUp||0,hilly=gE||TU,n0=P.length-1; // on a slope the path is worked out as real heights, then put back at the end
  if(hilly)P.forEach((q,i)=>{const t=i/n0;q[2]+=gE*t*t+TU*(1-t*t)});
- const back=()=>{if(!hilly)return;const e=P[P.length-1],g=G(e[0],e[1]),n=P.length-1;P.forEach((q,i)=>{const t=i/n;q[2]-=g*t*t+TU*(1-t*t)});e[2]=0};
- for(let i=3;i<P.length;i++){const q=P[i];for(const[x,y,h,rh,kd,jk]of[...(cur.jets||[]).map(j=>[j[0],j[1],j[2],null,0,JET_K[j[3]||0]]),...cur.spires]){const rk=rh!=null,dx=q[0]-x,dy=q[1]-y,l=Math.hypot(dx,dy);const top=(rk?rh:h)+(hilly?G(x,y):0);if(l>(rk?h:jk[0])||q[2]>top||rk&&Math.hypot(x,y)<h+3)continue;
-  if(jk&&jk==JET_K[2]){const u=dx/jk[0],g=q[2]-(top-h)-h*(1-u*u);if(g>1.4||g<-2.2&&Math.abs(u)<.72)continue} // an arch is open: over it or through the middle is fine
+ const lava=isAt('volcano'),back=()=>{if(!hilly)return;const e=P[P.length-1],g=G(e[0],e[1]),n=P.length-1;P.forEach((q,i)=>{const t=i/n;q[2]-=g*t*t+TU*(1-t*t)});e[2]=0};
+ for(let i=3;i<P.length;i++){const q=P[i];for(const[x,y,h,rh,kd,jk]of[...(cur.jets||[]).map(j=>[j[0],j[1],j,null,0,JET_K[j[3]||0]]),...cur.spires]){const rk=rh!=null,dx=q[0]-x,dy=q[1]-y,l=Math.hypot(dx,dy),gz=hilly?G(x,y):0;if(rk){const t=(q[2]-gz)/rh;if(t>1||l>h*(lava?Math.min(1,cragR(Math.max(0,t))):1)||Math.hypot(x,y)<h+3)continue}
+  else{ // a fountain stands facing you, as it's drawn: is there melt where the ball goes past it?
+   const o=P[i-1],ux=q[0]-o[0],uy=q[1]-o[1],n=Math.hypot(ux,uy);if(n<.02)continue;const s1=(dx*ux+dy*uy)/n,s0=s1-n;if(s0>0||s1<=0)continue;if(jetGap(h,(dx*uy-dy*ux)/n,o[2]+(q[2]-o[2])*(-s0/n)-gz)>.25)continue}
   const a=P[i-1],k=l||1,vx=(q[0]-a[0])/dt,vy=(q[1]-a[1])/dt,d=Math.min(0,(vx*dx+vy*dy)/k),v=rk?[(vx-1.6*d*dx/k)*.5,(vy-1.6*d*dy/k)*.5,Math.max(-4,Math.min(5,(q[2]-a[2])/dt*.4))]:[vx*.4+dx/k*jk[2],vy*.4+dy/k*jk[2],jk[3]];
   P.length=i+1;let z=q[2],X=q[0],Y=q[1];while(z>(hilly?G(X,Y):0)||v[2]>0){v[2]-=(isAt('moon')?3.2:9.8)*dt;X+=v[0]*dt;Y+=v[1]*dt;z+=v[2]*dt;P.push([X,Y,Math.max(hilly?G(X,Y):0,z)]);if(P.length>400)break}back();return{jet:rk?(kd?3:2):1,v:v.slice(),pos:[X,Y,0]}}}back();return null}
 const inPool=(w,side,long)=>{if(w.isl&&Math.hypot(side-(cur&&cur.gx||0),long-(cur&&cur.gy||0))<w.isl)return false;const x=(side-w.x)/w.rx,y=(long-w.y)/w.ry;return Math.hypot(x,y)<pondS(w,Math.atan2(y,x))};
@@ -2696,7 +2716,7 @@ function mapBits(c,M,sc,o={}){const P=cur.pin,[wa,wc]=cur.wind,tm=performance.no
   if(!cur.lh||cur.lh.lie=='tee')for(const x of[-4.5,4.5]){const p=M(...teeXY(x,3.2));sh(p[0]+3,p[1]-2,4,2);c.fillStyle='#fff';c.fillRect(p[0]-2.4,p[1]-2.4,4.8,4.8);c.fillStyle='#ff4250';c.fillRect(p[0]-2.4,p[1]-.7,4.8,1.5)}}
  if(cur.dome){const[gx,gy]=greenMid(),p=M(gx,P+gy),R=cur.dome*sc;c.fillStyle='rgba(190,230,255,.10)';c.strokeStyle='rgba(236,246,252,.85)';c.lineWidth=2;c.beginPath();c.arc(p[0],p[1],R,0,7);c.fill();c.stroke();c.lineWidth=.8;c.strokeStyle='rgba(236,246,252,.4)';c.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4;c.moveTo(p[0]+R*.45*Math.cos(a+.39),p[1]+R*.45*Math.sin(a+.39));for(const b of[0,.785]){c.lineTo(p[0]+R*Math.cos(a+b),p[1]+R*Math.sin(a+b));c.lineTo(p[0]+R*.45*Math.cos(a+.39),p[1]+R*.45*Math.sin(a+.39))}c.lineTo(p[0]+R*.45*Math.cos(a+1.17),p[1]+R*.45*Math.sin(a+1.17))}c.stroke()}
  if(cur.spires&&!cur.putt)for(const[x,y,r]of cur.spires){const p=M(x,y),R=Math.max(3.5,r*sc);sh(p[0]+R*.6,p[1]-R*.3,R*1.1,R*.9);for(const[k,col]of[[1,'#453949'],[.55,'#a88a94']]){c.fillStyle=col;c.beginPath();for(let i=0;i<6;i++)c.lineTo(p[0]+Math.cos(i*1.0472)*R*k,p[1]+Math.sin(i*1.0472)*R*k);c.closePath();c.fill()}}
- if(cur.jets&&!cur.putt)for(const j of cur.jets){const p=M(j[0],j[1]);for(const[a,col]of[[1.5,'rgba(255,120,30,.55)'],[1,'#ff8a24'],[.5,'#ffe08a']]){c.fillStyle=col;c.beginPath();c.arc(p[0],p[1],Math.max(4,jetR(j)*sc)*a,0,7);c.fill()}}
+ if(cur.jets&&!cur.putt)for(const j of cur.jets)for(const e of j[3]==2?[-1,1]:[0]){const p=M(j[0]+e*jetR(j),j[1]);for(const[a,col]of[[1.5,'rgba(255,120,30,.55)'],[1,'#ff8a24'],[.5,'#ffe08a']]){c.fillStyle=col;c.beginPath();c.arc(p[0],p[1],Math.max(4,(e?1.6*jetFat(j):jetR(j))*sc)*a,0,7);c.fill()}}
  rangeMarks(c,mapPt(M));if(!cur.noFlag){const p=o.at?M(...o.at):M(0,P),h=o.flag||22,sd=wc<-.4?-1:1;sh(p[0]+h*.3,p[1]-h*.14,h*.34,h*.05);c.fillStyle='#12301d';c.beginPath();c.arc(p[0],p[1],Math.max(2,sc*.35),0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[0],p[1]-h);c.stroke();const A=h*.62,F=h*.36,w=t=>Math.sin(t*4-tm*(2+ws*.6))*F*.12*t;['#ff5a58','#d92f3f','#f5484e'].forEach((col,i)=>{const a=i/3,b=(i+1)/3+.02,y=p[1]-h;c.fillStyle=col;c.beginPath();c.moveTo(p[0]+sd*A*a,y+w(a));c.lineTo(p[0]+sd*A*b,y+w(b));c.lineTo(p[0]+sd*A*b,y+F+w(b));c.lineTo(p[0]+sd*A*a,y+F+w(a));c.fill()})}}
 function cityBits(c,M,sc,s,k){if(cur.fleet)return fleetBits(c,M,sc,1);const poly=(ps,col)=>{c.fillStyle=col;c.beginPath();ps.forEach((p,i)=>{const v=M(p[0],p[1]);i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1])});c.closePath();c.fill()};
  for(const p of cur.parks||[]){poly(bldCorners(p),'#6a9550');poly(bldCorners({...p,hw:p.hw-.6,hd:p.hd-.6}),'#3f6b35');poly(bldCorners({...p,hw:p.hw-1.3,hd:p.hd-1.3}),'#73a058')}
@@ -2879,29 +2899,28 @@ function moonShow(c,pr,tm,al){if(al<=0||cur.putt)return;c.save();c.globalAlpha*=
  {const l=tm*.3%1,x=gx+(cur.dome?cur.dome+5:20)*(cur.spires[2]&&cur.spires[2][0]<gx?1:-1)+3*Math.sin(tm*.15),y=P+gy+(cur.dome?-8:13),v=at(x,y);if(v&&v[2]>1.5&&v[2]<30){const m=v[2],u=4*l*(1-l)*2.2*m,X=v[0],Y=v[1]-u;c.fillStyle='rgba(0,0,8,.4)';c.beginPath();c.ellipse(X+m*.2,v[1],m*.6,m*.16,0,0,7);c.fill();const b=l>.05&&l<.9?.18:0;c.fillStyle='#cfd4dd';c.fillRect(X-m*.36,Y-m*.62,m*.28,m*(.62-b));c.fillRect(X+m*.08,Y-m*.62,m*.28,m*(.62-b));c.fillRect(X-m*.72,Y-m*(1.35+b*1.6),m*.3,m*.62);c.fillRect(X+m*.42,Y-m*(1.35+b*1.6),m*.3,m*.62);c.fillStyle='#f6f8fb';c.fillRect(X-m*.44,Y-m*1.4,m*.88,m*.85);c.beginPath();c.arc(X,Y-m*1.72,m*.42,0,7);c.fill();c.fillStyle='#e8a33a';c.beginPath();c.ellipse(X,Y-m*1.7,m*.29,m*.23,0,0,7);c.fill()}}
  c.restore()}
 // one fountain: a glow where it breaks through, streams of melt by kind (see JET_K), and drops
-function jetShow(c,pr,x,y,h,tm,kd){const z=teeBank(x,y),v=pr(x,y,z),t=pr(x,y,z+h);if(!v||!t)return;const m=v[2],H2=v[1]-t[1],[X,Y]=v,g=c.createRadialGradient(X,Y,1,X,Y,m*10);g.addColorStop(0,'rgba(255,190,80,.8)');g.addColorStop(.4,'rgba(255,110,30,.35)');g.addColorStop(1,'rgba(255,90,20,0)');c.save();c.translate(0,Y);c.scale(1,.42);c.translate(0,-Y);c.fillStyle=g;c.beginPath();c.arc(X,Y,m*10,0,7);c.fill();c.restore();
+function jetShow(c,pr,j,tm){const[x,y,h,kd=0]=j,z=teeBank(x,y),v=pr(x,y,z),t=pr(x,y,z+h);if(!v||!t)return;const m=v[2]*jetFat(j),H2=v[1]-t[1],[X,Y]=v,g=c.createRadialGradient(X,Y,1,X,Y,m*10);g.addColorStop(0,'rgba(255,190,80,.8)');g.addColorStop(.4,'rgba(255,110,30,.35)');g.addColorStop(1,'rgba(255,90,20,0)');c.save();c.translate(0,Y);c.scale(1,.42);c.translate(0,-Y);c.fillStyle=g;c.beginPath();c.arc(X,Y,m*10,0,7);c.fill();c.restore();
  {const a=c.createRadialGradient(X,Y-H2*.45,1,X,Y-H2*.45,H2*.62);a.addColorStop(0,'rgba(255,120,40,.30)');a.addColorStop(1,'rgba(255,90,20,0)');c.fillStyle=a;c.fillRect(X-H2*.62,Y-H2*1.07,H2*1.24,H2*1.24)}
- const R=JET_K[kd][0]*m,sd=Math.abs(x*3.7+y*1.9),dir=sd%2<1?1:-1,beat=.5+.5*Math.sin(tm*1.7+sd),ball=(a,b,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(a,b,Math.max(.6,r),0,7);c.fill()},
+ const R=jetR(j)*v[2],sd=jetSeed(j),dir=sd%2<1?1:-1,beat=.5+.5*Math.sin(tm*1.7+sd),ball=(a,b,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(a,b,Math.max(.6,r),0,7);c.fill()},
+  streams=()=>jetStreams(kd,X,Y,R,H2,m,sd,tm,beat).forEach(q=>run(...q)),
   // a stream along a path p(u), as wide as w(u), in three colours from the outside in
   run=(p,w,n=14)=>{const P=Array.from({length:n+1},(_,i)=>p(i/n));for(const[k,col]of[[1,'#d63c12'],[.64,'#ff7a1f'],[.28,'#ffdd78']]){const A=[],B=[];P.forEach((q,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(n,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,z=w(i/n)*k*(k<1?1-.35*(i/n)**3:1);A.push([q[0]-dy/l*z,q[1]+dx/l*z]);B.push([q[0]+dy/l*z,q[1]-dx/l*z])});c.fillStyle=col;c.beginPath();[...A,...B.reverse()].forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.closePath();c.fill();const e=P[n];ball(e[0],e[1],w(1)*k,col)}},
   // drops thrown from a point, up to height U and out to W
   drops=(n,X0,Y0,U,W,z=1)=>{for(let i=0;i<n;i++){const l=(tm*(.5+.12*(i%3))+(i*7919%97)/97)%1,a=((i*104729%89)/89-.5)*2,up=.55+.55*((i*31)%17)/17;ball(X0+a*l*W,Y0-U*up*4*l*(1-l),m*(.46-.26*l)*(.6+(i%5)*.17)*z,l<.35?'#ffe08a':l<.65?'#ff9a34':'#d8481a')}},
   splash=(X0,z)=>{for(const[k,col]of[[1,'#ff7a1f'],[.6,'#ffd668']]){c.fillStyle=col;c.beginPath();c.ellipse(X0,Y,z*k,z*k*.32,0,0,7);c.fill()}};
  if(kd==1){ // a palm: streams curling over on every side
-  splash(X,R*.42);const F=[-1,.96,-.7,.66,-.38,.36,0];F.forEach((a,i)=>{const U=H2*(1.02-.42*a*a)*(1+.07*Math.sin(tm*2.3+i*1.7)),top=a?1/1.62:1;run(u=>[X+a*R*1.18*u,Y-(a?U*(1-((u-top)/top)**2):U*u*.92)],u=>m*(.50-.30*u)*(a?1:1.15))});drops(16,X,Y-H2*.1,H2*1.05,R*1.5)}
+  splash(X,R*.42);streams();drops(16,X,Y-H2*.1,H2*1.05,R*1.5)}
  else if(kd==2){ // an arch: one thick stream over and down into a splash
-  splash(X-dir*R,m*1.5);splash(X+dir*R,m*(2+.5*beat));run(u=>[X+dir*R*(2*u-1),Y-H2*(.97+.03*beat)*4*u*(1-u)*(1-.06*Math.sin(u*9-tm*5))],u=>m*(.92-.28*u+.12*Math.sin(u*14-tm*9)),24);drops(9,X+dir*R,Y,H2*.3,R*.7,1.1);drops(6,X,Y-H2*.55,H2*.4,R*.9,.8)}
- else if(kd==3)[[-.68,.56,0],[.74,.42,2.1],[.04,.96,4.2]].forEach(([a,k,f],i)=>{const U=H2*k*(1+.12*Math.sin(tm*2.1+f+sd)),X0=X+a*R; // three spouts taking turns
-  splash(X0,m*1.25);run(u=>[X0+a*m*u*u*1.3+Math.sin(tm*4+u*5+f)*.12*m*u,Y-U*u],u=>m*(.34+.95*Math.exp(-u*8)+.24*Math.sin(Math.PI*u))*(1-.72*u**4));drops(i==2?9:5,X0+a*m,Y-U*.62,U*.5,m*2.6)});
+  splash(X-dir*R,m*1.5);splash(X+dir*R,m*(2+.5*beat));streams();drops(9,X+dir*R,Y,H2*.3,R*.7,1.1);drops(6,X,Y-H2*.55,H2*.4,R*.9,.8)}
+ else if(kd==3){for(const a of[-.68,.74,.04])splash(X+a*R,m*1.25);streams();[[-.68,.56],[.74,.42],[.04,.96]].forEach(([a,k],i)=>drops(i==2?9:5,X+a*R+a*m,Y-H2*k*.62,H2*k*.5,m*2.6))}
  else if(kd==4){ // a little volcano of its own, with a burst out of the top
   const K=H2*.46,A=[[-1.2,0],[-.78,.34],[-.36,1],[.34,1],[.74,.40],[1.16,0]].map(([a,b])=>[X+a*R,Y-b*K]),D=[X-.42*R,Y+.16*R],E=[X+.36*R,Y+.19*R],M1=[X-.20*R,Y-.46*K],M2=[X+.22*R,Y-.42*K],T1=[X-.12*R,Y-.93*K],T2=[X+.13*R,Y-.93*K],F=(L,n)=>{c.fillStyle=c.strokeStyle=n;c.lineWidth=.7;c.beginPath();L.forEach((q,i)=>i?c.lineTo(...q):c.moveTo(...q));c.closePath();c.fill();c.stroke()};
   c.fillStyle='rgba(255,180,70,.75)';c.beginPath();c.ellipse(X,Y+.02*R,R*1.34,R*.32,0,0,7);c.fill();
   F([A[0],A[1],M1,D],'#8c5c60');F([A[1],A[2],T1,M1],'#a07a86');F([D,M1,M2,E],'#6b444e');F([M1,T1,T2,M2],'#7b5a68');F([M2,T2,A[3],A[4]],'#4f3a4a');F([E,M2,A[4],A[5]],'#4c2f3a');F([[X-.5*R*.1,Y-K*.95],[X+.12*R,Y-K*.95],[X+.05*R,Y-K*.5],[X+.17*R,Y-K*.2],[X+.10*R,Y+.17*R],[X-.10*R,Y+.17*R],[X+.03*R,Y-K*.22],[X-.10*R,Y-K*.5]],'#ff7a1f');
   c.fillStyle='#ffc552';c.beginPath();c.ellipse(X,Y-K,R*.36,R*.10,0,0,7);c.fill();
-  const U=H2-K;for(const[a,k]of[[-.9,.62],[.86,.58],[-.42,.86],[.46,.82],[0,1]])run(u=>[X+a*R*.8*u,Y-K-U*k*(.9+.1*beat)*(a?1-((u-.68)/.68)**2:u)],u=>m*(.44-.28*u));drops(14,X,Y-K,U*1.1,R*1.1)}
+  const U=H2-K;streams();drops(14,X,Y-K,U*1.1,R*1.1)}
  else{ // a geyser: a tall thin shot with surges running up it, breaking into a crown
-  const U=H2*(.95+.05*beat);splash(X,m*1.9);run(u=>[X+Math.sin(tm*3+u*4+sd)*.18*m*u,Y-U*.86*u],u=>m*(.62+1.5*Math.exp(-u*10)+.30*Math.max(0,Math.sin(u*15-tm*8))**3)*(1-.35*u),22);
-  for(const a of[-1,1,-.5,.5])run(u=>[X+a*m*2.5*u,Y-U*.8-U*.17*(1-((u-.6)/.6)**2)*(1.15-Math.abs(a)*.3)],u=>m*(.40-.26*u),8);drops(16,X,Y-U*.78,U*.26,m*4.4)}
+  const U=H2*(.95+.05*beat);splash(X,m*1.9);streams();drops(16,X,Y-U*.78,U*.26,m*4.4)}
 }
 /* scenery out in the lava, on rocks of its own: [x, y, half width, height, what]. Only to look at: it stands where the ball can't come to rest, well off the line to the flag.
    lav(x,y) = is this lava, off(x,y) = metres from the way the hole runs */
@@ -2936,7 +2955,7 @@ function crag(c,X,Y,m,h,sd,wet,fog){const N=7,LV=[[0,1.28],[.24,1.02],[.58,.80],
  for(let k=0;k<4;k++)for(const i of A.map((a,i)=>i).sort((p,q)=>Math.sin((A[p]+A[(p+1)%N])/2)-Math.sin((A[q]+A[(q+1)%N])/2))){const j=(i+1)%N,mid=A[i]+((A[j]-A[i]+12.566)%6.283)/2;if(Math.sin(mid)<-.45)continue;const l=.44-.42*Math.cos(mid)+.10*Math.sin(mid),z=(LV[k][0]+LV[k+1][0])/2,[a,b,d,e]=[at[k][i],at[k][j],at[k+1][j],at[k+1][i]],w=(R(i,k+30)-.5)*.10;F([a,b,e],col(Math.max(0,Math.min(1,l+w)),z));F([b,d,e],col(Math.max(0,Math.min(1,l+w-.07)),z))}
  F(at[4],col(.98,1))}
 // a rock: one big crag with a small one beside it
-function spireShow(c,pr,al,tm=0){if(al<=0||!cur.spires||cur.putt)return;c.save();const dp=q=>vw(q[0],q[1])[1],MB=isAt('moon');for(const[x,y,r,h,kd]of(MB?cur.spires:[...cur.spires,...cur.jets.map(j=>[j[0],j[1],j[3]||0,j[2],'jet']),...volSet()]).slice().sort((a,b)=>dp(b)-dp(a))){if(kd=='jet'){c.globalAlpha=al;jetShow(c,pr,x,y,h,tm,r);continue}const z=MB?moundAt(x,y):teeBank(x,y),v=pr(x,y,z),t=pr(x,y,z+h);if(!v||!t||v[2]<.8)continue;const m=v[2]*r,H2=v[1]-t[1];c.globalAlpha=al*(v[2]>26?.35:1);
+function spireShow(c,pr,al,tm=0){if(al<=0||!cur.spires||cur.putt)return;c.save();const dp=q=>vw(q[0],q[1])[1],MB=isAt('moon');for(const[x,y,r,h,kd]of(MB?cur.spires:[...cur.spires,...cur.jets.map(j=>[j[0],j[1],j,j[2],'jet']),...volSet()]).slice().sort((a,b)=>dp(b)-dp(a))){if(kd=='jet'){c.globalAlpha=al;jetShow(c,pr,r,tm);continue}const z=MB?moundAt(x,y):teeBank(x,y),v=pr(x,y,z),t=pr(x,y,z+h);if(!v||!t||v[2]<.8)continue;const m=v[2]*r,H2=v[1]-t[1];c.globalAlpha=al*(v[2]>26?.35:1);
   if(MB){moonRock(c,v,m,H2,kd,x*7+y*3);continue}if(kd){const d=dp([x,y])+20;volThing(c,v,H2,kd,Math.abs(x*7.3+y*3.1)%1,tm,Math.max(0,Math.min(.5,(1-Math.exp(-Math.max(0,d-60)*.004))*.75)));continue}
   {const wet=lavaAt(x+r+2,y)||lavaAt(x-r-2,y),sd=x*7.3+y*3.1,ring=(R,z,col)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<9;i++){const a=i/9*6.283+sd,k=1+.16*Math.sin(i*2.7+sd);c.lineTo(v[0]+Math.cos(a)*R*m*k,v[1]+(z+Math.sin(a)*R*.3*k)*m)}c.closePath();c.fill()};
    if(wet){ring(2.15,.12,'rgba(255,110,30,.35)');ring(1.85,.12,'rgba(255,190,80,.75)')}else ring(1.75,.12,'rgba(10,5,8,.4)');ring(1.62,.16,'#241a20');ring(1.45,-.02,'#5a474d')}
@@ -3469,8 +3488,8 @@ async function rdWatch(r,h,p){clearTimeout(mtTimer);const q=navSeq;let L=null;tr
    Changing longHole() changes the holes of matches already being played, so give a new version its own number, see mtGen() */
 let MT=null,MTL=[],mtOK=false,mtFriends=null,mtTimer=0;
 // which generator a match's holes come from: its saved shots say (state.g), so one that began before a change finishes on the holes it started on.
-// 1 = plain parkland, 2 = hole styles, 3 = features, and the last hole of 3, 9 or 18 is a par 4 or 5 in a city. 8 = biodomes on the moon
-const MT_GEN=8,mtGen=m=>{const G=m.scores.filter(s=>s.state).map(s=>s.state.g||1);return !G.length||G.includes(MT_GEN)?MT_GEN:Math.min(...G)}; // one shot on the newest holes settles it, so a friend's out-of-date page can't switch them mid-match
+// 1 = plain parkland, 2 = hole styles, 3 = features, and the last hole of 3, 9 or 18 is a par 4 or 5 in a city. 8 = biodomes on the moon, 9 = fewer, bigger fountains on the long volcanoes
+const MT_GEN=9,mtGen=m=>{const G=m.scores.filter(s=>s.state).map(s=>s.state.g||1);return !G.length||G.includes(MT_GEN)?MT_GEN:Math.min(...G)}; // one shot on the newest holes settles it, so a friend's out-of-date page can't switch them mid-match
 const mtPars=m=>{const P=mtPars0(m);if(m.holes>1&&mtGen(m)>2)P[P.length-1]=4+Math.floor(rngFrom(m.seed+'-city')()*(mtGen(m)>3?2:3)); // version 3 could finish on a par 6
  return P};
 const mtPars0=m=>{const r=rngFrom(m.seed+'-pars'),sh=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a},nine=()=>sh([3,3,4,4,4,4,4,5,5]);
