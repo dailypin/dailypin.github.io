@@ -2081,10 +2081,10 @@ function bindAim(){const d=$('aimd');let x0=null,a0=0;syncAim();
 /* every full-screen page is built here, so they all share one layout.
    s: the shot to draw, or nothing for the hole before you play. info: words under the numbers. acts: the buttons at the bottom.
    aim: show the aim readout. back: a Back button in the top corner. more: anything else. sheet: what slides up from the bottom */
-function fullPage({s,label,info='',acts='',aim=false,back,more='',sheet,zoom=true,rm}){
+function fullPage({s,label,info='',acts='',aim=false,back,more='',sheet,zoom=true,rm,out}){
  fcShot=s?{s,still:true}:{s:{carry:cur.pin,curve:0,drift:0,face:0},still:false};if(rm)fcShot.rm=rm;fsPill=aim;fsTee=!s;fsNext=sheet?'board':'page';
  const up='<svg viewBox="0 0 18 10" width="18" height="10" aria-hidden="true"><path d="M2 8l7-6 7 6"/></svg>',bk='<svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2L2 8l6 6"/></svg>';
- P(`<div id="fs"><canvas id="fc" class="flight" role="img" aria-label="${label||`The hole from the tee: ${esc(windTxt(cur.wind))}`}"></canvas></div>
+ P(`<div id="fs"${out?' class="out"':''}><canvas id="fc" class="flight" role="img" aria-label="${label||`The hole from the tee: ${esc(windTxt(cur.wind))}`}"></canvas></div>
   ${back?`<button class="fsback" id="fsx">${bk}Back</button>`:''}${info?`<div id="fsi">${info}</div>`:''}${more}
   <div id="fsa">${aim?`<div style="height:50px" aria-hidden="true"></div><div id="rcol">${zoom?zBtn():''}${cur.putt?'':spinCtl()}</div>`:zoom?zBtn():''}${aim?aimHTML()+(cur.putt?'':flightCtl()):''}${acts}${sheet?sheet.rows?`<button class="lbt" id="fsup" aria-label="${sheet.up}">${up}<span id="rse">${sheet.rows}</span></button>`:sheet.top?`<button class="lbt" id="fsup" aria-label="Leaderboard">${up}<span id="lbt">${topRows()||'<span class="r"><span>Leaderboard</span></span>'}</span></button>`:`<button class="fsup" id="fsup">${up}${sheet.up||'Leaderboard'}</button>`:''}</div>
   ${sheet?`<div id="fsh"><div class="fstop"><button class="fsback" id="fsbk">${bk}${sheet.back}</button><button id="rfb" aria-label="Refresh the leaderboard" style="background:none;width:44px;min-height:44px;padding:0"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v5h-5"/></svg></button></div><h2>${sheet.title||'Leaderboard'}</h2><p id="${sheet.tabs?'fsrank':'fscount'}">${sheet.sub}</p></div>
@@ -3485,10 +3485,10 @@ function rdFull(r,{A,my,P,hs,head,txt,acts,err,scores,extras,leave,names,quiet})
  clearTimeout(mtTimer);if(quiet&&view=='match'&&mtPage.tag==tag&&mtPage.all==all&&full)return;
  const same=view=='match'&&mtPage.tag==tag&&full,y=same&&$('fsl')?$('fsl').scrollTop:0;
  phase='idle';mode=null;practice=false;closeHow();mtPage.tag=tag;mtPage.all=all;cur=TODAY;aimDeg=0;away();header();$('big').innerHTML=big;$('big').style.fontSize='min(17vw,68px)';$('sub').textContent=sub;viewTag='match';tabNow='rnd';
- fullPage({label:esc(rmSay(r,h)),info:`<div id="msg">${msg}</div>${p?`<p aria-live="polite">${p}</p>`:''}${mtBad(err)}`,back:()=>mtHome(null),zoom:false,rm:cv=>rmScene(cv,r.id,h),
+ fullPage({label:esc(rmSay(r,h)),info:`<div id="msg">${msg}</div>${p?`<p aria-live="polite">${p}</p>`:''}${mtBad(err)}`,back:()=>mtHome(null),zoom:false,out:rmAt.out,rm:cv=>rmScene(cv,r.id,h),
   acts:bar([[rmAt.out?'Zoom in':'Zoom out','id="rmz"',rmPath(rmAt.out)],...(rcOff?[]:[['Chat<span class="cn" id="rcn"></span>','id="rcbt" aria-haspopup="dialog"',I.chat]]),['Share',sh?`id="rsx" aria-label="Share hole ${sh}"`:'disabled aria-label="Share, once you\'ve finished a hole"',I.share]])+acts,
   sheet:{rows:T,up:'Scores',back:'The hole',title:'Scores',sub:r.status=='done'?rdResult(r):`${rdLen(r.holes)} · ${RDK[r.kind][0]}`,body}});
- if(!same&&rmAt.out)rmZ=null;if(y&&$('fsl'))$('fsl').scrollTop=y;hydrateAv($('panel'));$('fs').classList.toggle('out',!!rmAt.out);rcCount(r);
+ if(!same&&rmAt.out)rmZ=null;if(y&&$('fsl'))$('fsl').scrollTop=y;hydrateAv($('panel'));rcCount(r);
  $('rmz').onclick=()=>{rmZoom(!rmAt.out);const b=$('rmz');b.querySelector('svg').innerHTML=rmPath(rmAt.out);b.querySelector('.lb').textContent=rmAt.out?'Zoom in':'Zoom out';$('fs').classList.toggle('out',rmAt.out);mtPage.all=''};
  if($('rsx'))$('rsx').onclick=e=>rmShare(RDL.find(q=>q.id==r.id)||r,sh,e.currentTarget);
  $('panel').querySelectorAll('[data-mh]').forEach(b=>b.onclick=()=>{rmAt.h=+b.dataset.mh;rmAt.out=rmAt.h!=rmCur(r);rmZ=null;fsGo('r');rdShow(RDL.find(q=>q.id==r.id)||r)})}
