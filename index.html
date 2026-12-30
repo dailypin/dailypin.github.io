@@ -2625,7 +2625,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
   if(isl>0.&&n<1){vec2 gq=w-vec2(0.,P)-gm;float ie=isl-length(gq);if(ie>pe){pe=ie;float st=6.2832/40.,ga=(floor(atan(gq.y,gq.x)/st)+.5)*st;bn=vec2(cos(ga),sin(ga));}}
   if(pe<2.2)c=mix(c,bank(bn,sty>4.5?vec3(.27,.20,.19):sty>3.5?vec3(.66,.66,.72):sty>1.5&&sty<2.5?vec3(.78,.84,.90):vec3(.315,.555,.238),720.),E(pe-1.35,aw));
   float sl3=face(w*vec2(.8,1.)+71.,3.4,0.,1.15);vec3 wc=tone(vec3(.150,.370,.500),vec3(.255,.520,.655),vec3(.400,.665,.780),sl3);
-  if(sty>1.5&&sty<2.5)wc=mix(wc,vec3(.62,.83,.93),.72);wc*=mix(mix(.90,1.08,smoothstep(-1.,1.,q.y/r.y)),1.,ze);if(sty>4.5)wc=lavaC(w,px+py*.3,exp(-max(0.,-(0.-pe))*.42));else if(sty>3.5)wc=mix(vec3(.40,.40,.46)*(.55+.75*clamp(-dot(q/r,normalize(SUN.xy)),0.,1.))*(.8+.3*sl3),vec3(.012,.013,.03),smoothstep(0.,-4.5,pe));
+  if(sty>1.5&&sty<2.5)wc=mix(wc,vec3(.62,.83,.93),.72);wc*=mix(mix(.90,1.08,smoothstep(-1.,1.,q.y/r.y)),1.,ze);if(sty>4.5)wc=mix(lavaC(w,px+py*.3,exp(-max(0.,-(0.-pe))*.42)),vec3(.40,.145,.075),.72*ze);else if(sty>3.5)wc=mix(vec3(.40,.40,.46)*(.55+.75*clamp(-dot(q/r,normalize(SUN.xy)),0.,1.))*(.8+.3*sl3),vec3(.012,.013,.03),smoothstep(0.,-4.5,pe));
   c=mix(c,wc,E(pe,aw*.8));}
  if(sty>4.5){vec4 h=hexC(w);float e=rockD(h.xy),gi=isl>0.?length(w-vec2(0.,P)-gm)-isl:99.,far=smoothstep(P+500.,P+700.,w.y),dt=clamp(1.6-px*1.1-py*.12,0.,1.);
   if(mid>1.5)e=-9.;
