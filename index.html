@@ -3540,10 +3540,10 @@ function rmScene(cv,id,h){const r=RDL.find(q=>q.id==id),W=cv.clientWidth,H=cv.cl
 function rmMe(r,h){const D=rmData(r,h),sd=rdSide(r,rdMe(r)),row=rdRow(r,sd,h),ok=b=>Array.isArray(b)&&b.length==2&&b.every(v=>isFinite(v)&&Math.abs(v)<3000),L=D.B.filter(b=>b.u==user.id&&b.b&&!b.holed&&!b.done),m=L[L.length-1],st=row&&row.state;
  if(row&&row.turn&&!row.done&&ok(st&&st.b)&&!(m&&m.turn>=row.turn))return{b:st.b.map(Number),l:st.l,turn:row.turn,mine:0};return m?{b:m.b,l:m.l,turn:m.turn,mine:1}:{b:[0,0],l:'tee',turn:0,mine:0}}
 /* at your ball, it's the same picture as when you're about to hit: behind the ball, facing the flag, with the ball just above the buttons.
-   Only the others' balls from the same shot are on it */
+   Everyone else's latest ball is pointed out when it's in view, unless they've holed it */
 function rmBallView(cv,r,h){const M=rmMe(r,h),V=rmView(r,h),D=rmData(r,h),k=[rmView.k,M.b,M.l].join(),keep=[LH,cur,yaw,aimDeg,D3,mode,MT];
  try{if(rmBallView.k!=k){LH={...V.c.lh,ball:M.b.slice(),lie:LIE_TXT[M.l]?M.l:'rough'};cur=longView();cur.noAim=1;rmBallView.c=cur;rmBallView.k=k}
-  cur=rmBallView.c;LH=cur.lh;const to=rmTo(LH.pin,LH.ball);cur.mates=D.B.filter(b=>b.u!=user.id&&b.turn==M.turn&&b.b&&!b.holed&&Math.hypot(b.b[0]-M.b[0],b.b[1]-M.b[1])>.05).map(b=>{const[x,y]=to(b.b);return{x,y,t:`${rmName(r,b.u)} ${rmLeft(b)}`,col:rmCol(r,b.u)}});
+  cur=rmBallView.c;LH=cur.lh;const to=rmTo(LH.pin,LH.ball);cur.mates=D.last.filter(b=>b.u!=user.id&&b.b&&!b.holed&&!b.done&&Math.hypot(b.b[0]-M.b[0],b.b[1]-M.b[1])>.05).map(b=>{const[x,y]=to(b.b);return{x,y,t:`${rmName(r,b.u)} ${rmLeft(b)}`,col:rmCol(r,b.u)}});
   mode='match';MT={rd:1,m:r,h};D3=true;aimDeg=cur.aim0||0;yaw=-rad(aimDeg);render3D(cv,{carry:cur.pin,curve:0,drift:0,face:0},0,cur.putt?-(4.6+cur.pin*.3):-40,0)}finally{[LH,cur,yaw,aimDeg,D3,mode,MT]=keep}}
 /* the whole hole, looking down at a slant from the tee end. The same engine, with the camera set by hand (cur.scene). Gives back where your ball is on the picture */
 function rmView3(cv,r,h,R,own=rmAsMe){const D=rmData(r,h);if(!start3D())return rmPaint(cv,r,h,D.B,D.last,false,R);
@@ -3576,8 +3576,8 @@ function rmPaint(cv,r,h,B,now,near,R={t:0,b:cv.clientHeight}){const W=cv.clientW
   for(const{b,e,hot}of D){const p=M(...e),col=rmCol(r,b.u);if(p[0]<-20||p[0]>W+20||p[1]<-20||p[1]>H+20||!hot&&b.holed)continue;rmDot(c,p,hot?6.5:5,col);if(p[0]<0||p[0]>W||p[1]<0||p[1]>H)continue;
    if(hot)tags.push({p,t:rmAsMe&&b.u==user.id?rmAsMe:rmName(r,b.u),col})}
   rmTags(c,W,H,tags,4,60)}finally{[cur,yaw,aimDeg]=keep}}
-/* on the shot screens: where the others' balls are after the shot you're about to hit */
-function rmMates(){const v=cur,H=LH,{m:r,h,turn}=MT,k=r.id+':'+h,set=d=>{if(!d||cur!==v)return;const to=rmTo(H.pin,v.world(0,0));v.mates=d.balls.filter(b=>b.u!=user.id&&b.turn==turn&&b.b&&!b.holed).map(b=>{const[x,y]=to(b.b);return{x,y,t:rmName(r,b.u),col:rmCol(r,b.u)}})};
+/* on the shot screens: where everyone else's latest ball is */
+function rmMates(){const v=cur,H=LH,{m:r,h}=MT,k=r.id+':'+h,set=d=>{if(!d||cur!==v)return;const to=rmTo(H.pin,v.world(0,0));v.mates=[...new Map(d.balls.map(b=>[b.u,b])).values()].filter(b=>b.u!=user.id&&b.b&&!b.holed&&!b.done).map(b=>{const[x,y]=to(b.b);return{x,y,t:`${rmName(r,b.u)} ${rmLeft(b)}`,col:rmCol(r,b.u)}})};
  if(!rmOff){set(rmD.get(k));rmGet(r,h).then(set)}}
 function rmMateDraw(c,pr,PU){const L=[],W=c.canvas.clientWidth,H=c.canvas.clientHeight;for(const m of cur.mates){const p=pr(m.x,m.y,D3?moundAt(m.x,m.y)+.05:0);if(!p||p[0]<-10||p[0]>W+10||p[1]<0||p[1]>H)continue;rmDot(c,p,PU?Math.max(4,Math.min(7,p[2]*.05)):4,m.col);const q=[p[0]-12,p[1]-28];c.strokeStyle=m.col;c.lineWidth=1.5;c.beginPath();c.moveTo(p[0],p[1]-5);c.lineTo(p[0]+4,q[1]+10);c.stroke();L.push({p:q,t:m.t,col:m.col})}rmTags(c,W,H,L)}
 /* the round's chat: one for the whole round, before, during and after. @name tells that player (round_say).
