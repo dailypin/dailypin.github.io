@@ -428,7 +428,7 @@ const PUTT_REF=145,PUTT_REFM=10,PUTT_EXP=1.6; // a stroke of PUTT_REF degrees a 
 const strokeLen=o=>Math.max(.3,Math.min(40,PUTT_REFM*Math.pow((o.pk||0)/PUTT_REF,PUTT_EXP))); // metres on a flat green
 /* gimmes: a ball that stops on the green this close is picked up, for one more shot. Set before you start: the host picks it for a round, and tester holes use this phone's choice */
 const GIMS=[0,2,3,4,6],gimOK=v=>GIMS.includes(v)?v:2,gimPref=()=>{const v=LS('dp_gimme');return v==null||v===''?2:gimOK(+v)}, // in feet. 2 is what it was before you could choose
- gimFt=()=>mode=='match'?gimOK(MT.rd&&MT.m?MT.m.gimme:2):gimPref(),gimM=()=>gimFt()*.3048,
+ gimFt=()=>mode=='putt'?0:mode=='match'?gimOK(MT.rd&&MT.m?MT.m.gimme:2):gimPref(),gimM=()=>gimFt()*.3048,
  gimLbl=v=>v?YD?`${v} ft`:`${(v*.3048).toFixed(1)} m`:'None',gimTxt=v=>v?`${gimLbl(v)} gimmes`:'no gimmes',
  gimSeg=v=>`<div class="gseg five" role="group" aria-label="Gimme distance">${GIMS.map(g=>`<button data-gim="${g}" aria-pressed="${g==v}">${gimLbl(g)}</button>`).join('')}</div><p class="note" style="margin:0">${v?`Stop within ${gimLbl(v)} of the hole and it's picked up for one more shot.`:'Every putt has to go in the hole.'}</p>`;
 const FT=d=>YD?`${Math.max(1,Math.round(d*3.2808))} ft`:`${d.toFixed(1)} m`,
@@ -447,7 +447,7 @@ function puttPath(dist,a){const v0=Math.sqrt(2*PUTT_FR*dist),dt=1/60,P=[[0,0,0]]
    on2=true;if(!lip){lip=true;const cr=(vx*(C[1]-y)-vy*(C[0]-x))/(Math.hypot(vx,vy)||1)/PC,t=Math.max(-1,Math.min(1,cr))*.6,a=vx*.6,b=vy*.6;vx=a*Math.cos(t)-b*Math.sin(t);vy=a*Math.sin(t)+b*Math.cos(t)}}
   x=nx;y=ny;if(i%2==0)P.push([x,y,0])}
  P.push([x,y,0]);if(P.length<3)P.push([x,y,0]);return{path:P,holed,water,lip:lip&&!holed}}
-function puttScreen(){puttTry=false;cur.flat=0;const n=cur.lh.shots+1-cur.lh.par,f=n==0?'par':longName(cur.lh.shots+1,cur.lh.par).replace('!','').toLowerCase();
+function puttScreen(){puttTry=false;cur.flat=0;if(mode=='putt')return greenPutt();const n=cur.lh.shots+1-cur.lh.par,f=n==0?'par':longName(cur.lh.shots+1,cur.lh.par).replace('!','').toLowerCase();
  fullPage({aim:true,info:`<div id="msg">Putt for ${n>3?cur.lh.shots+1:f}</div><p>${mode=='match'?MT.note||'':'Testing, not saved. '}${tiltTxt()} Touch the green to aim. Arrows point downhill: blue is gentle, red is steep.${gimFt()?' Inside the white ring is a gimme.':''}</p>`,acts:'<div class="duo"><button class="alt" id="ptp">Practice putt</button><button class="main" id="ptg">Putt</button></div>',back:leaveShot});$('ptg').onclick=()=>address(0);$('ptp').onclick=()=>{puttTry=true;address(0)};aimDrag()}
 // has the putter been through? True as the stroke comes back past the ball, or when the phone settles after moving
 function strokeDone(o,r,l,dt){const g=r?Math.hypot(...r):l*25;o.t=(o.t||0)+(o.B?dt:0);if(!o.B){if(g>25){o.B=[0,0,0];o.n=0;o.still=0;o.pk=0}else return false}
@@ -476,11 +476,31 @@ async function puttGo(dist=strokeLen(sw)){phase='result';const a=rad(aimDeg),hit
  $('big').innerHTML=R.water?splash():R.holed?'Holed!':`${FT(left).replace(' ','<small>')}</small>`;
  const by=[Math.abs(s.long)<.15?'':`${FT(Math.abs(s.long))} ${s.long>0?'long':'short'}`,Math.abs(s.side)<.15?'':`${FT(Math.abs(s.side))} ${s.side>0?'right':'left'}`].filter(Boolean).join(', '),
   tot=`${H.shots} on a par ${H.par} · ${H.putts} putt${H.putts>1?'s':''}`;
- $('sub').textContent=hit;
+ $('sub').textContent=hit;if(mode=='putt')return greenDone(s,R,by);
  fullPage({s,label:'The putt',info:`<div id="msg">${H.picked?'Picked up':H.over?longName(H.shots,H.par):R.water?wetIn()+': 1 shot penalty':R.lip?'Too fast for the hole!':lie=='green'?'Missed':'Off the green'}</div><p>${H.over?tot+(H.picked?' · double par is the most you can take':tap?` · ${gimLbl(gimFt())} gimme`:''):`${R.lip?'It caught the lip and ran on. ':''}${by} · ${H.shots} shots so far`}</p>`,back:mtBack,acts:`${bar([B_WATCH])}<button class="main" id="ag">${mode=='match'&&mtWord()?mtWord():H.over?longMore():'Next '+(lie=='green'?'putt':'shot')}</button>`});
  $('ag').onclick=longNext;$('rp').onclick=()=>fsWatch(s)}
+/* the putting green, in the Practice tab: pick how far, uphill or down, which way it breaks and how much, and hit it as often as you like. Nothing is saved but your choices.
+   It's a real green from the game with the slopes put where you want them, so putts roll and read just as they do in a round */
+const GR_FT=[3,6,10,15,20,30,40],GR_UP=[['u','Uphill'],['','Level'],['d','Downhill']],GR_BR=[['l','Left'],['','Straight'],['r','Right'],['s','Double']],GR_ST=[[.07,'Gentle'],[.15,'Medium'],[.26,'Steep']];
+let GR={ft:10,up:'',br:'',st:1},grN=[0,0];try{const o=JSON.parse(LS('dp_green')||'{}');if(GR_FT.includes(o.ft)&&GR_UP.some(x=>x[0]==o.up)&&GR_BR.some(x=>x[0]==o.br)&&GR_ST[o.st])GR={ft:o.ft,up:o.up,br:o.br,st:o.st}}catch(e){}
+const greenFlat=()=>!GR.up&&!GR.br,greenTxt=()=>greenFlat()?'flat':`${GR_ST[GR.st][1].toLowerCase()} ${[GR.up=='u'?'uphill':GR.up?'downhill':'',GR.br=='l'?'right to left':GR.br=='r'?'left to right':GR.br?'double break':''].filter(Boolean).join(', ')}`;
+function greenPage(){mode=null;practice=false;const seg=(k,L,off)=>`<div class="gseg" style="grid-template-columns:repeat(${L.length},1fr)" role="group">${L.map(([v,t])=>`<button data-gk="${k}" data-gv="${v}" aria-pressed="${GR[k]==v&&!off}"${off?' disabled':''} style="padding:0 2px">${t}</button>`).join('')}</div>`;
+ tabPage('Putting green','Practise any putt you like. Nothing counts',`<div style="display:flex;flex-direction:column;gap:10px"><h2>Distance</h2>${seg('ft',GR_FT.map(f=>[f,YD?`${f} ft`:`${(f*.3048).toFixed(f<10?1:0)} m`]))}<h2>Slope</h2>${seg('up',GR_UP)}<h2>Break</h2>${seg('br',GR_BR)}<h2>How much slope</h2>${seg('st',GR_ST.map(([,t],i)=>[i,t]),greenFlat())}<p class="note" style="min-height:1.4em">${greenFlat()?'A flat, straight putt. All about the power.':`A ${greenTxt()} putt.`}</p><button class="main" id="grgo">Start putting</button><button id="grx">Surprise me</button><button id="bk" style="background:none">Back to Practice</button></div>`);
+ $('panel').querySelectorAll('[data-gk]').forEach(b=>b.onclick=()=>{const k=b.dataset.gk,v=b.dataset.gv,y=scrollY;GR[k]=k=='ft'||k=='st'?+v:v;greenKeep();greenPage();scrollTo(0,y)});
+ $('grgo').onclick=()=>{grN=[0,0];greenGo()};$('grx').onclick=()=>{const p=L=>L[Math.floor(Math.random()*L.length)];GR={ft:p(GR_FT),up:p(GR_UP)[0],br:p(GR_BR)[0],st:Math.floor(Math.random()*3)};greenKeep();grN=[0,0];greenGo()};$('bk').onclick=menu}
+const greenKeep=()=>LSset('dp_green',JSON.stringify(GR));
+// the hole, with the ball GR.ft from the flag. The slopes are worked out as you look at the putt (x across, y towards the hole), then turned to lie on the hole
+async function greenGo(){const H=longHole(3,rngFrom('putting-green'),'park'),n=H.P.length-1,p=H.pin,l=Math.hypot(p[0]-H.P[n-4][0],p[1]-H.P[n-4][1])||1,u=[(p[0]-H.P[n-4][0])/l,(p[1]-H.P[n-4][1])/l],q=[u[1],-u[0]],D=GR.ft*.3048,S=GR_ST[GR.st][0],tx=GR.br=='l'?-S:GR.br=='r'?S:0,ty=GR.up=='u'?-S:GR.up=='d'?S:0;
+ const b=[p[0]-u[0]*D,p[1]-u[1]*D],at=(x,y)=>[b[0]+q[0]*x+u[0]*y,b[1]+q[1]*x+u[1]*y];H.tilt=[q[0]*tx+u[0]*ty,q[1]*tx+u[1]*ty];H.humps=[];
+ // a double break: a mound on the left early on pushes the ball right, then one on the right pushes it back
+ if(GR.br=='s'){const w=Math.max(1.2,Math.min(6,D*.45)),z=S*w/6.3*1.5;H.humps.push([...at(-w/2,D*.28),z,w],[...at(w/2,D*.75),z,w])}
+ while(H.humps.length<6)H.humps.push([0,0,0,1]);H.sand=[];H.storm=0;H.fx=[];H.ball=b;H.lie='green';H.shots=0;H.putts=0;H.over=false;H.tap=false;LH=H;
+ practice=true;psw=false;mode='putt';loftLv=0;spinLv=0;cur=longView();aimDeg=0;await askMotion();clubs();if(!TESTCOPY)motionCheck(true)}
+function greenPutt(){fullPage({aim:true,info:`<div id="msg">${grN[1]?`${grN[0]} of ${grN[1]} holed`:'Your putt'}</div><p>${tiltTxt()} Touch the green to aim.${greenFlat()?'':' Arrows point downhill: blue is gentle, red is steep.'}</p>`,acts:'<div class="duo"><button class="alt" id="grc">Change putt</button><button class="main" id="ptg">Putt</button></div>',back:leaveShot});$('ptg').onclick=()=>address(0);$('grc').onclick=()=>{phase='idle';greenPage()};aimDrag()}
+function greenDone(s,R,by){grN[1]++;if(R.holed)grN[0]++;const a=aimDeg;fullPage({s,label:'The putt',info:`<div id="msg">${R.holed?'Holed it!':R.lip?'Too fast for the hole!':by||'So close'}</div><p>${grN[0]} of ${grN[1]} holed from ${FT(GR.ft*.3048)}${R.holed||!R.lip?'':' · it caught the lip and ran on'}</p>`,back:()=>{phase='idle';greenPage()},acts:`${bar([B_WATCH])}<div class="duo"><button class="alt" id="grc">Change putt</button><button class="main" id="ag">Same putt</button></div>`});
+ $('rp').onclick=()=>fsWatch(s);$('grc').onclick=()=>{phase='idle';greenPage()};$('ag').onclick=async()=>{await greenGo();aimDeg=a;syncAim()}} // your aim stays where you left it, so you can try the same line again
 const JET_WET=['','Batted into the lava','Off a rock, into the lava','Off the moon base, into the lava'],JET_HIT=['','Hit a lava fountain!','Hit a rock!','Hit the moon base!'],LIE_TXT={get sand(){return isAt('volcano')?'in the ash':'in the sand'},street:'on the street',pave:'on the pavement',baked:'on the baked ground',ice:'on the ice',green:'on the green',tee:'on the tee',fairway:'on the fairway',rough:'in the rough'},
- longTxt=()=>{const H=cur.lh;return`${mode=='match'?`Hole ${MT.h} · `:''}Par ${H.par}${H.city?` · ${H.trick?H.city.trick.name:H.city.city}`:STYLES[H.style].name&&!H.place?` · ${STYLES[H.style].name}`:''}${H.lie=='tee'?fxNames(cur).map(n=>' · '+n).join(''):has('bucket')?' · Giant cup':''} · ${H.lie=='tee'?U(H.len):LIE_TXT[H.lie]}`},
+ longTxt=()=>{const H=cur.lh;if(mode=='putt')return`Putting green · ${greenTxt()}`;return`${mode=='match'?`Hole ${MT.h} · `:''}Par ${H.par}${H.city?` · ${H.trick?H.city.trick.name:H.city.city}`:STYLES[H.style].name&&!H.place?` · ${STYLES[H.style].name}`:''}${H.lie=='tee'?fxNames(cur).map(n=>' · '+n).join(''):has('bucket')?' · Giant cup':''} · ${H.lie=='tee'?U(H.len):LIE_TXT[H.lie]}`},
  longName=(n,par)=>n==1?'Hole in one!':({'-4':'Condor!','-3':'Albatross!','-2':'Eagle!','-1':'Birdie!',0:'Par',1:'Bogey',2:'Double bogey',3:'Triple bogey'})[n-par]||`${n-par} over`;
 // a shot has finished: count it, work out the lie, and move the ball there. Returns what to say and what the button does
 const longMore=()=>`Another par ${LH.par}`;
@@ -1836,7 +1856,7 @@ function tabPage(title,sub,h){practice=false;loftLv=0;spinLv=0;mode=null;psw=fal
 const tRow=(attr,ico,name,sub,v)=>`<button ${attr}>${ico?fsIco(ico):''}<span class="t">${name}${sub?`<small>${sub}</small>`:''}</span>${v!=null?`<span class="v">${v}</span>`:`<span class="go">${chev}</span>`}</button>`;
 const lRow=(href,name)=>`<a href="${href}"><span class="t">${name}</span><span class="go">${chev}</span></a>`;
 function pracTab(){const n=rangeLeft();plcNext='prac';
- tabPage('Practice','None of this counts towards your scores',`<div class="pbs"><button class="two main" id="rng">Driving range<small>${n?`${n} balls left today`:'Out of balls. More tomorrow'}</small></button><div class="two2"><button class="two" id="msw">Visit the pro<small>Your swing analysis</small></button><button class="two" id="hwt">How to swing<small>Grip, stance, circle</small></button></div></div>`);
+ tabPage('Practice','None of this counts towards your scores',`<div class="pbs"><button class="two main" id="rng">Driving range<small>${n?`${n} balls left today`:'Out of balls. More tomorrow'}</small></button>${start3D()?'<button class="two" id="grn">Putting green<small>Pick your distance, slope and break</small></button>':''}<div class="two2"><button class="two" id="msw">Visit the pro<small>Your swing analysis</small></button><button class="two" id="hwt">How to swing<small>Grip, stance, circle</small></button></div></div>`);if($('grn'))$('grn').onclick=greenPage;
  $('hwt').onclick=()=>howTo(true);$('msw').onclick=()=>swingPage()}
 function setTab(){const me=online&&user&&profile;plcNext='set';
  tabPage('Settings',me?`Signed in as ${profile.name}`:'',`<div class="tls">${me?tRow('id="sac"',MI.league,'Account','Your photo, sign out and delete account'):online?tRow('id="sac"',MI.league,'Sign in','Post your scores and join the leaderboard'):''}${tRow('id="hd"','','Which hand you play with','',myHand()>0?'Right':'Left')}${tRow('id="mun"','','Units','',YD?'Yards':'Metres')}</div><div class="tls">${lRow('how-to-play.html','How to play')}${lRow('privacy.html','Privacy')}${lRow('https://movement-games.github.io','More games')}</div>`);
@@ -2304,7 +2324,7 @@ function address(i){club=i;const RG=mode=='range';if(RG){cur.pin=Math.round(bag(
  if(!calib){$('hs').onclick=()=>{if(phase=='address'||phase=='ready')howTo()};if(LS('dp_howto')!='2'&&!cur.putt&&!(mode=='range'&&rangeShots.length))howTo()}}
 // tester modes (nothing is saved there) and test copies: hit it without swinging. A dead straight swing at full power along your aim, or a putt at the best power for your aim
 let autoHit=false;
-const canPerfect=()=>TESTCOPY||practice&&!!mode&&mode!='range'&&mode!='match';
+const canPerfect=()=>TESTCOPY||practice&&!!mode&&mode!='range'&&mode!='match'&&mode!='putt';
 function perfect(){if(phase=='result'||!canPerfect())return;closeHow();if(cur.putt)return puttTry?puttPractice(cur.pin*(.7+Math.random()*.6)):puttGo(bestLen());sw={t:1,peak:6+.85*19,gpk:0,yaw:0,ia:0,ib:0,ig:0,lpk:0,atPk:[0,0,0]};autoHit=true;shoot()}
 /* how-to-swing pop-up: the game waits (phase 'howto') until it's closed, so the ring can't fill while someone is reading */
 let howStop=null;
