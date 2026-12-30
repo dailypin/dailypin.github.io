@@ -181,7 +181,7 @@ button.dsw{display:flex;align-items:stretch;gap:0;padding:0;border-radius:20px;o
 .duel{display:flex;flex-direction:column;gap:12px;border-radius:20px;padding:14px;background:var(--chip)}.hero{border:2px solid var(--gold)}.duel>.k{color:var(--dim);font-size:15px;font-weight:700;text-align:center}.hero .clr:first-child{flex-wrap:wrap;padding:12px;gap:12px 8px}.hero .clr:first-child>.o{flex:1 1 100%}.hero .clr:first-child .o b{font-size:22px}.hero .clr:first-child small{font-size:15px}.hero .clr:first-child>.a:not(.no){flex:1;min-height:56px;font-size:18px}.hero .clr:first-child>.a.no{order:1;width:56px;min-height:56px}.duel .vsn{font:800 46px/1 Archivo,sans-serif}.duel .mstat{background:none}.duel button{background:#0b2417}.duel .mchips .on{background:#fff;color:#0d2a1a}.duel .dgo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.form{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--dim)}.form i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:800 13px/1 Archivo,sans-serif;background:#0b2417;color:var(--ink)}.form i.W{background:var(--gold);color:#0d2a1a}
 .vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;text-align:center;letter-spacing:0}.vs>span:not(.vsn){display:flex;flex-direction:column;align-items:center;gap:8px;font:800 16px/1.2 Archivo,sans-serif}.vs>span>b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vsn{font-size:clamp(46px,17vw,76px);white-space:nowrap}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.mbox{display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:20px;padding:14px}#fs.out::before{opacity:1}#rse{width:100%}@media (max-height:700px){#rse .r:nth-child(n+3){display:none}}#rse .r i{width:1.7em}.rdot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:0}.fsbar .lb{position:relative}.fsbar .cn{position:absolute;left:calc(100% - 2px);top:-32px;min-width:19px;height:19px;border-radius:10px;padding:0 5px;background:var(--gold);color:#0d2a1a;font:800 12px/19px Archivo,sans-serif}.fsbar .cn:empty{display:none}
+.mbox{display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:20px;padding:14px}#fs.out::before{opacity:1}#rse{width:100%}#fsb .tabs.two{grid-template-columns:1fr 1fr;margin-bottom:8px}#rbd>div{display:flex;flex-direction:column;gap:10px}#rbd>div.tabs{display:grid}#rbd>div[hidden]{display:none}#rbd tr.me td:not(:last-child){box-shadow:1px 0 0 var(--gold)}.avl{float:left;margin-right:10px;padding-top:2px}#fsb .mcard td,#fsb .mcard td:first-child,#fsb .mcard td:last-child{padding:9px 4px;width:auto}@media (max-height:700px){#rse .r:nth-child(n+3){display:none}}#rse .r i{width:1.7em}.rdot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:0}.fsbar .lb{position:relative}.fsbar .cn{position:absolute;left:calc(100% - 2px);top:-32px;min-width:19px;height:19px;border-radius:10px;padding:0 5px;background:var(--gold);color:#0d2a1a;font:800 12px/19px Archivo,sans-serif}.fsbar .cn:empty{display:none}
 .rmh{display:flex;align-items:center;gap:8px;overflow-x:auto}.rmh span{flex:none;font-weight:700}.rmh button{flex:none;width:44px;min-height:44px;padding:0;font-size:15px}.rmh button[aria-pressed=true]{background:var(--gold);color:#0d2a1a}
 #rcb{display:flex;flex-direction:column;gap:12px}#rcb h2{margin:0;font-size:18px}.rcl{display:flex;flex-direction:column;gap:12px;min-height:90px;max-height:44vh;overflow-y:auto;overscroll-behavior:contain}.rcl .at{color:var(--gold);font-weight:700}.rca{display:flex;flex-wrap:wrap;gap:8px}.rca:empty{display:none}.rca button{width:auto;min-height:44px;padding:0 14px;font-size:15px}#rcb .cmf .aa{width:48px;padding:0;font-size:20px}
 .mwt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:15px;color:var(--dim)}.mwt button{width:auto;min-width:44px;min-height:44px;padding:6px 12px;font-size:15px}.mbox.my{border:2px solid var(--gold);padding:13px}.mbox>.k{color:var(--dim);font-size:14px;text-align:center}
@@ -2030,7 +2030,7 @@ let full=false,fsNext=false,fsV='r',fsT=0,fsWatching=false,fsHz=0,fsFade=0,fsBot
 // when one screen gives way to the next the horizon glides to its new place
 const fsHzNow=()=>fsHzE=!fsHzE||Math.abs(fsHz-fsHzE)<.5||matchMedia('(prefers-reduced-motion: reduce)').matches?fsHz:fsHzE+(fsHz-fsHzE)*.14;
 function setFull(on){const b=document.body.classList,keep=on=='board';full=!!on;b.toggle('full',full);b.remove('vw','back');fsWatching=false;if(!keep){fsV='r';b.remove('vb','vx')}if(!on){fsT=0;fsHzE=0}b.toggle('topv',topView);document.querySelector('meta[name="theme-color"]').content=on?'#10273f':'#0d2a1a';if(on)scrollTo(0,0)}
-const fsGo=(v,key)=>{if(!full||fsWatching||fsV==v||!$('fsb')||(v=='x'&&!$('board')))return;fsV=v;{const b=document.body.classList;b.toggle('vb',v!='r');b.toggle('vx',v=='x')}fsPlace();if(view=='home'&&v!='r')away();if(key)$(v=='r'?'fsup':v=='x'?'fsgr':'fsbk').focus({preventScroll:true})};
+const fsGo=(v,key)=>{if(!full||fsWatching||fsV==v||!$('fsb')||(v=='x'&&!$('board')&&!$('rbd')))return;fsV=v;{const b=document.body.classList;b.toggle('vb',v!='r');b.toggle('vx',v=='x')}fsPlace();if(view=='home'&&v!='r')away();if(key)$(v=='r'?'fsup':v=='x'?'fsgr':'fsbk').focus({preventScroll:true})};
 // one step per swipe: your shot, the half-screen leaderboard, the full-screen leaderboard
 const fsStep=up=>fsGo(up?(fsV=='r'?'b':'x'):(fsV=='x'?'b':'r'));
 // where the horizon goes: below the numbers on the result, higher up (by sliding the picture) on the leaderboard
@@ -2043,7 +2043,7 @@ function fsPlace(){const el=$('fs'),cv=$('fc');if(!full||!el||!cv)return;const H
  const b=$('fsb');if(!b){cv.style.height=H+'px';cv.style.transform='none';return}
  const up=Math.round(fsHz-Math.max(H*.29,$('fsh').offsetTop+$('fsh').offsetHeight+46)),top=Math.round(H*.515);
  cv.style.height=H+Math.max(0,up)+'px';cv.style.transform=fsV!='r'?`translateY(${-Math.max(0,up)}px)`:'none';
- const x=fsV=='x',g=$('fsgr');b.style.top=(x?0:top)+'px';b.style.paddingTop=x?$('fsh').offsetTop+$('fsh').offsetHeight+10+'px':'';g.setAttribute('aria-label',x?'Show the hole again':$('board')?'Make the leaderboard full screen':'Close')}
+ const x=fsV=='x',g=$('fsgr');b.style.top=(x?0:top)+'px';b.style.paddingTop=x?$('fsh').offsetTop+$('fsh').offsetHeight+10+'px':'';g.setAttribute('aria-label',x?'Show the hole again':$('board')||$('rbd')?'Make the leaderboard full screen':'Close')}
 addEventListener('resize',fsPlace);try{document.fonts.ready.then(fsPlace)}catch(e){}
 // the leaders and you, three lines at most
 const topRows=()=>{const T=todayRows.day==DAY+(league?league.id:'')?todayRows:[],i=user?T.findIndex(r=>r.user_id==user.id):-1,K=i>2?[0,1,i]:[0,1,2];return K.filter(k=>T[k]).map(k=>`<span class="r${k==i?' me':''}"><i>${k+1}</i><span>${k==i?'You':esc((T[k].profiles||{}).name||'')}</span><b>${T[k].water?'Water':U(+T[k].distance,1)}</b></span>`).join('')};
@@ -2092,7 +2092,7 @@ function fullPage({s,label,info='',acts='',aim=false,back,more='',sheet,zoom=tru
  if(sheet&&sheet.title&&$('rfb'))$('rfb').remove();
  if(aim){bindAim();bindFlight()}
  if(back){document.body.classList.add('back');$('fsx').onclick=back}
- if(sheet){$('fsup').onclick=e=>fsGo('b',!e.detail);$('fsbk').onclick=e=>fsGo('r',!e.detail);$('fsgr').onclick=e=>fsGo(!$('board')?'r':fsV=='x'?'b':'x',!e.detail)}
+ if(sheet){$('fsup').onclick=e=>fsGo('b',!e.detail);$('fsbk').onclick=e=>fsGo('r',!e.detail);$('fsgr').onclick=e=>fsGo(!$('board')&&!$('rbd')?'r':fsV=='x'?'b':'x',!e.detail)}
  $('sub').innerHTML=$('sub').innerHTML.replace(/ · (?=Thorney Park|Straight hole|Gentle dogleg|Dogleg|Sharp dogleg|Water)/,'<br>');fsPlace()}
 const bar=L=>`<div class="fsbar">${L.map(([n,a,d])=>`<button ${a}>${fsIco(d)}<span class="lb">${n}</span></button>`).join('')}</div>`;
 const B_WATCH=['Watch','id="rp"','<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>'],B_AN=['Analysis','id="an" aria-haspopup="dialog"','<path d="M6 20L17 4"/><path d="M14 5.5l4.5 3"/><circle cx="6" cy="20" r="1.6" fill="currentColor"/>'];
@@ -2435,10 +2435,10 @@ let fcShot=null;
 // the hole from the tee before the shot: flag, distance markers and the wind blowing
 /* view switch: the 3D view from the tee, or a top-down map of the whole hole. Icons like a video player's. */
 let topView=(()=>{try{return localStorage.getItem('dp_view')==='top'}catch(e){return false}})();
-const zIcon=()=>topView?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg>'
+const zIcon=(out=topView)=>out?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg>'
  :'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6H3M15 3v6h6M21 15h-6v6M3 15h6v6"/></svg>';
 const zBtn=()=>`<button class="zbtn" aria-label="${topView?'Zoom in to the 3D view':'Zoom out to the top-down map'}">${zIcon()}</button>`;
-document.addEventListener('click',e=>{const b=e.target.closest('.zbtn');if(!b)return;topView=!topView;try{localStorage.setItem('dp_view',topView?'top':'3d')}catch(_){}
+document.addEventListener('click',e=>{const b=e.target.closest('.zbtn');if(!b||b.id=='rmz')return;topView=!topView;try{localStorage.setItem('dp_view',topView?'top':'3d')}catch(_){}
  document.querySelectorAll('.zbtn').forEach(x=>{x.innerHTML=zIcon();x.setAttribute('aria-label',topView?'Zoom in to the 3D view':'Zoom out to the top-down map')});const f=$('fc');if(f&&!full)f.classList.toggle('top',topView);document.body.classList.toggle('topv',topView)});
 function holePreview(ctl){fcShot={s:{carry:cur.pin,curve:0,drift:0,face:0},still:false};return`<div class="fwrap"><canvas id="fc" class="flight pre${topView?' top':''}" role="img" aria-label="The hole from the tee: ${esc(windTxt(cur.wind))}"></canvas>${zBtn()}${ctl?flightCtl()+spinCtl():''}</div>`}
 function flightSVG(s,still){fcShot={s,still};return`<div class="fwrap"><canvas id="fc" class="flight${topView?' top':''}" role="img" aria-label="${shapeName(s)} ball flight"></canvas>${zBtn()}</div>`}
@@ -3076,11 +3076,11 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,SC=c
  if(solid&&!SC)teeKit(c,(x,y,z)=>pr(...teeXY(x,y),(z||0)+TU),camY,k);
  if(cam)c.globalAlpha=1;
  // target line
- if(!SH&&!PU&&!SC){c.setLineDash([3,4]);c.strokeStyle='#ffffff40';c.lineWidth=1;const a=TU?pr(0,1,TU):pr(0,yaw?Math.max(0,y0/Math.cos(yaw)+1):y0),b=pr(0,pin);if(a&&b){c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([])}
+ if(!SH&&!PU&&!SC&&!cur.noAim){c.setLineDash([3,4]);c.strokeStyle='#ffffff40';c.lineWidth=1;const a=TU?pr(0,1,TU):pr(0,yaw?Math.max(0,y0/Math.cos(yaw)+1):y0),b=pr(0,pin);if(a&&b){c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke()}c.setLineDash([])}
  if(!SC){// your aim: a bright dashed arrow you can drag sideways
   const A=rad(k>0&&s.aim!=null?s.aim:aimDeg),L=PU?pin:aimLen(k,Math.max(pin,40)),ex=Math.sin(A)*L,ey=Math.cos(A)*L,a=pr(Math.sin(A)*1.5,Math.cos(A)*1.5,TU),b=pr(ex,ey,PU?moundAt(ex,ey):SH?EL*.9*Math.min(1,L/Math.max(pin,1)):L==cur._aimL?moundAt(ex,ey):EL*.9);
   if(k<=0){const tb=PU&&solid?null:pr(0,0,.25+TU),ts=pr(0,0,TU);if(tb&&ts){c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(ts[0],ts[1],Math.max(3,ts[2]*.35*BS),Math.max(1.2,ts[2]*.12*BS),0,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(tb[0],tb[1],Math.max(3,tb[2]*.25*BS),0,7);c.fill()}}
-  if(a&&b){c.setLineDash([6,5]);c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2;c.beginPath();c.moveTo(a[0],a[1]);if(PU)for(let i=1;i<24;i++){const x=ex*i/24,y=ey*i/24,q=y>1.5&&pr(x,y,moundAt(x,y));if(q)c.lineTo(q[0],q[1])}c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([]);const g=Math.atan2(b[1]-a[1],b[0]-a[0]);c.fillStyle='#fff';c.beginPath();c.moveTo(b[0]+Math.cos(g)*9,b[1]+Math.sin(g)*9);c.lineTo(b[0]+Math.cos(g+2.5)*8,b[1]+Math.sin(g+2.5)*8);c.lineTo(b[0]+Math.cos(g-2.5)*8,b[1]+Math.sin(g-2.5)*8);c.fill();if(k<=0)aimTag(c,b[0],b[1],L,W)}
+  if(a&&b&&!cur.noAim){c.setLineDash([6,5]);c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=2;c.beginPath();c.moveTo(a[0],a[1]);if(PU)for(let i=1;i<24;i++){const x=ex*i/24,y=ey*i/24,q=y>1.5&&pr(x,y,moundAt(x,y));if(q)c.lineTo(q[0],q[1])}c.lineTo(b[0],b[1]);c.stroke();c.setLineDash([]);const g=Math.atan2(b[1]-a[1],b[0]-a[0]);c.fillStyle='#fff';c.beginPath();c.moveTo(b[0]+Math.cos(g)*9,b[1]+Math.sin(g)*9);c.lineTo(b[0]+Math.cos(g+2.5)*8,b[1]+Math.sin(g+2.5)*8);c.lineTo(b[0]+Math.cos(g-2.5)*8,b[1]+Math.sin(g-2.5)*8);c.fill();if(k<=0)aimTag(c,b[0],b[1],L,W)}
   if(FS)syncAim();else if(k<=0)aimPill(c,W,H-22)
  }
  if(cam)c.globalAlpha=1-up2;
@@ -3088,7 +3088,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,SC=c
  rangeMarks(c,pr);if(!cur.noFlag){const b=pr(PX,PY,EL);if(b){if(cupK()>1&&!cam)disc(PX,PY,PU?PCUP*cupK()*1.22:CUP_R*cupK()*.98,'#ffd84a',EL);if(PU&&!cam)disc(PX,PY,PCUP*cupK(),'#0c2415',EL);else if(cupK()>1&&!cam)disc(PX,PY,CUP_R*cupK()*.8,'#0c2415',EL); // the giant cup has a gold rim, so it looks meant
   const h=Math.max(b[2]*(PU?1.9:2.6),24),sd=vC<-.4?-1:1,A=h*.55,F=h*.32,am=F*(.06+Math.min(1,ws/8)*.14),sag=Math.max(0,1-ws/4)*F,y=b[1]-h;c.fillStyle='#111';c.beginPath();c.ellipse(b[0],b[1],Math.max(1.5,b[2]*.12),Math.max(.8,b[2]*.04),0,0,7);c.fill();c.strokeStyle='#fff';c.lineWidth=Math.max(1.3,h*.035);c.beginPath();c.moveTo(b[0],b[1]);c.lineTo(b[0],y);c.stroke();
   const p=(t,v)=>[b[0]+sd*A*t,y+F*v*(1-t*.25)+F*.12*t+sag*t*t+Math.sin(t*4-tm*(2+ws*.6))*am*t];if(D3){const q=[0,.3,.62,1],C=['#ff5a58','#d92f3f','#f5484e'];for(let i=0;i<3;i++){c.fillStyle=C[i];c.beginPath();c.moveTo(...p(q[i],0));c.lineTo(...p(q[i+1]+(i<2?.02:0),0));c.lineTo(...p(q[i+1]+(i<2?.02:0),1));c.lineTo(...p(q[i],1));c.fill()}}else{c.fillStyle='#ff4250';c.beginPath();for(let i=0;i<=10;i++)c.lineTo(...p(i/10,0));for(let i=10;i>=0;i--)c.lineTo(...p(i/10,1));c.fill()}}}
- if(PU&&!cam)tiltArrows(c,pr,tm);if(PU)gimRing(c,pr);
+ if(PU&&!cam&&!cur.noAim)tiltArrows(c,pr,tm);if(PU)gimRing(c,pr);
  if(!SH)windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm);if(cur.mates)rmMateDraw(c,pr,PU);
  if(cam){c.globalAlpha=up2;if(up2>0){const Mz=(x,y)=>pr(x,y,moundAt(x,y)*(1-e))||[-999,-999];if(U3)cityBits(c,Mz,cam.S,s,k);mapBits(c,Mz,cam.S,U3?{at:[PX,PY]}:{trees:1,posts:1});mapWind(c,W,H,wa,wc,ws,tm)}c.globalAlpha=1}
  if(k<=0){if(SC&&SC.last)SC.last(c,pr,W,H,tm);if(!FS)windBadge(c,vA,vC,ws);return}
@@ -3454,7 +3454,7 @@ function rdShow(r,err,quiet){if(r.status=='cancelled'){RDL=RDL.filter(x=>x.id!=r
   ${slow.length?`<button id="rdr">Carry on without ${slow.length>1?'someone':esc(slow[0].name)}</button>`:''}${bell&&live&&me.status=='in'?'<button id="mbell">Tell me when it\'s my turn</button>':''}`,
   leave=live&&me.status=='in'?`<button id="rlv" style="background:none;min-height:40px;color:#ff8a8a;font-weight:600;font-size:14px">${rdMine(r)?'Call it off':'Leave this round'}</button>`:'';
  // a round that's under way: the hole fills the screen, like the Daily one, and the scores pull up from the bottom
- if(hs.length)rdFull(r,{A,my,P,hs,head,txt,acts,err,scores,extras,leave,names,quiet});
+ if(hs.length)rdFull(r,{A,P,hs,head,txt,acts,err,extras,leave,quiet});
  else mtPage('r:'+r.id,`<span class="rdh">${rdLen(r.holes)}</span>`,`${RDK[r.kind][0]}, ${gimTxt(gimOK(r.gimme))} · ${names}`,
   `<div class="mbox${hot?' my':''}"><div id="msg">${head}</div>${txt?`<p style="text-align:center" aria-live="polite">${txt}</p>`:''}${mtBad(err)}${acts}</div>${chat&&!rcOff?'<button id="rcbt">Chat</button>':''}
   ${scores}${extras}<button id="bk">Back to Rounds</button>${leave}`,quiet);
@@ -3473,26 +3473,35 @@ function rdShow(r,err,quiet){if(r.status=='cancelled'){RDL=RDL.filter(x=>x.id!=r
  mtPoll('r:'+r.id,live&&r.kind!='stroke'&&r.status=='active'&&!can?4000:live?10000:60000,()=>rdView(r.id,null,1))}
 /* a round under way. The hole is the background, as on the Daily screen: how far you have left and what's happening at the top, then zoom, chat and share,
    the button for your shot, and the scores, which pull up. Everything else to do with the round is under the scores */
-function rdFull(r,{A,my,P,hs,head,txt,acts,err,scores,extras,leave,names,quiet}){const tag='r:'+r.id,h=rmAt.h,sd=rdSide(r,rdMe(r)),row=rdRow(r,sd,h),fin=x=>(rdRow(r,sd,x)||{}).done,cur1=h==rmCur(r)&&!fin(h),sh=fin(h)?h:rdDone(r,sd),V=rmView(r,h),st=mtStyles(r)[h-1],where=(STYLES[st]||PLACES[st]||{}).name,
+let rdTab='lb';
+function rdFull(r,{A,P,hs,head,txt,acts,err,extras,leave,quiet}){const zSay=()=>rmAt.out?'Zoom in to your ball':'Zoom out to the whole hole',tag='r:'+r.id,h=rmAt.h,sd=rdSide(r,rdMe(r)),row=rdRow(r,sd,h),fin=x=>(rdRow(r,sd,x)||{}).done,cur1=h==rmCur(r)&&!fin(h),sh=fin(h)?h:rdDone(r,sd),V=rmView(r,h),st=mtStyles(r)[h-1],where=(STYLES[st]||PLACES[st]||{}).name,
   mine=r.balls.find(b=>b.u==user.id&&b.hole==h),left=mine?mine:row&&row.turn?{dist:row.dist,l:(row.state||{}).l,holed:false}:null,W=fin(h)?rmWon(r,h,1):null,
   big=cur1?(left?rmLeft(left):U(V.c.pin)).replace(/ (yd|ft|m)$/,'<small>$1</small>'):`Hole ${h}`,
   sub=`${cur1?`Hole ${h} of ${r.holes}, par`:'Par'} ${P[h-1]}${where?' · '+where:''} · ${RDK[r.kind][0]}`,
   tee=/^Hole \d/.test(head),oth=rdNames(r.players.filter(p=>p.id!=user.id&&/in|invited/.test(p.status))),msg=cur1||!W?tee?'You\'re on the tee':head:esc(W.head.replace(/ You\b/g,' you')),p=cur1||!W?(tee?oth?`With ${esc(oth)}`:'':txt):esc(W.S.map(o=>`${r.kind=='scramble'?'':o.n+' '}${o.shots}${r.kind=='scramble'?' shots':''}`).join(' · ')),
-  T=A.filter(s=>s.thru).length?A.slice(0,3).map(s=>`<span class="r${s.me&&r.kind!='scramble'?' me':''}"><i>${r.kind=='teams'?s.thru?rdPos(A,s):'·':r.kind=='scramble'?'':s.thru?rdPos(A,s):'·'}</i><span>${r.kind=='scramble'?`Team, after ${s.thru}`:esc(rdNames(s.L))}</span><b>${s.thru?rdRel(s.p):'–'}</b></span>`).join(''):`<span class="r"><i></i><span>Scores</span><b></b></span>`,
+  // the leaderboard: everyone in the round, or in a scramble, who's nearest with this shot
+  duo=r.kind=='scramble',hit=u=>r.balls.find(b=>b.u==u),val=s=>s.thru?rdRel(s.p):'E',team=duo?A[0]:null,
+  near=duo&&r.status=='active'&&team?team.L.map(p=>({p,b:hit(p.id)})).sort((a,b)=>!a.b-!b.b||(a.b?b.b.holed-a.b.holed||a.b.dist-b.b.dist:0)):[],
+  LB=near.some(x=>x.b)?near.map(({p,b},i)=>({k:b?i+1:'·',me:p.id==user.id,L:[p],n:p.id==user.id?'You':p.name,s:b?LIE_TXT[b.l]?cap1(LIE_TXT[b.l]):b.holed?'In the hole':'Has hit':'Still to hit',v:b?rmLeft(b):'–'})):A.map(s=>({k:s.thru?rdPos(A,s):1,me:s.me,L:s.L,n:rdNames(s.L),s:s.thru?s.thru==r.holes?`Finished in ${s.n}`:`${s.n} after ${s.thru} hole${s.thru>1?'s':''}`:rdRow(r,s.k,1)?'On the first hole':'On the first tee',v:val(s)})),
+  mei=LB.findIndex(x=>x.me),T=(mei>2?[0,1,mei]:[0,1,2]).filter(i=>LB[i]).map(i=>LB[i]).map(x=>`<span class="r${x.me?' me':''}"><i>${x.k}</i><span>${esc(x.n)}</span><b>${x.v}</b></span>`).join(''),
+  where2=duo?team&&team.thru?`${team.p?`${Math.abs(team.p)} ${team.p<0?'under':'over'} par`:'Level par'} after ${rdLen(team.thru)}`:'Your team starts level':LB[mei]?A.some(s=>s.thru)?`You're ${LB.filter(x=>x.k==LB[mei].k).length>1?'level in ':''}${ord(LB[mei].k)} of ${LB.length}`:'Everyone starts level':'',
+  board=`<table>${LB.map(x=>`<tr class="${x.me?'me':''}"><td>${x.k}</td><td class="n">${x.L.length>1?`<span class="avl">${rdAv(x.L,26)}</span>`:avatar(x.L[0].id,x.L[0],26)}<b>${esc(x.n)}</b><small>${x.s}</small></td><td><b>${x.v}</b></td></tr>`).join('')}</table>`,
   I={chat:'<path d="M4 5h16v11H9l-5 4z"/>',share:'<path d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5"/><path d="M6 11.5H5v9h14v-9h-1"/>'},
-  body=`${hs.length>1?`<div class="rmh" role="group" aria-label="See another hole"><span>See hole</span>${hs.map(x=>`<button data-mh="${x}" aria-pressed="${x==h}">${x}</button>`).join('')}</div>`:''}${scores.trim()||'<p class="note" style="text-align:center">Scores show here once a hole is finished.</p>'}${extras}<p class="note" style="text-align:center">${rdLen(r.holes)}, ${gimTxt(gimOK(r.gimme))} · ${esc(names)}</p>${leave}`,
+  card=`${hs.length>1?`<div class="rmh" role="group" aria-label="See another hole"><span>See hole</span>${hs.map(x=>`<button data-mh="${x}" aria-pressed="${x==h}">${x}</button>`).join('')}</div>`:''}${A.some(s=>s.thru)?rdCard(r)+'<p class="note" style="text-align:center">Tap a score to watch the shots.</p>':'<p class="note" style="text-align:center">Scores show here once a hole is finished.</p>'}`,
+  body=`<div id="rbd"><div class="tabs two">${[['lb','Leaderboard'],['sc','Scorecard']].map(([k,l])=>`<button data-rt="${k}" class="${rdTab==k?'on':''}">${l}</button>`).join('')}</div><div data-rp="lb"${rdTab=='lb'?'':' hidden'}>${board}${extras.trim()}<p class="note" style="text-align:center">${rdLen(r.holes)}, ${gimTxt(gimOK(r.gimme))}</p>${leave}</div><div data-rp="sc"${rdTab=='sc'?'':' hidden'}>${card}</div></div>`,
   all=[h,big,sub,msg,p,err,acts,T,body,sh].join('|');
  clearTimeout(mtTimer);if(quiet&&view=='match'&&mtPage.tag==tag&&mtPage.all==all&&full)return;
  const same=view=='match'&&mtPage.tag==tag&&full,y=same&&$('fsl')?$('fsl').scrollTop:0;
  phase='idle';mode=null;practice=false;closeHow();mtPage.tag=tag;mtPage.all=all;cur=TODAY;aimDeg=0;away();header();$('big').innerHTML=big;$('big').style.fontSize='min(17vw,68px)';$('sub').textContent=sub;viewTag='match';tabNow='rnd';
  fullPage({label:esc(rmSay(r,h)),info:`<div id="msg">${msg}</div>${p?`<p aria-live="polite">${p}</p>`:''}${mtBad(err)}`,back:()=>mtHome(null),zoom:false,out:rmAt.out,rm:cv=>rmScene(cv,r.id,h),
-  acts:bar([[rmAt.out?'Zoom in':'Zoom out','id="rmz"',rmPath(rmAt.out)],...(rcOff?[]:[['Chat<span class="cn" id="rcn"></span>','id="rcbt" aria-haspopup="dialog"',I.chat]]),['Share',sh?`id="rsx" aria-label="Share hole ${sh}"`:'disabled aria-label="Share, once you\'ve finished a hole"',I.share]])+acts,
-  sheet:{rows:T,up:'Scores',back:'The hole',title:'Scores',sub:r.status=='done'?rdResult(r):`${rdLen(r.holes)} · ${RDK[r.kind][0]}`,body}});
+  acts:`<button class="zbtn" id="rmz" aria-label="${zSay()}">${zIcon(rmAt.out)}</button>`+bar([...(rcOff?[]:[['Chat<span class="cn" id="rcn"></span>','id="rcbt" aria-haspopup="dialog"',I.chat]]),['Share',sh?`id="rsx" aria-label="Share hole ${sh}"`:'disabled aria-label="Share, once you\'ve finished a hole"',I.share]])+acts,
+  sheet:{rows:T,up:'Leaderboard',back:'The hole',title:'Leaderboard',sub:r.status=='done'?rdResult(r):where2,body}});
+ $('panel').querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{rdTab=b.dataset.rt;$('panel').querySelectorAll('[data-rt]').forEach(x=>x.classList.toggle('on',x==b));$('panel').querySelectorAll('[data-rp]').forEach(x=>x.hidden=x.dataset.rp!=rdTab);mtPage.all='';$('fsl').scrollTop=0});
  if(!same&&rmAt.out)rmZ=null;if(y&&$('fsl'))$('fsl').scrollTop=y;hydrateAv($('panel'));rcCount(r);
- $('rmz').onclick=()=>{rmZoom(!rmAt.out);const b=$('rmz');b.querySelector('svg').innerHTML=rmPath(rmAt.out);b.querySelector('.lb').textContent=rmAt.out?'Zoom in':'Zoom out';$('fs').classList.toggle('out',rmAt.out);mtPage.all=''};
+ $('rmz').onclick=()=>{rmZoom(!rmAt.out);const b=$('rmz');b.innerHTML=zIcon(rmAt.out);b.setAttribute('aria-label',zSay());$('fs').classList.toggle('out',rmAt.out);mtPage.all=''};
  if($('rsx'))$('rsx').onclick=e=>rmShare(RDL.find(q=>q.id==r.id)||r,sh,e.currentTarget);
  $('panel').querySelectorAll('[data-mh]').forEach(b=>b.onclick=()=>{rmAt.h=+b.dataset.mh;rmAt.out=rmAt.h!=rmCur(r);rmZ=null;fsGo('r');rdShow(RDL.find(q=>q.id==r.id)||r)})}
-/* the hole behind a round's page: 3D, with two fixed views, your ball and the whole hole from above, and everyone's balls on it (round_balls in the database).
+/* the hole behind a round's page: 3D, with two fixed views, from behind your ball and the whole hole from above, and everyone's balls on it (round_balls in the database).
    Balls show as soon as they're hit, whether or not you've played. Nothing drags or pinches: the button flies between the two views.
    rmD: what's been read, per round and hole. rmAt: the hole showing, and out: zoomed out. rmOff: the database doesn't have it yet */
 const rmD=new Map(),RM_COL=['#ffd23f','#5ccbff','#ff8ac4','#ffffff'];let rmAt={},rmOff=false,rmZ=null;
@@ -3502,8 +3511,7 @@ const rmCur=r=>{if(r.status!='active'||rdMe(r).status!='in')return 0;const sd=rd
  rmCol=(r,u)=>{const L=r.players.filter(p=>p.id!=user.id);return RM_COL[u==user.id?0:1+Math.max(0,L.findIndex(p=>p.id==u))%3]},
  rmName=(r,u)=>u==user.id?'You':(r.players.find(p=>p.id==u)||{}).name||'?',
  rmLeft=b=>b.holed?'Holed':b.done?'Picked up':b.l=='green'?FT(+b.dist):U(+b.dist),
- rmSort=(a,b)=>b.holed-a.holed||a.shots-b.shots||a.dist-b.dist,rmBest=L=>[...L].sort(rmSort)[0], // the same order as round_settle_shot, and the list comes in the order they were hit
- rmPath=o=>`<path d="${o?'M9 3v6H3M15 3v6h6M21 15h-6v6M3 15h6v6':'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7'}"/>`;
+ rmSort=(a,b)=>b.holed-a.holed||a.shots-b.shots||a.dist-b.dist,rmBest=L=>[...L].sort(rmSort)[0]; // the same order as round_settle_shot, and the list comes in the order they were hit
 // the hole seen from its tee, worked out once
 function rmView(r,h){const k=r.id+':'+h+':'+mtGen(r);if(rmView.k==k)return rmView.v;const keep=[LH,cur];try{LH=longHole(mtPars(r)[h-1],rngFrom(r.seed+'-hole-'+h),mtStyles(r)[h-1],mtGen(r));cur=longView();rmView.v={c:cur,to:rmTo(LH.pin,[0,0])};rmView.k=k;return rmView.v}finally{[LH,cur]=keep}}
 // from places on the hole to places as seen from a ball, facing the flag (the same turn as longView)
@@ -3518,26 +3526,31 @@ const rmPut=(k,d)=>{d.balls.forEach(b=>{if(!Array.isArray(b.b)||b.b.length!=2||!
 function rmData(r,h){const got=rmD.get(r.id+':'+h),B=got?got.balls:[],M=new Map();B.forEach(b=>M.set(b.u,b));return{got,B,last:[...M.values()]}}
 // the picture in words
 const rmSay=(r,h)=>{const L=rmData(r,h).last;return`Hole ${h} from above. ${L.length?L.map(b=>`${rmName(r,b.u)}: ${rmLeft(b)}${b.done?'':' to go'}`).join('. '):'Nobody has hit yet'}`};
-// the zoom flies between the two views. rmZ: the flight, or null when it's there
+// the zoom goes between the two views. rmZ: the flight, or null when it's there
 function rmZoom(out){const o=rmNow();rmAt.out=out;rmZ={from:o,t:performance.now()}}
-const rmNow=()=>{const to=rmAt.out?1:0;if(!rmZ)return to;const u=matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,(performance.now()-rmZ.t)/1200);if(u>=1){rmZ=null;return to}return rmZ.from+(to-rmZ.from)*u*u*(3-2*u)};
-// the space for the hole is what's left between the words at the top and the buttons
-function rmScene(cv,id,h){const r=RDL.find(q=>q.id==id);if(!r)return;try{rmView3(cv,r,h,rmNow(),{t:fsFade+6,b:Math.max(fsFade+120,fsBot-10)})}catch(e){console.error(e)}} // one bad frame mustn't stop the picture
-/* o: 0 at your ball, 1 the whole hole. Drawn by the same engine as the holes you play, with the camera set by hand (cur.scene).
-   From above it looks down at a slant, from the tee end, with the whole hole in the picture */
-function rmView3(cv,r,h,o,R,own=rmAsMe){const D=rmData(r,h);if(!start3D())return rmPaint(cv,r,h,D.B,D.last,false,R);
- const V=rmView(r,h),P=V.c.pin,Ub=!!V.c.urban,[GX,GY]=Ub?pinXY(V.c):[0,P],W=cv.clientWidth,H=cv.clientHeight,F=Math.min(W*1.25,H*.75),T=rmTracks(D.B,D.last,V.to),keep=[cur,yaw,aimDeg,D3];
- // where you are: your latest ball, or where your next shot is from
- const sd=rdSide(r,rdMe(r)),row=rdRow(r,sd,h),mine=D.last.find(b=>b.u==user.id&&b.b&&(!row||row.done||r.kind=='stroke'||b.turn==row.turn)),st=row&&row.turn&&row.state&&Array.isArray(row.state.b)?row.state.b.map(Number):null,me=mine?V.to(mine.b):st&&st.every(isFinite)?V.to(st):[0,0],dp=Math.hypot(GX-me[0],GY-me[1]);
- try{cur=V.c;let A,Z;
-  if(dp<45){const wd=Math.max(Math.abs(GX-me[0])/2+3,6),dn=Math.max(12,dp*.9,wd*F/(W*.36)),hz=R.t+20;A={x:(GX+me[0])/2,y:Math.min(GY,me[1])-dn,z:dn*(R.b-34-hz)/F,hz:hz/H}}else{const z=Math.min(13,(R.b-40-R.t-24)*34/F);A={x:me[0],y:me[1]-34,z,hz:(R.b-40-F*z/34)/H}} // your ball sits just above the buttons
-
-  {const FW=Ub?streetShape(cur):fairwayShape();let x0=GX-20,x1=GX+20,y1=GY+26,y0=-16;for(let y=0;y<GY;y+=10){const[x,w]=FW.at(y);if(isFinite(x)&&isFinite(w)){x0=Math.min(x0,x-w-6);x1=Math.max(x1,x+w+6)}}for(const{e}of T){x0=Math.min(x0,e[0]-8);x1=Math.max(x1,e[0]+8);y1=Math.max(y1,e[1]+10);y0=Math.min(y0,e[1]-10)}
-   const L=y1-y0,th=.98,q=1/(L*2.6),far=1+q*L/2*Math.cos(th),nr=2-far,S=Math.min((R.b-R.t-34)/(L/2*Math.sin(th)*(1/far+1/nr)),(W/2-12)/((x1-x0)/2/nr));
-   Z={cx:(x0+x1)/2,S,q,th,ty:(y0+y1)/2,tz:0,py:R.t+28+S*L/2*Math.sin(th)/far}}
-  // the tilt and the scale change together, as in zoomCam, so it's one smooth climb. o is 0: the plain view from behind the ball
-  const mx=(a,b,t=o)=>a+(b-a)*t,g=1-(1-o)*(1-o),D0=60,C={cx:mx(A.x,Z.cx),S:Math.exp(mx(Math.log(F/D0),Math.log(Z.S),g)),q:mx(1/D0,Z.q,g),th:Z.th*o,ty:mx(A.y+D0,Z.ty),tz:mx(A.z,0),py:mx(A.hz*H,Z.py),e:o,D0};
-  cur={...V.c,scene:{hz:A.hz,ch:A.z,x:o?0:A.x,cam:o?C:null,last:(c,pr)=>rmBalls(c,pr,W,H,r,h,T,R,own)}};D3=true;yaw=0;aimDeg=0;render3D(cv,{carry:P,curve:0,drift:0,face:0},0,A.y,o)}finally{[cur,yaw,aimDeg,D3]=keep}}
+const rmNow=()=>{const to=rmAt.out?1:0;if(!rmZ)return to;const u=matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,(performance.now()-rmZ.t)/1000);if(u>=1){rmZ=null;return to}return rmZ.from+(to-rmZ.from)*u*u*(3-2*u)};
+/* o: 0 at your ball, 1 the whole hole. Each view is drawn once for a flight, and the picture from above closes in on your ball as the other fades up, so it's smooth on any phone */
+let rmSnap=null;
+function rmScene(cv,id,h){const r=RDL.find(q=>q.id==id),W=cv.clientWidth,H=cv.clientHeight;if(!r||!W)return;const R={t:fsFade+6,b:Math.max(fsFade+120,fsBot-10)};
+ try{const o=start3D()?rmNow():1;if(o<=0||o>=1){rmSnap=null;return o<=0?rmBallView(cv,r,h):rmView3(cv,r,h,R)}
+  const k=[id,h,W,H].join();if(!rmSnap||rmSnap.k!=k){const grab=()=>{const q=document.createElement('canvas');q.width=cv.width;q.height=cv.height;q.getContext('2d').drawImage(cv,0,0);return q};rmBallView(cv,r,h);const a=grab(),p=rmView3(cv,r,h,R);rmSnap={k,a,z:grab(),p}}
+  const S=rmSnap,c=cv.getContext('2d'),z=Math.pow(7,1-o),w=S.z.width,g=S.z.height,x=S.p[0]*w/W,y=S.p[1]*g/H,q=1-o,ty=y+(g*.62-y)*q*q,al=Math.max(0,Math.min(1,(.45-o)/.45));
+  c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.drawImage(S.z,x-x*z,ty-y*z,w*z,g*z);if(al>0){c.globalAlpha=al*al*(3-2*al);c.drawImage(S.a,0,0,w,g);c.globalAlpha=1}}catch(e){console.error(e)}} // one bad frame mustn't stop the picture
+// where you are on a hole: your latest ball, or the spot your next shot is from. Once it's holed, where the last shot was from
+function rmMe(r,h){const D=rmData(r,h),sd=rdSide(r,rdMe(r)),row=rdRow(r,sd,h),ok=b=>Array.isArray(b)&&b.length==2&&b.every(v=>isFinite(v)&&Math.abs(v)<3000),L=D.B.filter(b=>b.u==user.id&&b.b&&!b.holed&&!b.done),m=L[L.length-1],st=row&&row.state;
+ if(row&&row.turn&&!row.done&&ok(st&&st.b)&&!(m&&m.turn>=row.turn))return{b:st.b.map(Number),l:st.l,turn:row.turn,mine:0};return m?{b:m.b,l:m.l,turn:m.turn,mine:1}:{b:[0,0],l:'tee',turn:0,mine:0}}
+/* at your ball, it's the same picture as when you're about to hit: behind the ball, facing the flag, with the ball just above the buttons.
+   Everyone else's latest ball is pointed out when it's in view, unless they've holed it */
+function rmBallView(cv,r,h){const M=rmMe(r,h),V=rmView(r,h),D=rmData(r,h),k=[rmView.k,M.b,M.l].join(),keep=[LH,cur,yaw,aimDeg,D3,mode,MT];
+ try{if(rmBallView.k!=k){LH={...V.c.lh,ball:M.b.slice(),lie:LIE_TXT[M.l]?M.l:'rough'};cur=longView();cur.noAim=1;rmBallView.c=cur;rmBallView.k=k}
+  cur=rmBallView.c;LH=cur.lh;const to=rmTo(LH.pin,LH.ball);cur.mates=D.last.filter(b=>b.u!=user.id&&b.b&&!b.holed&&!b.done&&Math.hypot(b.b[0]-M.b[0],b.b[1]-M.b[1])>.05).map(b=>{const[x,y]=to(b.b);return{x,y,t:`${rmName(r,b.u)} ${rmLeft(b)}`,col:rmCol(r,b.u)}});
+  mode='match';MT={rd:1,m:r,h};D3=true;aimDeg=cur.aim0||0;yaw=-rad(aimDeg);render3D(cv,{carry:cur.pin,curve:0,drift:0,face:0},0,cur.putt?-(4.6+cur.pin*.3):-40,0)}finally{[LH,cur,yaw,aimDeg,D3,mode,MT]=keep}}
+/* the whole hole, looking down at a slant from the tee end. The same engine, with the camera set by hand (cur.scene). Gives back where your ball is on the picture */
+function rmView3(cv,r,h,R,own=rmAsMe){const D=rmData(r,h);if(!start3D())return rmPaint(cv,r,h,D.B,D.last,false,R);
+ const V=rmView(r,h),P=V.c.pin,Ub=!!V.c.urban,[GX,GY]=Ub?pinXY(V.c):[0,P],W=cv.clientWidth,H=cv.clientHeight,T=rmTracks(D.B,D.last,V.to),keep=[cur,yaw,aimDeg,D3],me=V.to(rmMe(r,h).b);let at=[W/2,(R.t+R.b)/2];
+ try{cur=V.c;const FW=Ub?streetShape(cur):fairwayShape();let x0=GX-20,x1=GX+20,y1=GY+26,y0=-16;for(let y=0;y<GY;y+=10){const[x,w]=FW.at(y);if(isFinite(x)&&isFinite(w)){x0=Math.min(x0,x-w-6);x1=Math.max(x1,x+w+6)}}for(const{e}of T){x0=Math.min(x0,e[0]-8);x1=Math.max(x1,e[0]+8);y1=Math.max(y1,e[1]+10);y0=Math.min(y0,e[1]-10)}
+  const L=y1-y0,th=.98,q=1/(L*2.6),far=1+q*L/2*Math.cos(th),nr=2-far,S=Math.min((R.b-R.t-34)/(L/2*Math.sin(th)*(1/far+1/nr)),(W/2-12)/((x1-x0)/2/nr)),cam={cx:(x0+x1)/2,S,q,th,ty:(y0+y1)/2,tz:0,py:R.t+28+S*L/2*Math.sin(th)/far,e:1,D0:60};
+  cur={...V.c,scene:{hz:.3,ch:13,x:0,cam,last:(c,pr)=>{at=pr(...me)||at;rmBalls(c,pr,W,H,r,h,T,R,own)}}};D3=true;yaw=0;aimDeg=0;render3D(cv,{carry:P,curve:0,drift:0,face:0},0,-34,1)}finally{[cur,yaw,aimDeg,D3]=keep}return at}
 function rmBalls(c,pr,W,H,r,h,T,R,own){const tags=[],up=(x,y,z=0)=>pr(x,y,moundAt(x,y)+z),gnd=(x,y)=>moundAt(x,y)+(cur.fleet?seaLift(x,y):cur.shape?0:landLift(y,x)),K=Math.max(.8,W/390);
  for(const t of T){const col=rmCol(r,t.b.u),L=Math.hypot(t.e[0]-t.from[0],t.e[1]-t.from[1]),ap=t.b.c=='Putter'||L<4?0:L<30?L*.16:Math.min(32,L*.15),g0=gnd(...t.from),g1=gnd(...t.e);
   for(const[air,st,w]of[[0,'rgba(8,34,18,.4)',2],[1,'rgba(8,34,18,.45)',t.main?5:3.5],[1,col,t.main?2.8:1.7]]){c.strokeStyle=st;c.lineWidth=w*K;c.globalAlpha=t.main?1:.5;c.lineCap='round';c.beginPath();let on=0;for(let i=0;i<=36;i++){const u=i/36,x=t.from[0]+(t.e[0]-t.from[0])*u,y=t.from[1]+(t.e[1]-t.from[1])*u,q=air&&ap?pr(x,y,Math.max(g0+(g1-g0)*u+4*ap*u*(1-u),gnd(x,y))+.05,1):up(x,y,.03);if(!q){on=0;continue}on?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);on=1}c.stroke()}c.globalAlpha=1}
@@ -3563,8 +3576,8 @@ function rmPaint(cv,r,h,B,now,near,R={t:0,b:cv.clientHeight}){const W=cv.clientW
   for(const{b,e,hot}of D){const p=M(...e),col=rmCol(r,b.u);if(p[0]<-20||p[0]>W+20||p[1]<-20||p[1]>H+20||!hot&&b.holed)continue;rmDot(c,p,hot?6.5:5,col);if(p[0]<0||p[0]>W||p[1]<0||p[1]>H)continue;
    if(hot)tags.push({p,t:rmAsMe&&b.u==user.id?rmAsMe:rmName(r,b.u),col})}
   rmTags(c,W,H,tags,4,60)}finally{[cur,yaw,aimDeg]=keep}}
-/* on the shot screens: where the others' balls are after the shot you're about to hit */
-function rmMates(){const v=cur,H=LH,{m:r,h,turn}=MT,k=r.id+':'+h,set=d=>{if(!d||cur!==v)return;const to=rmTo(H.pin,v.world(0,0));v.mates=d.balls.filter(b=>b.u!=user.id&&b.turn==turn&&b.b&&!b.holed).map(b=>{const[x,y]=to(b.b);return{x,y,t:rmName(r,b.u),col:rmCol(r,b.u)}})};
+/* on the shot screens: where everyone else's latest ball is */
+function rmMates(){const v=cur,H=LH,{m:r,h}=MT,k=r.id+':'+h,set=d=>{if(!d||cur!==v)return;const to=rmTo(H.pin,v.world(0,0));v.mates=[...new Map(d.balls.map(b=>[b.u,b])).values()].filter(b=>b.u!=user.id&&b.b&&!b.holed&&!b.done).map(b=>{const[x,y]=to(b.b);return{x,y,t:`${rmName(r,b.u)} ${rmLeft(b)}`,col:rmCol(r,b.u)}})};
  if(!rmOff){set(rmD.get(k));rmGet(r,h).then(set)}}
 function rmMateDraw(c,pr,PU){const L=[],W=c.canvas.clientWidth,H=c.canvas.clientHeight;for(const m of cur.mates){const p=pr(m.x,m.y,D3?moundAt(m.x,m.y)+.05:0);if(!p||p[0]<-10||p[0]>W+10||p[1]<0||p[1]>H)continue;rmDot(c,p,PU?Math.max(4,Math.min(7,p[2]*.05)):4,m.col);const q=[p[0]-12,p[1]-28];c.strokeStyle=m.col;c.lineWidth=1.5;c.beginPath();c.moveTo(p[0],p[1]-5);c.lineTo(p[0]+4,q[1]+10);c.stroke();L.push({p:q,t:m.t,col:m.col})}rmTags(c,W,H,L)}
 /* the round's chat: one for the whole round, before, during and after. @name tells that player (round_say).
@@ -3601,7 +3614,7 @@ async function rmShare(r,h,btn){const lb=btn.querySelector('.lb'),lab=lb.textCon
   const fit=(t,z,w,f)=>{do c.font=f(z);while(c.measureText(t).width>w&&(z-=2)>24);return z};c.fillStyle='#ffd23f';fit(R.head,104,W-144,z=>`${z}px "Archivo Black",sans-serif`);c.fillText(R.head,72,214);
   let y=292;for(const o of R.S){c.fillStyle=rmCol(r,(o.L.find(p=>p.id==user.id)||o.L[0]).id);c.beginPath();c.arc(90,y-14,17,0,7);c.fill();c.fillStyle='#f3fff6';const t=`${o.shots} · ${R.nm(o.shots)}`;c.font='600 44px Archivo,sans-serif';c.textAlign='right';c.fillText(t,W-72,y);const w=c.measureText(t).width;c.textAlign='left';fit(o.n,48,W-240-w,z=>`800 ${z}px Archivo,sans-serif`);c.fillText(o.n,130,y);y+=66}
   // the hole, drawn off screen in the same view as the page
-  const fx=72,fy=y-18,fw=W-144,fh=1168-fy,tmp=document.createElement('canvas');tmp.style.cssText=`position:fixed;left:-9999px;top:0;width:${fw/2}px;height:${fh/2}px`;document.body.appendChild(tmp);try{rmAsMe=profile.name;rmView3(tmp,r,h,1,{t:10,b:fh/2-12});c.save();c.beginPath();c.roundRect?c.roundRect(fx,fy,fw,fh,36):c.rect(fx,fy,fw,fh);c.clip();c.drawImage(tmp,fx,fy,fw,fh);c.restore()}finally{rmAsMe='';tmp.remove()}
+  const fx=72,fy=y-18,fw=W-144,fh=1168-fy,tmp=document.createElement('canvas');tmp.style.cssText=`position:fixed;left:-9999px;top:0;width:${fw/2}px;height:${fh/2}px`;document.body.appendChild(tmp);try{rmAsMe=profile.name;rmView3(tmp,r,h,{t:10,b:fh/2-12});c.save();c.beginPath();c.roundRect?c.roundRect(fx,fy,fw,fh,36):c.rect(fx,fy,fw,fh);c.clip();c.drawImage(tmp,fx,fy,fw,fh);c.restore()}finally{rmAsMe='';tmp.remove()}
   const A=rdSides(r).filter(s=>s.thru),line=r.kind=='scramble'?`${(p=>p?`${Math.abs(p)} ${p<0?'under':'over'} par`:'Level par')(A[0]?A[0].p:0)} after ${A[0]?A[0].thru:h} of ${rdLen(r.holes)}`:A.map(s=>`${rdNames(s.L,profile.name)} ${rdRel(s.p)}`).join('   ');c.fillStyle='#f3fff6';fit(line,44,W-144,z=>`800 ${z}px Archivo,sans-serif`);c.fillText(line,72,1240);
   c.fillStyle='#ffd23f';c.font='600 36px Archivo,sans-serif';c.fillText(url.replace(/^https?:\/\//,''),72,1302);
   const text=`${R.head}${R.S.length?` on hole ${h}`:''} ⛳ Daily pin\n${url}`,blob=await new Promise(q=>cv.toBlob(q,'image/png')),file=new File([blob],`daily-pin-hole-${h}.png`,{type:'image/png'});
