@@ -66,13 +66,15 @@ const CHECKS = {
     const ch = Object.keys(C).filter(k => diff(C[k], D[k]));
     ch.length ? warn('Daily holes that change with this: ' + ch.join(', ') + (ch[0] == new Date().toISOString().slice(0, 10) ? ". That includes today's, which people may have played" : '')) : pass('the next 14 daily holes are the same as on main');
   },
-  // a player's way through: the tabs, a practice swing, then today's shot and its result
+  // a player's way through: the tabs, then starting a day's shot, hitting it and seeing the result
   async flow(page) {
     const P = page.p, see = async () => (await P.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
     await page.ev("LSset('dp_howto','2')");
     for (const [t, want] of [['rnd', 'Rounds'], ['prac', 'Practice'], ['set', 'Settings'], ['day', 'Daily pin']]) { const b = P.locator(`[data-tb=${t}]`); if (!await b.count()) { fail('there is no ' + want + ' tab'); continue; } await b.first().click(); await P.waitForTimeout(500); (await see()).includes(want) ? pass(want + ' opens') : fail(want + ' does not open'); }
-    const step = async (done, n = 70) => { for (let i = 0; i < n; i++) { if (done.test(await see())) return true; for (const c of ['#pf', '#cgo', '#rs', '.main']) { const b = P.locator(c).first(); if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 400 }).catch(() => {}); break; } } await P.waitForTimeout(400); } return false; };
-    (await step(/Watch/)) ? pass('a shot is hit and has a result') : fail("today's shot never gets a result. Last on screen: " + (await see()).slice(0, 160));
+    await P.goto(P.url().split('?')[0] + '?demo&day=' + new Date(Date.now() + 864e5).toISOString().slice(0, 10)); await P.waitForFunction(() => window.__ev && document.querySelector('#go'));
+    await P.locator('#go').click(); await P.waitForTimeout(1500); (await P.locator('#cgo').count()) ? pass('the shot starts') : fail('tapping Start does not get you to the clubs. On screen: ' + (await see()).slice(0, 160));
+    const step = async (done, n = 70) => { for (let i = 0; i < n; i++) { if (done.test(await see())) return true; for (const c of ['#pf', '#cgo', '.main']) { const b = P.locator(c).first(); if (await b.isVisible().catch(() => false)) { await b.click({ timeout: 400 }).catch(() => {}); break; } } await P.waitForTimeout(400); } return false; };
+    (await step(/Watch/)) ? pass('a shot is hit and has a result') : fail("the shot never gets a result. Last on screen: " + (await see()).slice(0, 160));
     await P.screenshot({ path: path.join(SHOTS, 'result.png') });
   }
 };
@@ -85,6 +87,8 @@ const CHECKS = {
   const start = async (src, errs) => {
     const p = await browser.newPage({ viewport: { width: 390, height: 844 } }); p.setDefaultTimeout(20000);
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => /3D land/.test(m.text()) && errs.push(m.text().slice(0, 300)));
+    // a phone held still, as its motion sensors would report it
+    await p.addInitScript(() => setInterval(() => dispatchEvent(new DeviceMotionEvent('devicemotion', { acceleration: { x: .02, y: .02, z: .02 }, accelerationIncludingGravity: { x: .03 * Math.sin(Date.now() / 100), y: -7.6, z: 6.2 }, rotationRate: { alpha: .2, beta: .1, gamma: .1 }, interval: 16 })), 16));
     await p.route(u => u.hostname != '127.0.0.1', r => r.abort()); await p.route('**/index.html*', r => r.fulfill({ contentType: 'text/html', body: src }));
     await p.goto(url, { waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__ev && document.querySelector('[data-tb]'));
     return { p, ev: x => p.evaluate(x => window.__ev(x), x) };
