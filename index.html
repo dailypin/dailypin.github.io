@@ -1530,7 +1530,7 @@ function rangeGo(){if(rangeLeft()>0)return startMode('range');
  P(`<div id="msg">That's your bucket for today</div><p style="text-align:center">You get ${RANGE_FREE} range balls a day. More tomorrow.</p><button class="main" id="bk">Back</button>`);$('bk').onclick=menu}
 document.addEventListener('click',e=>{if(e.target.closest('#rng'))rangeGo();const h=e.target.closest('#hd');if(h){LSset('dp_hand',myHand()>0?'L':'R');if(h.closest('.tls'))setTab();else h.outerHTML=handBtn()}});
 // range targets: a ring and a small yellow flag with its distance every 50. pt(x,y,z) gives a screen point or null
-function rangeMarks(c,pt){landMark(c,pt);if(!cur||!cur.range)return;c.save();let lastY=1e9;
+function rangeMarks(c,pt){if(!cur||!cur.range)return;c.save();let lastY=1e9;
  for(const y of rangeT()){if(!cur.noFlag&&Math.abs(y-cur.pin)<8)continue;const ring=[];
   for(let i=0;i<=28;i++){const a=i/28*Math.PI*2,v=pt(Math.cos(a)*7,y+Math.sin(a)*7,0);if(v)ring.push(v)}
   if(ring.length>3){c.fillStyle='rgba(150,220,140,.3)';c.strokeStyle='rgba(255,255,255,.65)';c.lineWidth=1.2;c.beginPath();ring.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill();c.stroke()}
@@ -2262,11 +2262,6 @@ function bindClubs(){const row=$('cps');if(!row)return;const B=[...row.children]
 function aimLen(k,def){if(cur.putt)return def;if(k<=0&&($('cps')||['ready','address','swing','howto'].includes(phase)))cur._aimL=clubCarry(clubI());else if(k<=0)return def;return cur._aimL>5?cur._aimL:def}
 // the distance beside the tip of the arrow, on the way to the shot
 function aimTag(c,x,y,L,W){if(cur.putt||cur.range||!$('cps'))return;const s=U(L);c.save();c.font='800 13px Archivo,sans-serif';c.textAlign='center';c.textBaseline='middle';const w=c.measureText(s).width+16,X=x+18+w>W?x-14-w/2:x+14+w/2;c.fillStyle='rgba(8,30,20,.82)';c.beginPath();c.roundRect?c.roundRect(X-w/2,y-12,w,24,12):c.rect(X-w/2,y-12,w,24);c.fill();c.fillStyle='#fff';c.fillText(s,X,y+1);c.restore()}
-// where the picked club comes down along your aim, before any side wind: a gold ring on the hole. Not where buildings are in the way
-function landMark(c,pt){if(view!='clubs'||phase!='idle'||!cur||cur.putt||cur.urban||cur.trick||cur.range||cur.storm||!$('cps'))return;
- const d=clubCarry(clubI()),a=rad(aimDeg),X=Math.sin(a)*d,Y=Math.cos(a)*d,R=Math.max(3.5,d*.03),q=[];
- for(let i=0;i<=28;i++){const t=i/28*Math.PI*2,x=X+Math.cos(t)*R,y=Y+Math.sin(t)*R,v=pt(x,y,moundAt(x,y));if(!v)return;q.push(v)}
- c.save();c.beginPath();q.forEach((v,i)=>i?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fillStyle='rgba(255,210,63,.28)';c.fill();c.strokeStyle='rgba(10,32,20,.7)';c.lineWidth=4;c.stroke();c.strokeStyle='#ffd23f';c.lineWidth=2.2;c.stroke();c.restore()}
 // pick a club (and aim) for the current hole. Back leaves the hole; a started daily shot stays open to carry on
 function clubs(){const pr=practice;phase='idle';closeHow();if(cur.range){cur.noFlag=1;cur.pin=rangeT()[2]}header();away();viewTag='clubs';if(cur.putt)return puttScreen();
  const RG=mode=='range';
