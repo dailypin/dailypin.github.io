@@ -146,6 +146,7 @@
    return{data:rj(r),error:null}},
   round_hit:a=>{const r=rfind(a.p_round);if(!r||r.status!='active')return rno('This round is over.');const s=rside(r,'u1'),x=rsc(r,s,a.p_hole);if((x?x.turn:0)!=a.p_turn)return rno('That shot has already been taken.');if(r.kind=='teams'&&!x&&a.p_hole>1&&!r.scores.some(q=>q.side!=s&&q.hole==a.p_hole-1&&q.done))return rno('That hole opens when both teams have finished the last one.');if(r.kind=='stroke'&&!x&&a.p_hole>1&&r.players.some(q=>/^in/.test(q.status)&&q.id!='u1'&&rdn(r,q.id)<a.p_hole-1))return rno('That hole opens when everyone has finished the last one.');
    rput(r,'u1',a.p_hole,a.p_turn,{shots:a.p_shots,done:a.p_done,holed:a.p_holed,dist:a.p_dist,state:a.p_state,shot:a.p_shot});r.t=Date.now();rcheck(r);return{data:rj(r),error:null}},
+  round_poke:a=>{const p=prof(a.p_user),r=rfind(a.p_round),q=r.players.find(x=>x.id==a.p_user);if(p.name=='sam')return{data:{sent:false,off:true},error:null};if(q.poked>Date.now()-18e5)return{data:{sent:false,wait:Math.ceil((q.poked+18e5-Date.now())/6e4)},error:null};q.poked=Date.now();return{data:{sent:true},error:null}},
   round_leave:a=>{const r=rfind(a.p_round);rme(r).status='left';rcheck(r);return{data:rj(r),error:null}},
   round_drop:a=>{const r=rfind(a.p_round);r.players.find(p=>p.id==a.p_user).status='left';rcheck(r);return{data:rj(r),error:null}},
   // where the balls landed, and comments. In own ball the made-up friends' shots land near yours

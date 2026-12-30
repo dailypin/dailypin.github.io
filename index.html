@@ -129,7 +129,7 @@ body.tb:not(.full){padding-bottom:calc(var(--nav) + 24px)}body.tb #fsa{bottom:ca
 .tls>*>svg:first-child{flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.tls .t{flex:1;min-width:0}.tls small{display:block;font-weight:500;font-size:14px;line-height:1.3;color:var(--dim);margin-top:2px}.tls .v{flex:none;color:var(--dim);font-weight:600;font-size:15px}.tls .go{flex:none;color:var(--dim);transform:rotate(-90deg)}
 /* today's top of the board, under your shot */
 .lbt{display:block;width:100%;background:rgba(13,42,28,.88);border-radius:20px;padding:4px 14px 8px;min-height:0;text-align:left}.lbt svg{display:block;margin:2px auto 0;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.lbt .r{display:flex;gap:10px;font:600 15px/27px Archivo,sans-serif}.lbt .r i{font-style:normal;width:1.5em;color:var(--dim)}.lbt .r span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbt .r.me{color:var(--gold)}.lbt .r.me i{color:inherit}.lbt .r b{font-weight:800}
-.two{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:62px;border-radius:20px;font-size:18px;line-height:1.2}.two small{font-weight:600;font-size:13px;color:#bcd6c8}.two.main small{color:#3b5a47}
+.pkr{display:flex;gap:8px}.pkr>*{flex:1 1 0;min-width:0;padding:4px 8px}.pkr .two:not(.main){background:#12382a}.pkr .two:disabled{opacity:1;color:#bcd6c8}.two{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:62px;border-radius:20px;font-size:18px;line-height:1.2}.two small{font-weight:600;font-size:13px;color:#bcd6c8}.two.main small{color:#3b5a47}
 
 @media (max-height:700px){.two{min-height:54px}}
 .avs{display:inline-flex;flex:none}.avs .av+.av{margin-left:-12px}.avs .av{box-shadow:0 0 0 2px var(--chip)}
@@ -261,7 +261,7 @@ body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;
 <nav id="nav" aria-label="Sections"></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script>/* test copies with ?demo use made-up players instead of the real database (demo/mock-supabase.js) */if(/\.workers\.dev$|^localhost$|^127\./.test(location.hostname)&&!/[?&]nodemo\b/.test(location.search)&&(/[?&]demo\b/.test(location.search)||(()=>{try{return localStorage.getItem('dp_demo')=='1'}catch(e){}})()))document.write('<script src="demo/mock-supabase.js?v=8"><\/script><script src="demo/demo-swings.js?v=1" defer><\/script>')</script>
+<script>/* test copies with ?demo use made-up players instead of the real database (demo/mock-supabase.js) */if(/\.workers\.dev$|^localhost$|^127\./.test(location.hostname)&&!/[?&]nodemo\b/.test(location.search)&&(/[?&]demo\b/.test(location.search)||(()=>{try{return localStorage.getItem('dp_demo')=='1'}catch(e){}})()))document.write('<script src="demo/mock-supabase.js?v=9"><\/script><script src="demo/demo-swings.js?v=1" defer><\/script>')</script>
 <script>
 {
 // test copies (Cloudflare previews of branches, a local server) never touch the real leaderboard: no sign-in, nothing saved
@@ -3524,6 +3524,16 @@ function rdShow(r,err,quiet){if(r.status=='cancelled'){RDL=RDL.filter(x=>x.id!=r
 /* a round under way. The hole is the background, as on the Daily screen: how far you have left and what's happening at the top, then zoom, chat and share,
    the button for your shot, and the scores, which pull up. Everything else to do with the round is under the scores */
 let rdTab='lb';
+/* poke whoever you're waiting for (round_poke in the database). pkS: what the last poke said, per round and people, until it can be done again */
+const pkS=new Map();let pkOff=false;
+const pkWho=r=>{if(r.status!='active'||rdMe(r).status!='in')return[];if(rdLeft(r).length)return rdToGo(r);const sd=rdSide(r,rdMe(r));return r.kind!='stroke'&&rdHit(r)?r.players.filter(p=>p.status=='in'&&p.id!=user.id&&rdSide(r,p)==sd&&!r.balls.some(b=>b.u==p.id)):[]},
+ pkKey=(r,L)=>[r.id,...L.map(p=>p.id+':'+rdDone(r,rdSide(r,p))+':'+((rdRow(r,rdSide(r,p),rdDone(r,rdSide(r,p))+1)||{}).turn||0))].join(),
+ pkBtn=r=>{const L=pkWho(r);if(pkOff||!L.length)return'';const o=pkS.get(pkKey(r,L)),n=L.length>2?'everyone':esc(rdNames(L));return o&&o.till>Date.now()?`<button class="two" id="rpk" disabled><span role="status">${o.t}<small style="display:block">${o.p}</small></span></button>`:`<button class="two main" id="rpk">Poke ${n}</button>`};
+async function pkGo(r,b){const L=pkWho(r),k=pkKey(r,L);if(!L.length)return;b.disabled=true;const R=await Promise.all(L.map(async p=>{try{const{data,error}=await sb.rpc('round_poke',{p_round:r.id,p_user:p.id});if(error&&error.code=='PGRST202')pkOff=true;return{p,d:data,e:error}}catch(e){return{p,e:{}}}}));
+ const at=f=>R.filter(x=>x.d&&f(x.d)).map(x=>x.p),nm=l=>esc(rdNames(l)),S=at(d=>d.sent),H=at(d=>d.here),W=at(d=>d.wait),O=at(d=>d.off),m=Math.max(1,...R.map(x=>x.d&&+x.d.wait||0)),set=(t,p,mins)=>pkS.set(k,{t,p,till:Date.now()+mins*6e4});
+ if(S.length)set(`Poked ${nm(S)}`,O.length?`${nm(O)} ${O.length>1?'have':'has'} notifications off`:'Again in 30 min',30);else if(H.length)set(`${nm(H)} ${H.length>1?'are':'is'} here`,'They have the round open now',.5);else if(W.length)set('Already poked',`Again in ${m} min`,m);
+ else if(O.length)set(`Can't poke ${nm(O)}`,'Notifications are off. Send a message',30);else set('That didn\'t work',esc(R[0].e&&R[0].e.code=='P0001'?R[0].e.message:'Try again in a moment'),.1);
+ if(view=='match'&&mtPage.tag=='r:'+r.id)rdShow(RDL.find(q=>q.id==r.id)||r)}
 function rdFull(r,{A,P,hs,head,txt,acts,err,extras,leave,quiet}){const zSay=()=>rmAt.out?'Zoom in to your ball':'Zoom out to the whole hole',tag='r:'+r.id,h=rmAt.h,sd=rdSide(r,rdMe(r)),row=rdRow(r,sd,h),fin=x=>(rdRow(r,sd,x)||{}).done,cur1=h==rmCur(r)&&!fin(h),sh=fin(h)?h:rdDone(r,sd),V=rmHole(r,h),st=mtStyles(r)[h-1],where=(STYLES[st]||PLACES[st]||{}).name,
   mine=r.balls.find(b=>b.u==user.id&&b.hole==h),left=mine?mine:row&&row.turn?{dist:row.dist,l:(row.state||{}).l,holed:false}:null,W=fin(h)?rmWon(r,h,1):null,
   big=cur1?(left?rmLeft(left):U(V.c.pin)).replace(/ (yd|ft|m)$/,'<small>$1</small>'):`Hole ${h}`,
@@ -3540,7 +3550,7 @@ function rdFull(r,{A,P,hs,head,txt,acts,err,extras,leave,quiet}){const zSay=()=>
   card=`${hs.length>1?`<div class="rmh" role="group" aria-label="See another hole"><span>See hole</span>${hs.map(x=>`<button data-mh="${x}" aria-pressed="${x==h}">${x}</button>`).join('')}</div>`:''}${A.some(s=>s.thru)?rdCard(r)+'<p class="note" style="text-align:center">Tap a score to watch the shots.</p>':'<p class="note" style="text-align:center">Scores show here once a hole is finished.</p>'}`,
   body=`<div id="rbd"><div class="tabs two">${[['lb','Leaderboard'],['sc','Scorecard']].map(([k,l])=>`<button data-rt="${k}" class="${rdTab==k?'on':''}">${l}</button>`).join('')}</div><div data-rp="lb"${rdTab=='lb'?'':' hidden'}>${board}${LB.some(x=>x.L.length<2)?'<p class="note" style="text-align:center">Tap a player to see their line.</p>':''}${extras.trim()}<p class="note" style="text-align:center">${rdLen(r.holes)}, ${gimTxt(gimOK(r.gimme))}</p>${leave}</div><div data-rp="sc"${rdTab=='sc'?'':' hidden'}>${card}</div></div>`,
   onG=fin(h)||(left?left.l=='green':false),all=[h,big,sub,msg,p,err,acts,T,body,sh,onG].join('|');if(!onG)rmAt.green=false;
- if(hold&&on!=mine1)acts+=h==on?`<button id="rgh" data-h="${mine1}">Back to your hole ${mine1}</button>`:`<button id="rgh" data-h="${on}">See hole ${on}, where they are</button>`;
+ {const pk=pkBtn(r),see=hold&&on!=mine1?h==on?`<button class="two" id="rgh" data-h="${mine1}">Back to hole ${mine1}</button>`:`<button class="two" id="rgh" data-h="${on}">See hole ${on}<small>Where they are</small></button>`:'';if(pk||see)acts+=`<div class="pkr">${see}${pk}</div>`}
  clearTimeout(mtTimer);if(quiet&&view=='match'&&mtPage.tag==tag&&mtPage.all==all&&full)return;
  const same=view=='match'&&mtPage.tag==tag&&full,y=same&&$('fsl')?$('fsl').scrollTop:0;
  phase='idle';mode=null;practice=false;closeHow();mtPage.tag=tag;mtPage.all=all;cur=TODAY;aimDeg=0;away();header();$('big').innerHTML=big;$('big').style.fontSize='min(17vw,68px)';$('sub').textContent=sub;viewTag='match';tabNow='rnd';
@@ -3555,7 +3565,8 @@ function rdFull(r,{A,P,hs,head,txt,acts,err,extras,leave,quiet}){const zSay=()=>
  $('rpl').querySelectorAll('button').forEach(b=>b.onclick=()=>pick(b.dataset.pl1==rmAt.sel?'':b.dataset.pl1));
  $('panel').querySelectorAll('[data-ln]').forEach(e=>e.onclick=()=>{pick(e.dataset.ln);fsGo('r');if(rmView()=='ball')see('hole')});
  if($('rsx'))$('rsx').onclick=e=>rmShare(RDL.find(q=>q.id==r.id)||r,sh,e.currentTarget);
- if($('rgh'))$('rgh').onclick=e=>{rmAt.h=+e.currentTarget.dataset.h;rmAt.out=true;rmZ=null;rdShow(RDL.find(q=>q.id==r.id)||r)};
+ if($('rpk'))$('rpk').onclick=e=>pkGo(RDL.find(q=>q.id==r.id)||r,e.currentTarget);
+ if($('rgh'))$('rgh').onclick=e=>{rmAt.h=+e.currentTarget.dataset.h;rmAt.out=rmAt.h!=mine1;rmZ=null;rdShow(RDL.find(q=>q.id==r.id)||r)};
  $('panel').querySelectorAll('[data-mh]').forEach(b=>b.onclick=()=>{rmAt.h=+b.dataset.mh;rmAt.out=rmAt.h!=rmCur(r);rmZ=null;fsGo('r');rdShow(RDL.find(q=>q.id==r.id)||r)})}
 /* the hole behind a round's page: 3D, with two fixed views, from behind your ball and the whole hole from above, and everyone's balls on it (round_balls in the database).
    Balls show as soon as they're hit, whether or not you've played. Nothing drags or pinches: the buttons fly between the views. rmAt.sel: the one player whose line shows from above.
@@ -3573,7 +3584,7 @@ function rmHole(r,h){const k=r.id+':'+h+':'+mtGen(r);if(rmHole.k==k)return rmHol
 // from places on the hole to places as seen from a ball, facing the flag (the same turn as longView)
 const rmTo=(p,[bx,by])=>{const D=Math.hypot(p[0]-bx,p[1]-by)||1,u=[(p[0]-bx)/D,(p[1]-by)/D];return([x,y])=>[(x-bx)*u[1]-(y-by)*u[0],(x-bx)*u[0]+(y-by)*u[1]]};
 // the holes there are to see, and which one is showing: yours, until you pick another or a new one starts
-function rmPick(r){const L=rmOff?[]:rmHoles(r);if(!L.length)return L;const def=rmFirst(r,L);if(rmAt.id!=r.id||rmAt.def!=def||!L.includes(rmAt.h)){rmAt={id:r.id,def,h:def,out:def!=rmCur(r)};rmZ=null}return L}
+function rmPick(r){const L=rmOff?[]:rmHoles(r);if(!L.length)return L;const def=rmFirst(r,L);if(rmAt.id!=r.id||rmAt.def!=def||!L.includes(rmAt.h)){rmAt={id:r.id,def,h:def,out:def!=rmCur(r)&&!rdLeft(r).length};rmZ=null}return L}
 async function rmGet(r,h){let x={};try{x=await sb.rpc('round_balls',{p_round:r.id,p_hole:h})}catch(e){}if(x.error&&x.error.code=='PGRST202')rmOff=true;return x.data&&Array.isArray(x.data.balls)?rmPut(r.id+':'+h,x.data):null}
 async function rmLoad(r,h){const d=await rmGet(r,h);if(view!='match'||mtPage.tag!='r:'+r.id)return;if(!d&&rmOff&&!document.getElementById('pv'))return rdShow(RDL.find(q=>q.id==r.id)||r);const f=$('fc');if(d&&f)f.setAttribute('aria-label',rmSay(r,h))}
 // places come from other people's phones, so they're checked before they're drawn
@@ -3609,10 +3620,15 @@ function rmMe(r,h){const D=rmData(r,h),sd=rdSide(r,rdMe(r)),row=rdRow(r,sd,h),ok
  if(row&&row.turn&&!row.done&&ok(st&&st.b)&&!(m&&m.turn>=row.turn))return{b:st.b.map(Number),l:st.l,turn:row.turn,mine:0};return m?{b:m.b,l:m.l,turn:m.turn,mine:1}:{b:[0,0],l:'tee',turn:0,mine:0}}
 /* at your ball, it's the same picture as when you're about to hit: behind the ball, facing the flag, with the ball just above the buttons.
    Everyone else's latest ball is pointed out when it's in view, unless they've holed it */
-function rmBallView(cv,r,h){const M=rmMe(r,h),V=rmHole(r,h),D=rmData(r,h),k=[rmHole.k,M.b,M.l].join(),keep=[LH,cur,yaw,aimDeg,D3,mode,MT];
+/* on a hole you've finished, it's the putt that finished it, with the ball where it ended up. In a team, that's whoever's ball counted.
+   rmFin: the saved shot, per round and hole. null while it's being read, or if it wasn't a putt */
+const rmFin=new Map();
+function rmPutt(r,h){const row=rdRow(r,rdSide(r,rdMe(r)),h),k=r.id+':'+h;if(!row||!row.done)return null;if(!rmFin.has(k)){rmFin.set(k,null);const u=r.kind=='stroke'?user.id:(row.state||{}).u;
+  if(u)sb.rpc('round_replay',{p_round:r.id,p_hole:h,p_user:u}).then(({data})=>{const o=Array.isArray(data)&&data.length?mtUnrec(data[data.length-1]):null;if(o&&o.s.putt&&!o.s.water)rmFin.set(k,{...o,u,n:row.shots})},()=>rmFin.delete(k))}return rmFin.get(k)}
+function rmBallView(cv,r,h){const F=rmPutt(r,h),M=F?{b:F.b,l:'green'}:rmMe(r,h),V=rmHole(r,h),D=rmData(r,h),k=[rmHole.k,M.b,M.l].join(),keep=[LH,cur,yaw,aimDeg,D3,mode,MT];
  try{if(rmBallView.k!=k){LH={...V.c.lh,ball:M.b.slice(),lie:LIE_TXT[M.l]?M.l:'rough'};cur=longView();cur.noAim=1;rmBallView.c=cur;rmBallView.k=k}
-  cur=rmBallView.c;LH=cur.lh;const to=rmTo(LH.pin,LH.ball);cur.mates=D.last.filter(b=>b.u!=user.id&&b.b&&!b.holed&&!b.done&&Math.hypot(b.b[0]-M.b[0],b.b[1]-M.b[1])>.05).map(b=>{const[x,y]=to(b.b);return{x,y,t:`${rmName(r,b.u)} ${rmLeft(b)}`,col:rmCol(r,b.u)}});
-  mode='match';MT={rd:1,m:r,h};D3=true;aimDeg=cur.aim0||0;yaw=-rad(aimDeg);render3D(cv,{carry:cur.pin,curve:0,drift:0,face:0},0,cur.putt?-(4.6+cur.pin*.3):-40,0)}finally{[LH,cur,yaw,aimDeg,D3,mode,MT]=keep}}
+  cur=rmBallView.c;LH=cur.lh;const to=rmTo(LH.pin,LH.ball);cur.mates=D.last.filter(b=>b.u!=user.id&&b.b&&!b.holed&&!b.done&&Math.hypot(b.b[0]-M.b[0],b.b[1]-M.b[1])>.05).map(b=>{const[x,y]=to(b.b);return{x,y,t:`${rmName(r,b.u)} ${rmLeft(b)}`,col:rmCol(r,b.u)}});if(F)cur.mates.push({x:F.s.holed?0:F.s.X,y:F.s.holed?cur.pin:F.s.Y,t:`${rmName(r,F.u)} in ${F.n}`,col:rmCol(r,F.u)});
+  mode='match';MT={rd:1,m:r,h};D3=true;aimDeg=cur.aim0||0;yaw=-rad(aimDeg);render3D(cv,F?F.s:{carry:cur.pin,curve:0,drift:0,face:0},F?1:0,cur.putt?-(4.6+cur.pin*.3):-40,0)}finally{[LH,cur,yaw,aimDeg,D3,mode,MT]=keep}}
 /* the whole hole, looking down at a slant from the tee end. The same engine, with the camera set by hand (cur.scene). Gives back where your ball is on the picture */
 function rmView3(cv,r,h,R,own=rmAsMe,G=false){const D=rmData(r,h);if(!start3D())return rmPaint(cv,r,h,D.B,D.last,false,R);
  const V=rmHole(r,h),P=V.c.pin,Ub=!!V.c.urban,[GX,GY]=Ub?pinXY(V.c):[0,P],W=cv.clientWidth,H=cv.clientHeight,T0=rmTracks(D.B,D.last,V.to),T=T0.filter(t=>(own||!rmAt.sel||t.b.u==rmAt.sel)&&(!G||Math.hypot(t.from[0]-GX,t.from[1]-GY)<35||t.hot&&Math.hypot(t.e[0]-GX,t.e[1]-GY)<30)).map(t=>G&&Math.hypot(t.from[0]-GX,t.from[1]-GY)>=35?{...t,from:t.e}:t),keep=[cur,yaw,aimDeg,D3],me=V.to(rmMe(r,h).b);let at=[W/2,(R.t+R.b)/2],gr=at;
@@ -3707,7 +3723,7 @@ function rdFlush(){return rdSending||(rdSending=(async()=>{let q=null;try{q=JSON
 async function rdNext(){const b=$('ag');if(b){b.disabled=true;b.textContent='Saving…'}let r=await MT.sent;if(r&&r.fail)r=await(MT.sent=rdFlush());
  if(r&&r.fail){if(b&&b.isConnected){b.disabled=false;b.textContent='No signal. Try again'}return}
  if(!r||r.error)return rdView(MT.m.id,r&&r.error);MT.m=r;
- {const row=rdRow(r,rdSide(r,rdMe(r)),MT.h),fin=row&&row.done;if(r.kind!='stroke'||LH.over||!rdCan(r)){rmAt=fin?{id:r.id,def:rmFirst(r,rmHoles(r)),h:MT.h,out:true}:{};return rdShow(r)}} // a finished hole shows first, with everyone's shots on it
+ {const row=rdRow(r,rdSide(r,rdMe(r)),MT.h),fin=row&&row.done;if(r.kind!='stroke'||LH.over||!rdCan(r)){rmAt=fin?{id:r.id,def:rmFirst(r,rmHoles(r)),h:MT.h,out:!rdLeft(r).length}:{};return rdShow(r)}} // a finished hole shows first, with everyone's shots on it. If you're waiting for someone, it's the putt you finished with
  cur=longView();rmMates();aimDeg=cur.aim0;loftLv=0;spinLv=0;clubs()}
 async function rdWatch(r,h,p){clearTimeout(mtTimer);const q=navSeq;let L=null;try{const{data}=await sb.rpc('round_replay',{p_round:r.id,p_hole:h,p_user:p.id});if(Array.isArray(data))L=data.map(mtUnrec).filter(o=>o&&(look3D()||o.l!='green'))}catch(e){}
  if(q!=navSeq||view!='match')return;if(!L||!L.length)return rdShow(r,'There\'s no replay of that one.');watchShots(r,h,p.id==user.id?'You':p.name,L,()=>rdView(r.id),1)}
