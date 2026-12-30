@@ -1371,7 +1371,7 @@ function seaPath(sb,a,c,T0){const T=airT(sb.carry)*Math.sqrt(sb.lh||1),P=[],du=1
    1v1 and replays are the same code. The carriages stand still in a straight line for the rules (fleet), and railShift() says how far the track's bends have
    pushed each point sideways at a given moment. The one you're standing on and the green never move, the carriages between them swing. The world is a long
    winding track that slides backwards at c.train.v metres a second, with a bridge over it every c.train.sp metres. */
-const TRAIN_P={day:.05,long:.07}, // the chance of a train on a daily hole, and on each par 3, 4 or 5 of a match
+const TRAIN_P={day:0,long:.07}, // the chance of a train on a daily hole (none for now: .05 is about 1 day in 20), and on each par 3, 4 or 5 of a match
  RAILS={alps:{name:'Alpine',hz:[158,190,212],sky:['#2b6aa6','#79acd2','#d6e6ee'],gnd:['#6c9e4e','#3f7440'],hill:['#4a8a3e','#6f7f80'],cap:'#f3f7fa',far:[[150,172,196],[116,142,166]],tree:['#2f6b45','#3f7f4c'],stone:'#b9b0a0'},
   canyon:{name:'Canyon',hz:[232,196,164],sky:['#2f6f9f','#9cb9c4','#f2d3ae'],gnd:['#dda070','#a9532d'],hill:['#b85a2e','#d27f47'],far:[[206,150,122],[180,108,80]],tree:['#4f7a4a','#5f8a52'],stone:'#c99a6c'},
   winter:{name:'Winter',hz:[204,216,226],sky:['#5c86a8','#a4bfd2','#e8eff3'],gnd:['#e2eaf0','#cfdbe4'],hill:['#dfe8ee','#8f9ba6'],cap:'#ffffff',far:[[186,200,214],[156,174,192]],tree:['#3c6656','#dfe9ee'],stone:'#a9a8a6'},
