@@ -2735,7 +2735,7 @@ float hgt(vec2 w){float tb=teeD(w);float f=fairD(w),g=greenD(w),b=sandD(w),p=pon
 float teeD(vec2 w){if(mid>.5)return 99.;vec2 q=abs(vec2(w.x*yw.z+w.y*yw.w,w.y*yw.z-w.x*yw.w)-vec2(0.,1.2))-vec2(5.0,5.6);return length(max(q,0.))+min(max(q.x,q.y),0.)-1.2;}
 float E(float s,float a){return smoothstep(a,-a,s);}
 float pondD(vec2 w);
-float mound0(vec2 w){if(urb>.5)return 0.;float tb=hill.x>0.?hill.x*(1.-smoothstep(1.,13.+1.8*hill.x,length(max(abs(w-vec2(0.,-1.))-vec2(6.,9.),0.))))*smoothstep(0.,9.,pondD(w)):0.;if(sty>4.5)return tb;float ax=abs(w.x-gm.x);if(dog>.5&&ax>17.)ax=min(ax,abs(w.x-row(w.y).x));float s=max(smoothstep(17.,36.,ax),smoothstep(P+gm.y+20.,P+gm.y+38.,w.y));s*=1.-smoothstep(P+52.,P+78.,w.y);if(s<=0.)return tb;s*=smoothstep(3.,13.,pondD(w));float q=.5+.36*sin(w.x*.088+seed*1.3)*cos(w.y*.060+seed*.7)+.24*sin(w.y*.118+w.x*.046+seed*2.1);return max(tb,8.*s*max(q,0.));}
+float mound0(vec2 w){if(urb>.5)return 0.;if(sty>4.5)return hill.x>0.?hill.x*(1.-smoothstep(1.,13.+1.8*hill.x,length(max(abs(w-vec2(0.,-1.))-vec2(6.,9.),0.)))):0.;float tb=hill.x>0.?hill.x*(1.-smoothstep(1.,13.+1.8*hill.x,length(max(abs(w-vec2(0.,-1.))-vec2(6.,9.),0.))))*smoothstep(0.,9.,pondD(w)):0.;float ax=abs(w.x-gm.x);if(dog>.5&&ax>17.)ax=min(ax,abs(w.x-row(w.y).x));float s=max(smoothstep(17.,36.,ax),smoothstep(P+gm.y+20.,P+gm.y+38.,w.y));s*=1.-smoothstep(P+52.,P+78.,w.y);if(s<=0.)return tb;s*=smoothstep(3.,13.,pondD(w));float q=.5+.36*sin(w.x*.088+seed*1.3)*cos(w.y*.060+seed*.7)+.24*sin(w.y*.118+w.x*.046+seed*2.1);return max(tb,8.*s*max(q,0.));}
 float mound(vec2 w){return mound0(w)+(mid>1.5?humps(w):0.);}
 
 // which big triangle a point is in: its three corners, on an even triangular grid
@@ -2743,14 +2743,15 @@ void tri(vec2 p,out vec2 a,out vec2 b,out vec2 c){vec2 i=floor(p+dot(p,vec2(.366
 vec2 un(vec2 i){return i-dot(i,vec2(.21132));}
 // light on that triangle, taken from the heights of its corners: 1 = level ground, more = towards the sun
 float face(vec2 w,float g,float roll,float rough){vec2 a,b,c;tri(w/g,a,b,c);vec2 A=un(a)*g,B=un(b)*g,C=un(c)*g;vec3 O=vec3(A,mound(A)*roll+(h1(a+7.)-.5)*rough),Q=vec3(B,mound(B)*roll+(h1(b+7.)-.5)*rough),S=vec3(C,mound(C)*roll+(h1(c+7.)-.5)*rough);vec3 n=normalize(cross(Q-O,S-O));if(n.z<0.)n=-n;return dot(n,normalize(SUN))/normalize(SUN).z;}
+// the same on flat ground, much quicker: only the roughness counts
+float fac(vec2 w,float g,float rough){vec2 a,b,c;tri(w/g,a,b,c);vec2 A=un(a)*g,B=un(b)*g-A,C=un(c)*g-A;float h=h1(a+7.);vec3 n=normalize(cross(vec3(B,(h1(b+7.)-h)*rough),vec3(C,(h1(c+7.)-h)*rough)));if(n.z<0.)n=-n;return dot(n,SUN)/.70;}
 float wave(vec2 p,float T){float q=nsea.y;vec2 k=nsea.zw,s=vec2(-k.y,k.x);float u=dot(p,k),v=dot(p,s);return(.35+1.7*q)*(.6*sin(u*.11-T*1.2+.5*sin(v*.045))+.35*sin(u*.19+v*.09-T*1.7)+.3*sin(v*.16-u*.05-T*1.1)+.5*(h1(floor(p*.31))-.5));}
 vec3 tone(vec3 cool,vec3 mid,vec3 warm,float l){return l<1.?mix(cool,mid,smoothstep(.62,1.,l)):mix(mid,warm,smoothstep(1.,1.36,l));}
-// lava: a calm molten sea in soft flat faces, a few dark rafts of crust drifting on it, and bright lines along the shore. sh = metres out from the shore, q = metres a pixel covers
-vec3 lavaC(vec2 w,float q,float sh){float far=clamp(q*.55,0.,1.),l=mix(face(w,8.5,0.,1.5),1.,far),g=n2(w*.021+seed*3.);
- vec3 c=mix(tone(vec3(.60,.150,.065),vec3(.73,.215,.070),vec3(.86,.315,.090),l),vec3(.93,.42,.11),smoothstep(.55,.95,g)*.45);
- vec2 a=vec2(w.x*.052,w.y*.082)+seed*5.;float r=n2(a)+.16*n2(a*2.7)-.90-.6*smoothstep(13.,6.,sh)-.35*smoothstep(.25,.9,q),wd=.012+q*.03;
- c=mix(c,vec3(.97,.47,.13),.75*smoothstep(-.040-wd,-.010,r)*(1.-far));c=mix(c,tone(vec3(.225,.120,.135),vec3(.285,.150,.155),vec3(.355,.190,.180),l),smoothstep(-wd*.5,wd,r)*(1.-.35*far));
- float wv=.35*sin(w.x*.55+w.y*.3)+.3*sin(w.y*.8-w.x*.2);c=mix(c,vec3(1.,.72,.26),clamp(smoothstep(1.2+q*.6,.2,sh+wv*.3)*.95+.30*(1.-smoothstep(.12,.34+q*.6,abs(sh-3.4+wv)))*(1.-far),0.,1.));return c;}
+// lava: a calm molten sea in soft flat faces, a few smooth dark rafts of crust, and one bright line along the shore. sh = metres out from the shore, q = metres a pixel covers
+vec3 lavaC(vec2 w,float q,float sh){float far=clamp(q*.55,0.,1.),l=far<1.?mix(fac(w,10.,1.5),1.,far):1.;
+ vec3 c=tone(vec3(.63,.160,.065),vec3(.74,.220,.070),vec3(.85,.305,.085),l);
+ if(sh>7.&&q<.9){float r=n2(vec2(w.x*.040,w.y*.066)+seed*5.)-.80-.5*smoothstep(15.,8.,sh)-.3*smoothstep(.25,.9,q),wd=.010+q*.03;c=mix(c,vec3(.93,.40,.11),.6*smoothstep(-.030-wd,-.006,r)*(1.-far));c=mix(c,tone(vec3(.245,.130,.140),vec3(.300,.158,.160),vec3(.360,.195,.185),l),smoothstep(-wd*.5,wd,r)*(1.-.35*far));}
+ return mix(c,vec3(1.,.70,.25),smoothstep(1.5+q*.6,.2,sh)*.95+.16*exp(-sh*.22));}
 // a sloping bank round a shape: which way it faces decides its tone, snapped to a few flat faces
 vec3 bank(vec2 g,vec3 base,float n){float a=atan(g.y,g.x),st=6.2832/n;a=(floor(a/st)+.5)*st;float l=dot(vec2(cos(a),sin(a)),normalize(SUN.xy));return tone(base*vec3(.58,.70,.70),base,base*vec3(1.26,1.16,1.04),1.+l*.36);}
 // how far the pond's edge bulges at angle a, how far a point is from that edge, and the outward direction of one of n even faces round it
@@ -2771,10 +2772,13 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
  // zooming between the views: O + t*D is this pixel's line of sight. z1 = scale, 1/distance, the point looked at (y, z). z2 = cos and sin of the tilt, its place on screen, progress
  vec3 O=vec3(0.),D=vec3(0.,1.,0.);if(zm){vec2 q=vec2(p.x-R.x*.5,z2.z-p.y)/z1.x;O=vec3(q.x+cx,z1.z+q.y*z2.y,z1.w+q.y*z2.x);D=vec3(z1.y*q.x,z2.x+z1.y*q.y*z2.y,-z2.y+z1.y*q.y*z2.x);if(D.y>1e-4){m=-D.z/D.y;az=D.x/D.y;}else m=1.;}
  // land that climbs above the camera: follow the line of sight until it meets the ground
- float uq=-1.;if(hill.y>9.&&m<=.02&&(zm||top.w<.5)){vec3 A=zm?O:vec3(cx,camY,CH),B=zm?D:vec3((p.x-R.x*.5)/f,1.,-m);float n=8.,q=n,st=(P+90.-A.y)/64.;
+ float uq=-1.;bool up=hill.y>9.&&m<=.02&&(zm||top.w<.5);
+ if(up&&!zm&&sty>4.5){float t=0.,y0=0.;for(int i=1;i<12;i++){float y1=camY+(P+90.-camY)*float(i)/11.;if(i>1)t=max(t,(lift(y1)-CH+.5)/(y0-camY));y0=y1;}up=-m<t+.01;} // no part of the slope reaches this high up the screen
+ if(up){vec3 A=zm?O:vec3(cx,camY,CH),B=zm?D:vec3((p.x-R.x*.5)/f,1.,-m);float n=8.,q=n,st=(P+90.-A.y)/64.;
   for(int i=0;i<64;i++){q+=st;vec3 g=A+q*B;g.xy=Wd(g.xy);if(g.y>P+46.)break;if(g.z<lift(g.y)+mound(g.xy)){float l=q-st,u=q;for(int k=0;k<8;k++){float e=(l+u)*.5;vec3 h=A+e*B;h.xy=Wd(h.xy);if(h.z<lift(h.y)+mound(h.xy))u=e;else l=e;}uq=u;break;}}}
  if(nsea.x!=0.&&m<=.0008&&(zm||top.w<.5)){o=vec4(0);return;}
  if(uq<0.&&m<=.0006&&(zm||top.w<.5)){ // beyond the course: three soft ranges of hills, the middle one with a few fields
+  if(urb<.5&&-m>.135){o=vec4(0);return;} // above the tallest of them
   float ya=atan(yw.y,yw.x);az-=abs(ya)<.75?yw.y:sign(ya)*(.6816+abs(ya)-.75);float e=-m;vec3 hz=urb>.5?vec3(.68,.78,.84):vec3(.46,.63,.70);
   float open=0.;if(cb.z!=0.){vec2 g=az*cq.xy+cq.zw;open=smoothstep(-.05,.05,cb.z*g.x-(g.y>0.?cT(95).x:cT(0).x)/2500.);} // out to sea the hills sink to a low far shore
   vec4 acc=vec4(0);for(int i=2;i>=0;i--){float fi=float(i),hh=(urb>.5?cityR(az,fi):ridge(az,fi))*(1.-open*(i==2?.86:1.)),cov=smoothstep(hh+.0013,hh-.0013,e);if(cov<=0.)continue;
@@ -2793,7 +2797,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
  if(hit){float l=q-st,u=q;for(int i=0;i<7;i++){float c=(l+u)*.5;vec3 g=O+c*D;g.xy=Wd(g.xy);if(g.z<lift(g.y)+mound(g.xy))u=c;else l=c;}t=u;}
  w=Wd((O+t*D).xy);d=t+V.w;px=(1.+z1.y*t)/z1.x;py=px*length(D)/-D.z*mix(.55,1.,ze);}else if(top.w>.5){w=Wd(top.xy+vec2(p.x-R.x*.5,R.y*.5-p.y)/top.z);px=py=1./top.z;}else{
  float zt=lift(P+46.),a=1.,b=CH/m,xf=(p.x-R.x*.5)/f;if(Wd(vec2(xf*(CH-zt)/m+cx,camY+(CH-zt)/m)).y>P+46.)a=b=(CH-zt)/m;for(int i=0;i<18;i++){float c=(a+b)*.5;if(CH-c*m<lift(Wd(vec2(xf*c+cx,camY+c)).y))b=c;else a=c;}
- d=(a+b)*.5;{float x=(p.x-R.x*.5)/f,n=d*(hill.x>10.?clamp((CH-hill.x-1.)/CH,.15,.55):.55),st=(d-n)/18.,q=n;bool hit=false;for(int i=0;i<18;i++){q+=st;vec2 g=Wd(vec2(x*q+cx,camY+q));if(CH-q*m<lift(g.y)+mound(g)){hit=true;break;}}if(hit){float l=q-st,u=q;for(int i=0;i<7;i++){float c=(l+u)*.5;vec2 g=Wd(vec2(x*c+cx,camY+c));if(CH-c*m<lift(g.y)+mound(g))u=c;else l=c;}d=u;}}w=Wd(vec2((p.x-R.x*.5)/f*d+cx,camY+d));px=d/f;py=d*d/(f*CH)*.55;}float aw=.05+px*.7+py*.25;
+ d=(a+b)*.5;if(sty<4.5||mid>1.5||hill.x>0.&&camY+d*clamp((CH-hill.x-1.)/CH,.15,.55)<28.+1.8*hill.x){float x=(p.x-R.x*.5)/f,n=d*(hill.x>10.?clamp((CH-hill.x-1.)/CH,.15,.55):.55),st=(d-n)/18.,q=n;bool hit=false;for(int i=0;i<18;i++){q+=st;vec2 g=Wd(vec2(x*q+cx,camY+q));if(CH-q*m<lift(g.y)+mound(g)){hit=true;break;}}if(hit){float l=q-st,u=q;for(int i=0;i<7;i++){float c=(l+u)*.5;vec2 g=Wd(vec2(x*c+cx,camY+c));if(CH-c*m<lift(g.y)+mound(g))u=c;else l=c;}d=u;}}w=Wd(vec2((p.x-R.x*.5)/f*d+cx,camY+d));px=d/f;py=d*d/(f*CH)*.55;}float aw=.05+px*.7+py*.25;
  if(nsea.x<0.){ // the valley under the train, sliding by: rg is its two ground colours, the river and the haze
   vec2 q=vec2(dot(ra.xy,w),dot(ra.zw,w))+rb.xy;float Y=q.y*rtk.y,rv=-rtk.x*cos(Y)+58.*sin(2.*Y+1.3)+20.*sin(5.*Y),gd=q.x+rtk.x*cos(Y),fd=clamp(1.5-px*.16,0.,1.);
   float g=13.;vec2 a0,b0,c0;tri(q/g,a0,b0,c0);vec2 ct=(un(a0)+un(b0)+un(c0))*g/3.;float hs=h1(a0+b0*.37+c0*.11),l=mix(1.,.78+.46*hs,fd),pt=n2(ct*.021+3.)*.65+n2(ct*.06+9.)*.35;
@@ -2811,6 +2815,18 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
   c+=vec3(1.,.97,.86)*step(.93,h1(a0+b0*.37+c0*.11+floor(T*1.5+h1(a0)*6.)))*smoothstep(1.04,1.2,l)*(1.-q)*.55*clamp(1.6-px*.6,0.,1.);
   if(q>.45){vec2 k=nsea.zw;float st=n2(vec2(dot(w,vec2(-k.y,k.x))*.45,dot(w,k)*.03-T*.5));c=mix(c,vec3(.78,.85,.87),smoothstep(.66,.82,st)*(q-.45)*.7*clamp(1.4-px,0.,1.));}
   c=mix(c,mix(vec3(.66,.75,.80),vec3(.45,.52,.57),q),(1.-exp(-max(0.,d-60.)*.0022))*.8*(1.-ze)*(top.w>.5?0.:1.));o=vec4(c,1)*(1.-(top.w>.5?0.:1.-ze)*smoothstep(500.,3500.,d));return;}
+ if(sty>4.5){ // the volcano. sd = metres out from the nearest land, which is the strip of rock less the ring of lava round the green, or the green's island
+  float gi=isl>0.?length(w-vec2(0.,P)-gm)-isl:99.,sd=min(max(rockD(w),-min(poolD(w,pA),poolD(w,pB))),gi),gd=greenD(w);vec3 c=vec3(0.);
+  if(sd<.5+aw){c=tone(vec3(.235,.210,.270),vec3(.320,.290,.345),vec3(.430,.390,.435),mix(1.,fac(w,9.,1.7),clamp(1.6-py*.1,0.,1.)))+vec3(.16,.060,.016)*exp(min(0.,sd)*.22);
+   float fd=fairD(w),td=teeD(w),bd=sandD(w),st=mix(smoothstep(-.05-py*.10,.05+py*.10,sin(w.y*.349)),.5,clamp(py*.14-.5,0.,1.));
+   c=mix(c,mix(vec3(.350,.545,.215),vec3(.400,.600,.245),st),E(fd,aw));
+   c=mix(c,vec3(.300,.490,.205),E(td-1.3,aw));c=mix(c,mix(vec3(.472,.690,.300),vec3(.497,.717,.318),smoothstep(-.1-px,.1+px,sin((w.x*yw.z+w.y*yw.w)*1.9))),E(td,aw));
+   c=mix(c,vec3(.52,.50,.54),E(bd-.5,aw));c=mix(c,tone(vec3(.55,.53,.57),vec3(.62,.60,.63),vec3(.69,.67,.69),fac(w+31.,3.6,.8)),E(bd,aw)); // deep ash, in flat grey faces
+   c=mix(c,vec3(.360,.570,.225),E(gd-2.4,aw));float mw=mix(smoothstep(-.25,.25,sin((w.x*.8+(w.y-P)*.55)*1.5)),.5,clamp(px*1.2-.15,0.,1.));c=mix(c,mix(vec3(.505,.750,.330),vec3(.535,.780,.355),mw),E(gd,aw));
+   if((mid>1.5||hill.z!=0.)&&gd<1.){float e2=.45+px*1.2+py*.35,h0=hgt(w);vec3 N=normalize(vec3(h0-hgt(w+vec2(e2,0.)),h0-hgt(w+vec2(0.,e2)),e2));c*=mix(1.,.36+.64*clamp(dot(N,SUN)/.70,.42,1.6),E(gd,aw));}
+   c=mix(c,vec3(.56,.47,.49),E(-sd-1.15,aw));c=mix(c,vec3(.120,.085,.115),E(-sd-.75,aw));} // the lip of the rock, then its dark side
+  if(sd>.5-aw)c=mix(c,mix(lavaC(w,px+py*.3,max(0.,sd-.5)),vec3(.66,.20,.07),.4*ze),E(.5-sd,aw));
+  c=mix(c,vec3(.80,.43,.33),(1.-exp(-max(0.,d-90.)*.0040))*.92*(1.-.72*E(gd-1.5,aw))*(1.-ze));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);return;}
  if(urb>.5){ // a city street: faceted paving, a pavement with a kerb, asphalt and a dashed centre line, lit like the land
   vec2 r=row(w.y);float sl=(row(w.y+1.).x-row(w.y-1.).x)*.5,cs=inversesqrt(1.+sl*sl),sd=(abs(w.x-r.x)-r.y)*cs,cl=abs(w.x-r.x)*cs;
   float fz=clamp(1.6-py*.10,0.,1.),fl=mix(1.,face(w+13.,9.,0.,1.),fz),fp=mix(1.,face(w+41.,4.5,0.,.7),fz);
@@ -2851,8 +2867,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
  float lit=dot(N,L)/L.z;lit=mix(lit,mix(1.,lit,.38)*1.02,E(bd,aw));c*=.36+.64*clamp(mix(1.,lit,1.1),.42,1.6);c*=mix(vec3(.90,.97,1.1),vec3(1.06,1.02,.93),clamp(lit*.8,0.,1.));
  
  // a snow day: everything is white but the green, which has been cleared, and the ponds are frozen
- if(sty>4.5){float k=(1.-E(gd-1.,aw))*(1.-E(td-1.4,aw)),fr=E(fd,aw);c=mix(c,mix(tone(vec3(.235,.210,.270),vec3(.320,.290,.345),vec3(.430,.390,.435),face(w,9.,0.,1.7))+vec3(.20,.075,.02)*exp(min(0.,rockD(w))*.22),c*vec3(.98,.90,.86),fr),k);} // slate, with a green fairway and green
- else if(sty>3.5){float g=dot(c,vec3(.3,.6,.1)),k=1.-E(gd-.2,aw)*.86;vec3 mc=vec3(.95,.95,1.)*(.10+.88*g+.16*E(fd,aw));
+ if(sty>3.5){float g=dot(c,vec3(.3,.6,.1)),k=1.-E(gd-.2,aw)*.86;vec3 mc=vec3(.95,.95,1.)*(.10+.88*g+.16*E(fd,aw));
   for(int n=0;n<2;n++){float cs2=n<1?17.:41.;vec2 ci=floor(w/cs2),cf=(fract(w/cs2)-.5)*cs2;float h=h1(ci+float(n)*31.+seed);if(h<.42)continue;vec2 cq2=cf-(vec2(h1(ci+3.),h1(ci+8.))-.5)*cs2*.4;float cr=cs2*(.10+.15*h),cd=length(cq2)/cr;if(cd<1.35){float dl=dot(normalize(cq2+1e-4),normalize(SUN.xy)),fz=(1.-E(fd,aw)*.75)*clamp(1.5-py*.12,.2,1.);mc*=1.+fz*(cd<1.?-.13-.34*dl*smoothstep(.3,1.,cd):.36*dl*(1.35-cd)/.35);}}
   float dd=dom>0.?length(w-vec2(0.,P)-gm)-dom:99.;c=mix(c,mc,k*(1.-E(dd,aw)));c=mix(c,vec3(.80,.85,.91)*(.75+.25*clamp(g*2.,0.,1.)),E(abs(dd)-.8,aw));}
  else if(sty>2.5){float g=dot(c,vec3(.3,.6,.1));c=mix(c,vec3(1.12,.80,.52)*(.36+1.0*g),.92*(1.-E(fd-1.5,aw))*(1.-E(gd-4.,aw))*(1.-E(bd-1.,aw))*(1.-E(td-1.4,aw)));}
@@ -2861,26 +2876,25 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
  if(pd<6.)for(int n=0;n<2;n++){pond=n<1?pA:pB;lump=n<1?lA:lB;if(poolD(w,pond)>=6.)continue;vec2 q=w-pond.xy,r=pond.zw;float pe=pondE(q),an=atan(q.y/r.y,q.x/r.x);vec2 bn=-pondN(an,14.);
   // an island green: the water stops isl metres from the pin, and the bank there faces out from the green
   if(isl>0.&&n<1){vec2 gq=w-vec2(0.,P)-gm;float ie=isl-length(gq);if(ie>pe){pe=ie;float st=6.2832/40.,ga=(floor(atan(gq.y,gq.x)/st)+.5)*st;bn=vec2(cos(ga),sin(ga));}}
-  if(pe<2.2)c=mix(c,bank(bn,sty>4.5?vec3(.30,.27,.32):sty>3.5?vec3(.66,.66,.72):sty>1.5&&sty<2.5?vec3(.78,.84,.90):vec3(.315,.555,.238),720.),E(pe-1.35,aw));
+  if(pe<2.2)c=mix(c,bank(bn,sty>3.5?vec3(.66,.66,.72):sty>1.5&&sty<2.5?vec3(.78,.84,.90):vec3(.315,.555,.238),720.),E(pe-1.35,aw));
   float sl3=face(w*vec2(.8,1.)+71.,3.4,0.,1.15);vec3 wc=tone(vec3(.150,.370,.500),vec3(.255,.520,.655),vec3(.400,.665,.780),sl3);
-  if(sty>1.5&&sty<2.5)wc=mix(wc,vec3(.62,.83,.93),.72);wc*=mix(mix(.90,1.08,smoothstep(-1.,1.,q.y/r.y)),1.,ze);if(sty>4.5)wc=mix(lavaC(w,px+py*.3,max(0.,-pe-.2)),vec3(.62,.19,.075),.45*ze);else if(sty>3.5)wc=mix(vec3(.40,.40,.46)*(.55+.75*clamp(-dot(q/r,normalize(SUN.xy)),0.,1.))*(.8+.3*sl3),vec3(.012,.013,.03),smoothstep(0.,-4.5,pe));
+  if(sty>1.5&&sty<2.5)wc=mix(wc,vec3(.62,.83,.93),.72);wc*=mix(mix(.90,1.08,smoothstep(-1.,1.,q.y/r.y)),1.,ze);if(sty>3.5)wc=mix(vec3(.40,.40,.46)*(.55+.75*clamp(-dot(q/r,normalize(SUN.xy)),0.,1.))*(.8+.3*sl3),vec3(.012,.013,.03),smoothstep(0.,-4.5,pe));
   c=mix(c,wc,E(pe,aw*.8));}
- if(sty>4.5){float e=rockD(w),gi=isl>0.?length(w-vec2(0.,P)-gm)-isl:99.,far=smoothstep(P+500.,P+700.,w.y),keep=smoothstep(1.2,1.2+aw,gi)*(1.-far);
-  c=mix(c,tone(vec3(.48,.46,.50),vec3(.57,.55,.58),vec3(.67,.65,.66),sl2),E(bd,aw)*(1.-far)); // deep ash, in flat grey faces
-  c=mix(c,vec3(.56,.47,.49),E(-e-1.15,aw)*keep); // the lip of the rock, its dark side, then the lava
-  c=mix(c,vec3(.120,.085,.115),E(-e-.75,aw)*keep);c=mix(c,mix(lavaC(w,px+py*.3,max(0.,min(e-.5,gi-1.3))),vec3(.62,.19,.075),.45*ze),E(.5-e,aw)*keep);}
  // the coast: sand or a rock edge, then the sea, paler in the shallows with a line of surf
  {vec3 sh=shore(w);if(sh.y<4.){float rock=1.-smoothstep(5.,7.,sh.z),fr=face(w*vec2(1.,.8)+31.,rock>.5?2.6:4.2,0.,rock>.5?2.4:.8);
   vec3 sc=mix(tone(vec3(.72,.61,.43),vec3(.86,.77,.57),vec3(.95,.88,.69),fr),tone(vec3(.27,.27,.27),vec3(.47,.44,.39),vec3(.68,.62,.52),fr),rock);sc=mix(sc,sc*vec3(.80,.78,.76),(1.-rock)*smoothstep(4.5,3.,sh.x)); // wet sand
   c=mix(c,vec3(.315,.50,.225),E(sh.y-1.3,aw));c=mix(c,sc,E(sh.y,aw));
   float sl4=face(w*vec2(.7,1.)+71.,5.,0.,1.5),dp=smoothstep(0.,-26.,sh.x);vec3 wc=tone(vec3(.150,.400,.520),vec3(.250,.560,.660),vec3(.420,.710,.790),sl4);wc=mix(wc,tone(vec3(.085,.265,.420),vec3(.130,.360,.530),vec3(.230,.480,.640),sl4),dp);
   c=mix(c,wc,E(sh.x,aw*.8));float wv=n2(w*.16+seed)*3.;c=mix(c,vec3(.93,.96,.95),max(E(abs(sh.x+.35)-.45,aw),.75*E(abs(sh.x+3.4+wv)-.30,aw))*clamp(1.5-px*.5,.25,1.));}}
- c=mix(c,sty>4.5?vec3(.80,.43,.33):sty>3.5?vec3(.34,.34,.37):vec3(.30,.46,.50),(sty>4.5?(1.-exp(-max(0.,d-90.)*.0040))*.92*(1.-.72*E(greenD(w)-1.5,aw)):(1.-exp(-max(0.,d-70.)*.0021))*.62)*(1.-ze)*(dom>0.&&length(w-vec2(0.,P)-gm)<dom+.8?.3:1.));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);}`;
+ c=mix(c,sty>3.5?vec3(.34,.34,.37):vec3(.30,.46,.50),(1.-exp(-max(0.,d-70.)*.0021))*.62*(1.-ze)*(dom>0.&&length(w-vec2(0.,P)-gm)<dom+.8?.3:1.));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);}`;
 let L3;
 const start3D=()=>{if(L3===undefined){L3=null;try{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2',{antialias:false,depth:false,preserveDrawingBuffer:true});if(gl){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,'#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0,1);}'],[gl.FRAGMENT_SHADER,LAND3]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
   gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));gl.useProgram(p);gl.bindVertexArray(gl.createVertexArray());cv.addEventListener('webglcontextlost',()=>{L3=null;land3Key='';setTimeout(()=>{L3=undefined},1500)});const u={};for(const n of['R','fw','V','pA','pB','lA','lB','bk','camY','P','seed','top','dog','isl','hill','z1','z2','yw','gm','urb','gp','cx','wat','wat2','mid','hb','sty','shf','dom','cs','cq','cb','rv','rh','nsea','ra','rb','rtk','rg'])u[n]=gl.getUniformLocation(p,n);L3={cv,gl,u}}}catch(e){console.warn('3D land: '+(e.message||e));L3=null}}
  return !!L3};
-function paintLand3(c,W,H,v){if(!start3D())return false;const{cv,gl,u}=L3,q=Math.min(cur.fleet&&cur.drop?1.25:v.fs?(flying||zooming()?1.5:2):flying&&!v.top?2:3,devicePixelRatio||1),w=Math.round(W*q),h=Math.round(H*q),key=[W,H,v.hz,v.camY.toFixed(3),v.pin,cur.wind[0],v.top||0,v.cam?[v.cam.S,v.cam.q,v.cam.th,v.cam.ty,v.cam.py]:0,yaw.toFixed(5),offOf(),cur.water2?1:0,greenMid(),cur.urban?cur.city+cur.shape.th:0,(v.cx||0).toFixed(2),v.CH.toFixed(3),cur.teeUp||0,cur.climb||0,(cur.fx||[]).join('+'),cur.lh?cur.lh.seed+'/'+cur.pin+(cur.putt||''):0,cur.style||'',cur.place||'',cur.dome||0,cur.fleet&&cur.drop?Math.round((SEAT??seaNow())*30)/30:''].join();
+// how sharp the volcano's ground is while the ball flies. If the phone can't keep up it drops a notch
+let flyQ=1.75,flyT=0,flyN=0;
+const flySharp=()=>{const n=performance.now(),g=n-flyT;flyT=n;if(g>21&&g<200){if(++flyN>7&&flyQ>1.25){flyQ-=.25;flyN=0}}else if(flyN)flyN--;return flyQ};
+function paintLand3(c,W,H,v){if(!start3D())return false;const{cv,gl,u}=L3,q=Math.min(flying&&v.fs&&isAt('volcano')?flySharp():cur.fleet&&cur.drop?1.25:v.fs?(flying||zooming()?1.5:2):flying&&!v.top?2:3,devicePixelRatio||1),w=Math.round(W*q),h=Math.round(H*q),key=[W,H,v.hz,v.camY.toFixed(3),v.pin,cur.wind[0],v.top||0,v.cam?[v.cam.S,v.cam.q,v.cam.th,v.cam.ty,v.cam.py]:0,yaw.toFixed(5),offOf(),cur.water2?1:0,greenMid(),cur.urban?cur.city+cur.shape.th:0,(v.cx||0).toFixed(2),v.CH.toFixed(3),cur.teeUp||0,cur.climb||0,(cur.fx||[]).join('+'),cur.lh?cur.lh.seed+'/'+cur.pin+(cur.putt||''):0,cur.style||'',cur.place||'',cur.dome||0,cur.fleet&&cur.drop?Math.round((SEAT??seaNow())*30)/30:''].join();
  // standing still, the same picture is reused instead of being painted again
  if(key!==land3Key||cv.width!=w||cv.height!=h){land3Key=key;if(cv.width!=w||cv.height!=h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h);const A=[];for(let i=0;i<=48;i++)A.push(...v.FW.at(-40+(v.pin+46)*i/48));const wt=cur.water;
   gl.uniform2f(u.R,w,h);{const on=cur.fleet&&cur.drop,W0=Math.hypot(...cur.wind)||1;if(on&&cur.train)railGround(gl,u);gl.uniform4f(u.nsea,on?(1+(SEAT??seaNow())%900)*(cur.train?-1:1):0,cur.swq||0,cur.wind[1]/W0,cur.wind[0]/W0)}gl.uniform2fv(u.fw,A);gl.uniform4f(u.V,v.hz*q,v.f*q,v.CH,v.cam?v.cam.D0:0);{const m=v.cam;if(m){gl.uniform4f(u.z1,m.S*q,m.q,m.ty,m.tz+(cur.drop||0));gl.uniform4f(u.z2,Math.cos(m.th),Math.sin(m.th),m.py*q,m.e)}}{const t=v.cam?[0,0,1,2]:v.top||[0,0,1,0];gl.uniform4f(u.top,t[0],t[1],t[2]*q,t[3])}{const w2=cur.water2;[[u.pA,u.lA,wt],[u.pB,u.lB,w2]].forEach(([a,b,w])=>{gl.uniform4f(a,w?w.x:0,w?v.pin+w.y:0,w?w.rx:0,w?w.ry:0);gl.uniform2f(b,w&&w.ph!=null?1:0,w&&w.ph||0)})}gl.uniform1f(u.isl,wt&&wt.isl||0);gl.uniform3f(u.hill,cur.teeUp||0,cur.climb||0,has('bowl')?1:has('dome')?-1:0);{const B=bunkers().slice(0,8);while(B.length<8)B.push([0,0,0,0]);gl.uniform4fv(u.bk,B.flat())}{const C=cur.coast;gl.uniform3f(u.cb,C?C[0]:0,C?C[1]:0,C?cur.shore.side:0);if(C){gl.uniform4f(u.cq,...C.slice(2));gl.uniform4fv(u.cs,cur.shore.T.flat())}gl.uniform1f(u.shf,cur.shelf||16);gl.uniform1f(u.dom,cur.dome||0);gl.uniform1f(u.sty,isAt('volcano')?5:isAt('moon')?4:has('snow')?2:has('desert')?3:cur.style=='links'?1:0)}{const V=isAt('volcano')&&!cur.putt?cur.rivers.slice(0,4):[];while(V.length<4)V.push([0,0,0,1,0]);gl.uniform4fv(u.rv,V.flatMap(v=>v.slice(0,4)));gl.uniform4f(u.rh,...V.map(v=>v[4]))}gl.uniform1f(u.dog,cur.bend!=null?1:0);gl.uniform1f(u.camY,v.camY);gl.uniform2f(u.gm,...greenMid());{const o=rad(offOf());gl.uniform4f(u.yw,Math.cos(yaw),Math.sin(yaw),Math.cos(o),Math.sin(o))}gl.uniform1f(u.mid,cur.putt?2:cur.lh&&cur.lh.lie!='tee'?1:0);if(cur.putt)gl.uniform4fv(u.hb,cur.humps.flat());gl.uniform1f(u.P,v.pin);gl.uniform1f(u.seed,landSeed());{const U=!!cur.urban,[gx,gy]=greenMid(),g=U?pinXY(cur):[gx,v.pin+gy];gl.uniform1f(u.urb,U?1:0);gl.uniform2f(u.gp,g[0],g[1]);gl.uniform1f(u.cx,v.cx||0);const Wt=U&&cur.wat;gl.uniform4f(u.wat,Wt?Wt.x:0,Wt?Wt.y:0,Wt?Wt.nx:0,Wt?Wt.ny:1);gl.uniform2f(u.wat2,Wt?Wt.hw:0,Wt&&Wt.deck?1:0)}gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3)}
@@ -3055,7 +3069,7 @@ function placeSky(c,W,hz,f,cam,camY,camX){if(hz<=0)return;const tm=performance.n
    run=(L,w)=>{for(const[k,col]of[[3.4,'rgba(255,90,20,.22)'],[1,'#ff6a1c'],[.4,'#ffd25a']]){c.fillStyle=col;c.beginPath();L.forEach(([a,b,m],i)=>i?c.lineTo(a-w*m*k,b):c.moveTo(a-w*m*k,b));for(let i=L.length-1;i>=0;i--)c.lineTo(L[i][0]+w*L[i][2]*k,L[i][1]);c.closePath();c.fill()}};
   const x=atA(.1),h=Math.min(hz*.44,134*q),w=h*1.95,t=h*.21,y=hz-h;
   // the smoke: soft puffs lit from below, leaning with the wind
-  for(let i=0;i<24;i++){const l=(tm*.022+i/24)%1,r=(13+l*64)*q*(.8+.4*R(i,3)),X=x+(R(i,1)-.5)*30*q*l+l*l*92*q,Y=y-l*hz*.62,a=.8*Math.min(1,l*9)*(1-l)**.8,lit=Math.max(0,1-l*3.2),g=c.createRadialGradient(X-r*.25,Y-r*.2,r*.1,X,Y,r);g.addColorStop(0,`rgba(${Math.round(104+130*lit)},${Math.round(72+40*lit)},${Math.round(80-14*lit)},${a.toFixed(3)})`);g.addColorStop(.6,`rgba(${Math.round(72+90*lit)},${Math.round(48+22*lit)},58,${(a*.8).toFixed(3)})`);g.addColorStop(1,'rgba(60,38,48,0)');c.fillStyle=g;c.fillRect(X-r,Y-r,2*r,2*r)}
+  for(let i=0;i<13;i++){const l=(tm*.022+i/13)%1,r=(15+l*70)*q*(.8+.4*R(i,3)),X=x+(R(i,1)-.5)*30*q*l+l*l*92*q,Y=y-l*hz*.62,a=.92*Math.min(1,l*9)*(1-l)**.8,lit=Math.max(0,1-l*3.2),g=c.createRadialGradient(X-r*.25,Y-r*.2,r*.1,X,Y,r);g.addColorStop(0,`rgba(${Math.round(104+130*lit)},${Math.round(72+40*lit)},${Math.round(80-14*lit)},${a.toFixed(3)})`);g.addColorStop(.6,`rgba(${Math.round(72+90*lit)},${Math.round(48+22*lit)},58,${(a*.8).toFixed(3)})`);g.addColorStop(1,'rgba(60,38,48,0)');c.fillStyle=g;c.fillRect(X-r,Y-r,2*r,2*r)}
   // lightning in the ash now and then
   {const n=Math.floor(tm/3.7),f=tm/3.7-n;if(f<.07){let a=x+((n*7919%97)/97-.2)*70*q,b=y-hz*.5;c.strokeStyle=`rgba(255,226,200,${(.9*(1-f/.07)).toFixed(2)})`;c.lineWidth=2*q;c.lineJoin='round';c.beginPath();c.moveTo(a,b);for(let i=0;i<7;i++){a+=(((n*31+i*57)%19)/19-.55)*34*q;b+=(y-8*q-(y-hz*.5))/7;c.lineTo(a,b)}c.stroke()}}
   const gl=c.createRadialGradient(x,y,2,x,y,h*.8);gl.addColorStop(0,'rgba(255,176,70,.9)');gl.addColorStop(.35,'rgba(255,110,36,.35)');gl.addColorStop(1,'rgba(255,90,20,0)');c.fillStyle=gl;c.fillRect(x-h,y-h,2*h,2*h);
@@ -3063,12 +3077,7 @@ function placeSky(c,W,hz,f,cam,camY,camX){if(hz<=0)return;const tm=performance.n
   cone(x,h,w,t,1,.04);
   c.fillStyle='#ffc552';c.beginPath();c.ellipse(x,y+h*.004,t*.92,h*.028,0,0,7);c.fill();c.fillStyle='#fff0b0';c.beginPath();c.ellipse(x,y+h*.002,t*.5,h*.013,0,0,7);c.fill();
   const Y=k=>y+h*k;run([[x-t*.25,Y(.01),1],[x-t*.05,Y(.16),.8],[x-t*.55,Y(.30),.9],[x-t*.35,Y(.46),.7],[x-t*1.1,Y(.64),.9],[x-t*.9,Y(.80),1.1],[x-t*1.5,Y(1),1.6]],2.1*q);run([[x+t*.55,Y(.01),1],[x+t*.95,Y(.2),.7],[x+t*.8,Y(.36),.8],[x+t*1.7,Y(.58),.7],[x+t*1.6,Y(.72),.9],[x+t*2.5,Y(1),1.4]],1.7*q);run([[x-t*.05,Y(.16),.6],[x+t*.3,Y(.34),.5],[x+t*.2,Y(.5),.1]],1.5*q);
-  for(let i=0;i<22;i++){const l=(tm*.42+i*.137)%1,a=((i*7919%97)/97-.5)*1.6;c.fillStyle=`rgba(255,${(205-l*120)|0},70,${(1-l).toFixed(2)})`;c.beginPath();c.arc(x+a*l*h*.8,y-(l*1.7-l*l*1.8)*h,(2.4-l*1.4)*q,0,7);c.fill()}}
- c.restore()}
-// lava fountains: a glowing column of molten blobs, going up and falling back all the time. And bubbles in the lava round about
-const bubSpots=new WeakMap();
-function lavaShow(c,pr,tm,al){if(al<=0||!cur.jets||cur.putt)return;c.save();c.globalAlpha*=al;let B=bubSpots.get(cur);if(!B){B=[];for(let i=1;i<260&&B.length<8;i++){const x=((i*7919%997)/997-.5)*120,y=6+(i*104729%991)/991*(Math.min(cur.pin,260)+10);if(lavaAt(x,y)&&!lavaAt(x*.7,y))B.push([x,y,i%7/7])}bubSpots.set(cur,B)}
- for(const[x,y,o]of B){const l=(tm*.55+o*3)%1,v=pr(x,y,.1+teeBank(x,y));if(!v||v[2]<1)continue;const r=v[2]*(.3+l*1.1);c.fillStyle=l<.75?'rgba(255,214,90,.85)':`rgba(255,240,170,${(.85*(1-l)*4).toFixed(2)})`;c.beginPath();c.ellipse(v[0],v[1],r,r*.5,0,0,7);c.fill()}
+  for(let i=0;i<12;i++){const l=(tm*.42+i*.137)%1,a=((i*7919%97)/97-.5)*1.6;c.fillStyle=`rgba(255,${(205-l*120)|0},70,${(1-l).toFixed(2)})`;c.beginPath();c.arc(x+a*l*h*.8,y-(l*1.7-l*l*1.8)*h,(2.4-l*1.4)*q,0,7);c.fill()}}
  c.restore()}
 // things on the moon. v: where it stands on screen, m: half its width, h: its height, k: what it is
 function moonRock(c,v,m,h,k,sd){const[X,Y]=v,poly=(L,col)=>{c.fillStyle=col;c.beginPath();L.forEach(([a,b],i)=>i?c.lineTo(X+a*m,Y-b*h):c.moveTo(X+a*m,Y-b*h));c.closePath();c.fill()};
@@ -3178,7 +3187,8 @@ function stormSky(c,W,H,vC,vA,tm){const ws=Math.hypot(vC,vA),q=Math.min(1,ws/67)
  if(!cur.fleet)for(let i=0;i<K+2;i++){const[e,z]=JUNK[(i*3+1)%K],a=(i*7919%997)/997,b=(i*104729%991)/991,R=W*(2+b),x=mod(a*R+tm*sp*(.7+b*.6),R)-60,y=H*(.36+a*.3)+Math.sin(tm*(2+b*2)+i*2)*26;if(x>W+60)continue;
   c.save();c.translate(dir>0?x:W-x,y);c.rotate(tm*(2+a*4)*dir);c.font=z+'px serif';c.fillText(e,0,0);c.restore()}c.restore()}
 // wind you can read: soft wisps moving down, up or across the hole at the real angle, faster when it's stronger
-function windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm){if(ws<.5)return;const ux=wc/ws,uy=wa/ws,n=Math.round(4+Math.min(ws,34)*.6),span=Math.max(70,pin*.55);c.lineCap='round';
+function windWisps(c,pr,W,H,camY,pin,wa,wc,ws,tm){c.save();if(isAt('volcano'))c.globalAlpha*=.45;windWisps0(c,pr,W,H,camY,pin,wa,wc,ws,tm);c.restore()}
+function windWisps0(c,pr,W,H,camY,pin,wa,wc,ws,tm){if(ws<.5)return;const ux=wc/ws,uy=wa/ws,n=Math.round(4+Math.min(ws,34)*.6),span=Math.max(70,pin*.55);c.lineCap='round';
  for(let i=0;i<n;i++){const r1=((i*7919+13)%997)/997,r2=((i*104729+7)%991)/991,life=(tm*(.14+Math.min(ws,45)*.022)+r1)%1,x0=(r2*2-1)*34-ux*28,y0=camY+38+((i+.5)/n)*span-uy*28,go=life*56,L=9+Math.min(ws,24)*1.5,z=3+r1*5,al=Math.sin(life*Math.PI)*.5,N=12,P=[];
   for(let j=0;j<=N;j++){const s=go-L*j/N,wob=Math.sin(s*.22+i*2)*1.1,v=pr(x0+ux*s-uy*wob,y0+uy*s+ux*wob,z+Math.sin(s*.16+i)*.5);if(!v)break;P.push(v)}
   if(P.length<4)continue;const A=[],B=[];P.forEach((p,j)=>{const q=P[Math.min(j+1,P.length-1)],o=P[Math.max(0,j-1)],dx=q[0]-o[0],dy=q[1]-o[1],l=Math.hypot(dx,dy)||1,t=j/(P.length-1),w=1.25*Math.sin(Math.PI*Math.pow(1-t,.6)*.96+.06);A.push([p[0]-dy/l*w,p[1]+dx/l*w]);B.unshift([p[0]+dy/l*w,p[1]-dx/l*w])});
@@ -3272,7 +3282,7 @@ function render3D(cv,s,k,camY,e=0){const W=cv.clientWidth,H=cv.clientHeight,SC=c
  if(!SH)sideTrees(c,W,pr,camY);if(SC&&SC.props)for(const b of SC.props)sceneBit(c,pr,b);if(cur.dome)domeShow(c,pr,1,1-up2,s,k);
  if(cur.train&&U3)railWeather(c,W,H,vC,vA,tm);
  if((cur.storm||cur.gust)&&FS)stormSky(c,W,H,...(cur.gust?vw(cur.gust[1],cur.gust[0]):[vC,vA]),tm);
- if(cur.jets)lavaShow(c,pr,tm,1-up2);if(cur.spires)spireShow(c,pr,1-up2,tm);
+ if(cur.spires)spireShow(c,pr,1-up2,tm);
  if(isAt('volcano')&&FS){embers(c,W,H,tm);ashFall(c,W,H,tm)}
 
  if(has('snow')&&FS){c.fillStyle='rgba(255,255,255,.75)';for(let i=0;i<70;i++){const a=(i*7919%997)/997,b=(i*104729%991)/991,z=1+(i%4)*.5;c.beginPath();c.arc(((a*W+Math.sin(tm*.7+i)*14+vC*tm*9)%W+W)%W,(b*H+tm*(16+z*13))%H,z,0,7);c.fill()}}
