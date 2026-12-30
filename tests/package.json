@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "description": "Checks for the game. See check.js",
+  "scripts": { "check": "node check.js" },
+  "dependencies": { "playwright": "1.63.0" }
+}

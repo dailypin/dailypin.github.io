@@ -993,7 +993,6 @@ function addFlag(c,seed){const r=rngFrom('flag-'+seed),a=r()*6.2832,d=8*Math.sqr
 function moveGreen(c,x,y){c.gx=+x.toFixed(1);c.gy=+y.toFixed(1);for(const w of[c.water,c.water2])if(w){w.x+=c.gx;w.y+=c.gy}return c}
 const finXY=(side,long,c=cur)=>{if(c&&c.urban){const[px,py]=pinXY(c),t=rad(c.shape.th);return[px+side*Math.cos(t)+long*Math.sin(t),py+long*Math.cos(t)-side*Math.sin(t)]}return[side,(c?c.pin:0)+long]};
 const greenMid=()=>[cur&&cur.gx||0,cur&&cur.gy||0];
-const flagTxt=c=>{if(c.gx==null)return'';const a=c.gy>2.5?'front':c.gy<-2.5?'back':'',b=c.gx>2.5?'left':c.gx<-2.5?'right':'';return a||b?`Flag ${[a,b].filter(Boolean).join(' ')}`:'Flag in the middle'};
 const ponds=c=>c?[c.water,c.water2].filter(Boolean):[];
 const offOf=()=>cur&&cur.off||0,aimRel=()=>Math.round(aimDeg+offOf()),// in a city and on whole holes the street can bend a long way from the flag, so there you can turn 60 degrees past whichever is further round: the line the caddie gives you, or the flag. Everywhere else it's 40
  wide=()=>!!cur&&(cur.lh||cur.urban||cur.storm)&&!cur.putt&&look3D(),aimEnds=()=>{const c=cur.lh||cur.urban?cur.aim0||0:-offOf(),f=!cur.urban?0:Math.atan2(...pinXY(cur))*180/Math.PI;return[Math.max(-120,Math.min(c,f)-60),Math.min(120,Math.max(c,f)+60)].map(Math.round)},
@@ -1108,8 +1107,7 @@ function addStorm(c,seed,force){const r=rngFrom('storm-'+seed),on=r()<STORM_P.da
  const S=stormWind(r,playsLike(c));if(S){Object.assign(c,S);c.fx=(c.fx||[]).filter(k=>!['oak','gate','wall','dome'].includes(k))}return c}
 const stormHint=c=>{if(!c.storm)return'';const x=c.wind[1],y=c.wind[0];return(c.go?`You can reach the green from here! Aim ${Math.abs(x)<4?'straight at it':'a little '+(x>0?'left':'right')}. `:Math.abs(x)>8?`Aim well ${x>0?'left':'right'} and let the wind bring it back. `:y>0?'The wind is right behind you, so take a lot less club. ':'The wind is in your face, so take a lot more club, and keep it low. ')};
 // force: true = a storm, 'moon' or 'volcano' = that place (tester modes)
-const OLD_DAY='2026-12-28'; // that day's hole was already being played when this generator went live. This and its use in dress() can go once the day is over
-const dress=(c,seed,force)=>{c=addFlag(addAngle(genHole(c,seed)),seed);if(seed==OLD_DAY)return addStyle(c,seed,'cliff')||c;addStyle(c,seed);addWild(c,seed);addStorm(c,seed,force===true);addPlace(c,seed,force===true?null:force);return c};
+const dress=(c,seed,force)=>{c=addFlag(addAngle(genHole(c,seed)),seed);addStyle(c,seed);addWild(c,seed);addStorm(c,seed,force===true);addPlace(c,seed,force===true?null:force);return c};
 /* wild features. A hole can have one from each group, each with its own chance (p). ok says what it can't be mixed with,
    given h = {style, len, water, isl (water round the green), leg, city, long (a whole hole), month}, and cost is how hard it makes the hole.
    They're added last, so changing one never changes the rest of the hole. To add another: a line here, and whatever draws it */
@@ -1156,7 +1154,6 @@ function greenSlope(x,y){const w=has('bowl')?'bowl':has('dome')?'dome':0;if(!w||
 function forcedCourse(f){for(;;){const k='m'+Math.random(),c=dress(course(k),k,f);if(f===true?c.storm:c.place==f)return c}}
 // 'Random daily' in the tester modes: any hole a day could have
 function wildCourse(){if(Math.random()<RIG_P.day)return rigCourse(Math.random);if(Math.random()<TRAIN_P.day)return trainCourse(Math.random);if(Math.random()<.2){return Math.random()<TRICK_P?anyTrick(Math.random):(k=>cityFX(urbanCourse(k),k))('u'+Math.random())}const k='m'+Math.random();return dress(course(k),k)}
-const bendTxt=c=>{if(c.name)return c.name;if(c.bend==null)return'';const a=Math.abs(c.bend),d=c.bend>0?'right':'left';return a<.12?'Straight hole':a<.4?`Gentle dogleg ${d}`:a<.75?`Dogleg ${d}`:`Sharp dogleg ${d}`};
 // the pond's edge is an oval, or lumpy like the bunkers when w.ph is set. The land shader's pondS draws this same edge, so keep the two in step
 const pondS=(w,a)=>w.ph==null?1:1+.09*Math.sin(2*a+w.ph)+.075*Math.sin(3*a+2*w.ph);
 const inWater=(c,side,long)=>has('snow',c)?false:c.lh&&c.urban?citySurf(c,side,long+c.pin)=='water':c.sea&&c.sea(side,long+c.pin)[0]<0?true:c.jets&&c===cur&&isAt('volcano',c)&&lavaAt(side,long+c.pin)?true:ponds(c).some(w=>inPool(w,side,long));
@@ -1258,7 +1255,7 @@ const dropGain=(carry,lh=1)=>{if(isAt('volcano')&&!cur.putt&&carry>0)return stee
    The city goes round all six in turn, and a city day never follows another. Some are trick holes (see trickDay) */
 const URBAN_FROM='2026-12-29',URBAN_P=.36;
 // the shuffle: change SHUFFLE and every daily hole changes apart from its length, today's too
-const SHUFFLE='#22131',dayKey=d=>d==OLD_DAY?d:d+SHUFFLE;
+const SHUFFLE='#22131',dayKey=d=>d+SHUFFLE;
 const urbanPick=d=>d>=URBAN_FROM&&course('pin-'+d).pin>=120&&rngFrom('urban-day-'+dayKey(d))()<URBAN_P,
  prevDay=d=>{const t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)},
  isUrbanDay=d=>urbanPick(d)&&!urbanPick(prevDay(d)); // never two city days running
@@ -2743,17 +2740,19 @@ float fairD(vec2 w){vec2 r=row(w.y);float yc=min(22.,P*.30)+10.;if(mid<.5&&w.y<y
 float rockD(vec2 w){vec2 r=row(w.y);float e=min(length(w)-17.,max(abs(w.x-r.x)-max(r.y,8.)-shf+2.2*sin(w.y*.13+seed)+1.4*sin(w.y*.31+seed*2.),w.y-P-3.));for(int i=0;i<4;i++){float h=rh[i];if(h<=0.)break;vec2 q=w-rv[i].xy;float d=dot(q,rv[i].zw),l=q.x*rv[i].w-q.y*rv[i].z;e=max(e,min(min(h+1.6*sin(l*.21+h)-abs(d+1.8*sin(l*.11+h*3.)),50.-abs(l)),length(w)-4.));}return e;}
 const vec3 SUN=vec3(-.62,-.18,.70);
 float greenD(vec2 w){vec2 q=w-gp;float a=atan(q.y,q.x);return length(q)-14.*(1.+.05*sin(2.*a+seed)+.035*sin(3.*a+seed*2.));}
-float sandD(vec2 w){float d=99.;for(int i=0;i<8;i++){if(bk[i].z<=0.)continue;vec2 q=w-bk[i].xy;float c=cos(bk[i].w),s=sin(bk[i].w);q=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);float r=bk[i].z,a=length((q-vec2(-.5*r,0.))/vec2(1.,1.25))-r*.85,b=length((q-vec2(.6*r,.3*r))/vec2(1.,1.2))-r*.68,k=r*.5,h=clamp(.5+.5*(b-a)/k,0.,1.);d=min(d,mix(b,a,h)-k*h*(1.-h));}return d;}
+float sandD(vec2 w){float d=99.;for(int i=0;i<8;i++){if(bk[i].z<=0.)continue;vec2 q=w-bk[i].xy;float fr=length(q)-bk[i].z*2.4;if(fr>12.){d=min(d,fr);continue;}float c=cos(bk[i].w),s=sin(bk[i].w);q=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);float r=bk[i].z,a=length((q-vec2(-.5*r,0.))/vec2(1.,1.25))-r*.85,b=length((q-vec2(.6*r,.3*r))/vec2(1.,1.2))-r*.68,k=r*.5,h=clamp(.5+.5*(b-a)/k,0.,1.);d=min(d,mix(b,a,h)-k*h*(1.-h));}return d;}
 float poolD(vec2 w,vec4 k){return k.z<=0.?99.:(length((w-k.xy)/k.zw)-1.)*min(k.z,k.w);}
 float pondD(vec2 w){return min(min(poolD(w,pA),poolD(w,pB)),shore(w).y);}
 float teeD(vec2 w);
-float hgt(vec2 w){float tb=teeD(w);float f=fairD(w),g=greenD(w),b=sandD(w),p=pondD(w),side=smoothstep(2.,20.,min(f,g));
- float h=(n2(w*.045+seed)-.5)*.35*side+(n2(w*.11+seed*2.)-.5)*.06*side+(n2(w*.03+9.+seed)-.5)*.5;
- h+=(n2((w-(urb>.5?gp:vec2(0.,P)))*.12+seed)-.5)*.75*smoothstep(0.,-6.,g)*(mid>1.5?0.:1.);if(mid>1.5)h+=humps(w)*3.;if(hill.z!=0.){float bd=length(w-(urb>.5?gp:vec2(0.,P)));h+=hill.z*3.6*smoothstep(1.,14.,bd)*(1.-smoothstep(15.,24.,bd));}return h;}
+float hgt(vec2 w){float g=greenD(w),side=smoothstep(2.,20.,min(fairD(w),g));
+ float h=(n2(w*.03+9.+seed)-.5)*.5;if(side>0.)h+=((n2(w*.045+seed)-.5)*.35+(n2(w*.11+seed*2.)-.5)*.06)*side;
+ if(g<0.)h+=(n2((w-(urb>.5?gp:vec2(0.,P)))*.12+seed)-.5)*.75*smoothstep(0.,-6.,g)*(mid>1.5?0.:1.);if(mid>1.5)h+=humps(w)*3.;if(hill.z!=0.){float bd=length(w-(urb>.5?gp:vec2(0.,P)));h+=hill.z*3.6*smoothstep(1.,14.,bd)*(1.-smoothstep(15.,24.,bd));}return h;}
 float teeD(vec2 w){if(mid>.5)return 99.;vec2 q=abs(vec2(w.x*yw.z+w.y*yw.w,w.y*yw.z-w.x*yw.w)-vec2(0.,1.2))-vec2(5.0,5.6);return length(max(q,0.))+min(max(q.x,q.y),0.)-1.2;}
 float E(float s,float a){return smoothstep(a,-a,s);}
 float pondD(vec2 w);
 float mound0(vec2 w){if(urb>.5)return 0.;if(sty>4.5)return hill.x>0.?hill.x*(1.-smoothstep(1.,13.+1.8*hill.x,length(max(abs(w-vec2(0.,-1.))-vec2(6.,9.),0.)))):0.;float tb=hill.x>0.?hill.x*(1.-smoothstep(1.,13.+1.8*hill.x,length(max(abs(w-vec2(0.,-1.))-vec2(6.,9.),0.))))*smoothstep(0.,9.,pondD(w)):0.;float ax=abs(w.x-gm.x);if(dog>.5&&ax>17.)ax=min(ax,abs(w.x-row(w.y).x));float s=max(smoothstep(17.,36.,ax),smoothstep(P+gm.y+20.,P+gm.y+38.,w.y));s*=1.-smoothstep(P+52.,P+78.,w.y);if(s<=0.)return tb;s*=smoothstep(3.,13.,pondD(w));float q=.5+.36*sin(w.x*.088+seed*1.3)*cos(w.y*.060+seed*.7)+.24*sin(w.y*.118+w.x*.046+seed*2.1);return max(tb,8.*s*max(q,0.));}
+// is the whole of a to b on ground with no banks? Then no line of sight between them can meet one
+bool level(vec2 a,vec2 b){return mid<1.5&&max(abs(a.x-gm.x),abs(b.x-gm.x))<17.&&max(a.y,b.y)<P+gm.y+20.&&(hill.x<=0.||min(a.y,b.y)>27.+1.8*hill.x);}
 float mound(vec2 w){return mound0(w)+(mid>1.5?humps(w):0.);}
 
 // which big triangle a point is in: its three corners, on an even triangular grid
@@ -2811,11 +2810,11 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
   o=acc;return;}
  float d=0.,px,py;vec2 w;if(uq>0.){vec3 A=zm?O:vec3(cx,camY,CH),B=zm?D:vec3((p.x-R.x*.5)/f,1.,-m);w=Wd((A+uq*B).xy);d=zm?uq+V.w:uq;px=zm?(1.+z1.y*uq)/z1.x:d/f;py=px*3.;}else if(zm){
  float zt=lift(P+46.),a=(zt-O.z)/D.z,b=-O.z/D.z;for(int i=0;i<20;i++){float c=(a+b)*.5;if(O.z+c*D.z<lift(Wd(O.xy+c*D.xy).y))b=c;else a=c;}
- float t=(a+b)*.5,n=max(t+(hill.x>10.?hill.x+1.:9.)/D.z,-1./max(z1.y,1e-4)+.55*(t+1./max(z1.y,1e-4))),st=(t-n)/18.,q=n;bool hit=false;for(int i=0;i<18;i++){q+=st;vec3 g=O+q*D;g.xy=Wd(g.xy);if(g.z<lift(g.y)+mound(g.xy)){hit=true;break;}}
+ float t=(a+b)*.5,n=max(t+(hill.x>10.?hill.x+1.:9.)/D.z,-1./max(z1.y,1e-4)+.55*(t+1./max(z1.y,1e-4))),st=(t-n)/18.,q=n;bool hit=false;if(!level(Wd((O+n*D).xy),Wd((O+t*D).xy)))for(int i=0;i<18;i++){q+=st;vec3 g=O+q*D;g.xy=Wd(g.xy);if(g.z<lift(g.y)+mound(g.xy)){hit=true;break;}}
  if(hit){float l=q-st,u=q;for(int i=0;i<7;i++){float c=(l+u)*.5;vec3 g=O+c*D;g.xy=Wd(g.xy);if(g.z<lift(g.y)+mound(g.xy))u=c;else l=c;}t=u;}
  w=Wd((O+t*D).xy);d=t+V.w;px=(1.+z1.y*t)/z1.x;py=px*length(D)/-D.z*mix(.55,1.,ze);}else if(top.w>.5){w=Wd(top.xy+vec2(p.x-R.x*.5,R.y*.5-p.y)/top.z);px=py=1./top.z;}else{
- float zt=lift(P+46.),a=1.,b=CH/m,xf=(p.x-R.x*.5)/f;if(Wd(vec2(xf*(CH-zt)/m+cx,camY+(CH-zt)/m)).y>P+46.)a=b=(CH-zt)/m;for(int i=0;i<18;i++){float c=(a+b)*.5;if(CH-c*m<lift(Wd(vec2(xf*c+cx,camY+c)).y))b=c;else a=c;}
- d=(a+b)*.5;if(sty<4.5||mid>1.5||hill.x>0.&&camY+d*clamp((CH-hill.x-1.)/CH,.15,.55)<28.+1.8*hill.x){float x=(p.x-R.x*.5)/f,n=d*(hill.x>10.?clamp((CH-hill.x-1.)/CH,.15,.55):.55),st=(d-n)/18.,q=n;bool hit=false;for(int i=0;i<18;i++){q+=st;vec2 g=Wd(vec2(x*q+cx,camY+q));if(CH-q*m<lift(g.y)+mound(g)){hit=true;break;}}if(hit){float l=q-st,u=q;for(int i=0;i<7;i++){float c=(l+u)*.5;vec2 g=Wd(vec2(x*c+cx,camY+c));if(CH-c*m<lift(g.y)+mound(g))u=c;else l=c;}d=u;}}w=Wd(vec2((p.x-R.x*.5)/f*d+cx,camY+d));px=d/f;py=d*d/(f*CH)*.55;}float aw=.05+px*.7+py*.25;
+ float zt=lift(P+46.),a=1.,b=CH/m,xf=(p.x-R.x*.5)/f;if(Wd(vec2(xf*(CH-zt)/m+cx,camY+(CH-zt)/m)).y>P+46.)a=b=(CH-zt)/m;if(hill.y==0.&&max(Wd(vec2(cx,camY)).y,Wd(vec2(xf*b+cx,camY+b)).y)<=P-34.)a=b;else for(int i=0;i<18;i++){float c=(a+b)*.5;if(CH-c*m<lift(Wd(vec2(xf*c+cx,camY+c)).y))b=c;else a=c;}
+ d=(a+b)*.5;if(sty<4.5||mid>1.5||hill.x>0.&&camY+d*clamp((CH-hill.x-1.)/CH,.15,.55)<28.+1.8*hill.x){float x=(p.x-R.x*.5)/f,n=d*(hill.x>10.?clamp((CH-hill.x-1.)/CH,.15,.55):.55),st=(d-n)/18.,q=n;bool hit=false;if(!level(Wd(vec2(x*n+cx,camY+n)),Wd(vec2(x*d+cx,camY+d))))for(int i=0;i<18;i++){q+=st;vec2 g=Wd(vec2(x*q+cx,camY+q));if(CH-q*m<lift(g.y)+mound(g)){hit=true;break;}}if(hit){float l=q-st,u=q;for(int i=0;i<7;i++){float c=(l+u)*.5;vec2 g=Wd(vec2(x*c+cx,camY+c));if(CH-c*m<lift(g.y)+mound(g))u=c;else l=c;}d=u;}}w=Wd(vec2((p.x-R.x*.5)/f*d+cx,camY+d));px=d/f;py=d*d/(f*CH)*.55;}float aw=.05+px*.7+py*.25;
  if(nsea.x<0.){ // the valley under the train, sliding by: rg is its two ground colours, the river and the haze
   vec2 q=vec2(dot(ra.xy,w),dot(ra.zw,w))+rb.xy;float Y=q.y*rtk.y,rv=-rtk.x*cos(Y)+58.*sin(2.*Y+1.3)+20.*sin(5.*Y),gd=q.x+rtk.x*cos(Y),fd=clamp(1.5-px*.16,0.,1.);
   float g=13.;vec2 a0,b0,c0;tri(q/g,a0,b0,c0);vec2 ct=(un(a0)+un(b0)+un(c0))*g/3.;float hs=h1(a0+b0*.37+c0*.11),l=mix(1.,.78+.46*hs,fd),pt=n2(ct*.021+3.)*.65+n2(ct*.06+9.)*.35;
@@ -2847,7 +2846,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
   c=mix(c,vec3(.80,.43,.33),(1.-exp(-max(0.,d-90.)*.0040))*.92*(1.-.72*E(gd-1.5,aw))*(1.-ze));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);return;}
  if(urb>.5){ // a city street: faceted paving, a pavement with a kerb, asphalt and a dashed centre line, lit like the land
   vec2 r=row(w.y);float sl=(row(w.y+1.).x-row(w.y-1.).x)*.5,cs=inversesqrt(1.+sl*sl),sd=(abs(w.x-r.x)-r.y)*cs,cl=abs(w.x-r.x)*cs;
-  float fz=clamp(1.6-py*.10,0.,1.),fl=mix(1.,face(w+13.,9.,0.,1.),fz),fp=mix(1.,face(w+41.,4.5,0.,.7),fz);
+  float fz=clamp(1.6-py*.10,0.,1.),fl=mix(1.,fac(w+13.,9.,1.),fz),fp=mix(1.,fac(w+41.,4.5,.7),fz);
   vec3 c=tone(vec3(.56,.54,.49),vec3(.70,.67,.61),vec3(.80,.77,.70),fl); // pale Yorkstone paving
   {vec2 sj=(.5-abs(fract(w/vec2(1.3,.95))-.5))*vec2(1.3,.95);c*=1.-.09*smoothstep(.07+px*.6,0.,min(sj.x,sj.y))*fz;} // the joints between the slabs
   {vec2 cw=w/vec2(46.,40.),ci=floor(cw),cf=(.5-abs(fract(cw)-.5))*vec2(46.,40.);float ed=min(cf.x,cf.y),far=smoothstep(43.,46.,sd),hh=h1(ci+seed);
@@ -2857,11 +2856,11 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
    }
   // water: a stone quay, then faceted water like the ponds. Off a deck, the street stops at the water's edge
   float wd=wat2.x>0.?abs(dot(w-wat.xy,wat.zw))-wat2.x:99.,dk=wat2.y>.5?1.:smoothstep(-.4,.4,wd);
-  if(wd<4.4){c=mix(c,tone(vec3(.66,.63,.56),vec3(.80,.77,.69),vec3(.90,.87,.79),fl),E(wd-4.2,aw));c=mix(c,vec3(.40,.40,.39),E(abs(wd-.25)-.25,aw));float sl3=face(w*vec2(.8,1.)+71.,3.4,0.,1.15);
+  if(wd<4.4){c=mix(c,tone(vec3(.66,.63,.56),vec3(.80,.77,.69),vec3(.90,.87,.79),fl),E(wd-4.2,aw));c=mix(c,vec3(.40,.40,.39),E(abs(wd-.25)-.25,aw));float sl3=fac(w*vec2(.8,1.)+71.,3.4,1.15);
    vec3 wc=tone(vec3(.150,.370,.500),vec3(.255,.520,.655),vec3(.400,.665,.780),sl3);c=mix(c,wc,E(wd,aw*.8));}
   c=mix(c,tone(vec3(.53,.52,.49),vec3(.66,.65,.61),vec3(.77,.75,.70),fp),E(sd-3.5,aw)*dk);
   c=mix(c,vec3(.58,.60,.62),E(abs(sd-.3)-.3,aw)*dk);c=mix(c,vec3(.77,.78,.79),E(abs(sd-.07)-.07,aw)*dk); // granite kerb with a crisp edgeif(wat2.y>.5)c=mix(c,vec3(.86,.84,.78),E(abs(sd-3.4)-.35,aw)*E(wd,aw));
-  vec3 ac=tone(vec3(.20,.22,.25),vec3(.27,.29,.32),vec3(.35,.37,.40),mix(1.,face(w+29.,6.,0.,.6),fz));c=mix(c,ac,E(sd,aw)*dk);
+  vec3 ac=tone(vec3(.20,.22,.25),vec3(.27,.29,.32),vec3(.35,.37,.40),mix(1.,fac(w+29.,6.,.6),fz));c=mix(c,ac,E(sd,aw)*dk);
   c=mix(c,vec3(.92,.91,.84),E(cl-.16,aw)*smoothstep(.55,.45,fract(w.y/6.))*E(sd+1.,aw)*dk*clamp(1.4-py*.2,0.,1.));
   c=mix(c,vec3(.90,.74,.25),(E(abs(sd+.55)-.09,aw)+E(abs(sd+.95)-.09,aw))*dk*clamp(1.3-py*.3,0.,1.)*.85); // double yellow lines
   c=mix(c,vec3(.93,.92,.87),E(sd+.6,aw)*dk*(mid>.5?0.:1.)*E(abs(w.y-14.)-1.9,aw)*smoothstep(.58,.42,fract((w.x-r.x)/1.25+.25))*clamp(1.6-py*.25,0.,1.));
@@ -2871,17 +2870,16 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
   if(gd<4.2&&gd>1.6)c=mix(c,bank(GRAD(greenD),vec3(.345,.585,.248),20.),E(gd-3.8,aw));c=mix(c,vec3(.40,.60,.30),E(gd-2.4,aw));
   float mw=smoothstep(-.25,.25,sin((w.x*.8+(w.y-gp.y)*.55)*1.5));mw=mix(mw,.5,clamp(px*1.2-.15,0.,1.));c=mix(c,mix(vec3(.47,.69,.35),vec3(.51,.73,.38),mw),E(gd,aw));
   if((mid>1.5||hill.z!=0.)&&gd<1.){float e2=.45+px*1.2+py*.35,h0=hgt(w);vec3 N=normalize(vec3(h0-hgt(w+vec2(e2,0.)),h0-hgt(w+vec2(0.,e2)),e2)),L=normalize(vec3(-.62,-.18,.70));c*=mix(1.,.36+.64*clamp(dot(N,L)/L.z,.42,1.6),E(gd,aw));}
-  float bd=sandD(w);c=mix(c,vec3(.40,.60,.30),E(bd-.95,aw));c=mix(c,tone(vec3(.74,.62,.43),vec3(.87,.77,.56),vec3(.96,.88,.68),face(w*vec2(1.,.8)+31.,2.1,0.,.62)),E(bd,aw));
+  float bd=sandD(w);c=mix(c,vec3(.40,.60,.30),E(bd-.95,aw));c=mix(c,tone(vec3(.74,.62,.43),vec3(.87,.77,.56),vec3(.96,.88,.68),fac(w*vec2(1.,.8)+31.,2.1,.62)),E(bd,aw));
   c*=vec3(1.02,1.,.97);c=mix(c,vec3(.64,.74,.81),(1.-exp(-max(0.,d-60.)*.0042))*.8*(1.-ze));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);return;}
- float fd=fairD(w),gd=greenD(w),bd=sandD(w),pd=pondD(w);
- vec3 c=mix(vec3(.262,.492,.214),vec3(.278,.512,.222),n2(w*.06+seed));
- float ff=clamp(1.6-py*.10,0.,1.)*mix(1.,.75,ze);float fl=mix(1.,ze>=1.?face(w,21.,1.,1.1):ze<=0.?face(w,10.5,1.,1.3):mix(face(w,10.5,1.,1.3),face(w,21.,1.,1.1),ze),ff);c=tone(vec3(.170,.375,.190),vec3(.258,.490,.212),vec3(.400,.600,.240),fl);if(sty>.5&&sty<1.5)c=mix(c,tone(vec3(.40,.42,.22),vec3(.60,.57,.31),vec3(.76,.70,.41),fl),.82);c=mix(c,vec3(.292,.532,.230),E(fd-3.4,aw));if(fd<1.9&&fd>-.6)c=mix(c,bank(GRAD(fairD),vec3(.335,.575,.245),18.),E(fd-1.5,aw));
- float st=smoothstep(-.05-py*.10,.05+py*.10,sin(w.y*.349));st=mix(st,.5,clamp(py*.14-.5,0.,1.));
- {float wl=mix(1.,face(w+57.,10.,0.,2.0),clamp(1.6-py*.12,0.,1.)*mix(1.,.5,ze));vec3 fc=mix(vec3(.382,.616,.258),vec3(.438,.674,.292),st);c=mix(c,tone(fc*vec3(.76,.85,.88),fc,fc*vec3(1.22,1.13,1.02),wl),E(fd,aw));}
+ float fd=fairD(w),gd=greenD(w),bd=sandD(w),pd=pondD(w);vec3 c=vec3(0.);
+ if(fd>-aw){float ff=clamp(1.6-py*.10,0.,1.)*mix(1.,.75,ze);float fl=ff<=0.?1.:mix(1.,ze>=1.?face(w,21.,1.,1.1):ze<=0.?face(w,10.5,1.,1.3):mix(face(w,10.5,1.,1.3),face(w,21.,1.,1.1),ze),ff);c=tone(vec3(.170,.375,.190),vec3(.258,.490,.212),vec3(.400,.600,.240),fl);if(sty>.5&&sty<1.5)c=mix(c,tone(vec3(.40,.42,.22),vec3(.60,.57,.31),vec3(.76,.70,.41),fl),.82);c=mix(c,vec3(.292,.532,.230),E(fd-3.4,aw));if(fd<1.9&&fd>-.6)c=mix(c,bank(GRAD(fairD),vec3(.335,.575,.245),18.),E(fd-1.5,aw));}
+ if(fd<aw){float st=smoothstep(-.05-py*.10,.05+py*.10,sin(w.y*.349));st=mix(st,.5,clamp(py*.14-.5,0.,1.));
+  float wf=clamp(1.6-py*.12,0.,1.)*mix(1.,.5,ze),wl=wf<=0.?1.:mix(1.,fac(w+57.,10.,2.0),wf);vec3 fc=mix(vec3(.382,.616,.258),vec3(.438,.674,.292),st);c=mix(c,tone(fc*vec3(.76,.85,.88),fc,fc*vec3(1.22,1.13,1.02),wl),E(fd,aw));}
  float td=teeD(w);float ts=smoothstep(-.1-px,.1+px,sin((w.x*yw.z+w.y*yw.w)*1.9));if(td<1.8&&td>-.6)c=mix(c,bank(GRAD(teeD),vec3(.355,.595,.255),8.),E(td-1.3,aw));c=mix(c,mix(vec3(.482,.712,.326),vec3(.505,.735,.342),ts),E(td,aw));
  if(gd<4.2&&gd>1.6)c=mix(c,bank(GRAD(greenD),vec3(.345,.585,.248),20.),E(gd-3.8,aw));c=mix(c,vec3(.440,.690,.300),E(gd-2.4,aw));float mw=smoothstep(-.25,.25,sin((w.x*.8+(w.y-P)*.55)*1.5));mw=mix(mw,.5,clamp(px*1.2-.15,0.,1.));c=mix(c,mix(vec3(.535,.79,.375),vec3(.565,.82,.40),mw),E(gd,aw));
  float e=.45+px*1.2+py*.35,h0=hgt(w);vec3 N=normalize(vec3(h0-hgt(w+vec2(e,0.)),h0-hgt(w+vec2(0.,e)),e));vec3 L=normalize(vec3(-.62,-.18,.70));
- if(bd<1.5)c=mix(c,bank(-GRAD(sandD),vec3(.315,.555,.238),9.),E(bd-.95,aw));float sl2=face(w*vec2(1.,.8)+31.,2.1,0.,.62);c=mix(c,tone(vec3(.74,.62,.43),vec3(.87,.77,.56),vec3(.96,.88,.68),sl2),E(bd,aw));
+ if(bd<1.5)c=mix(c,bank(-GRAD(sandD),vec3(.315,.555,.238),9.),E(bd-.95,aw));if(bd<aw)c=mix(c,tone(vec3(.74,.62,.43),vec3(.87,.77,.56),vec3(.96,.88,.68),fac(w*vec2(1.,.8)+31.,2.1,.62)),E(bd,aw));
  float lit=dot(N,L)/L.z;lit=mix(lit,mix(1.,lit,.38)*1.02,E(bd,aw));c*=.36+.64*clamp(mix(1.,lit,1.1),.42,1.6);c*=mix(vec3(.90,.97,1.1),vec3(1.06,1.02,.93),clamp(lit*.8,0.,1.));
  
  // a snow day: everything is white but the green, which has been cleared, and the ponds are frozen
@@ -2895,14 +2893,14 @@ void main(){vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float f=V.y,CH=V.z,m=
   // an island green: the water stops isl metres from the pin, and the bank there faces out from the green
   if(isl>0.&&n<1){vec2 gq=w-vec2(0.,P)-gm;float ie=isl-length(gq);if(ie>pe){pe=ie;float st=6.2832/40.,ga=(floor(atan(gq.y,gq.x)/st)+.5)*st;bn=vec2(cos(ga),sin(ga));}}
   if(pe<2.2)c=mix(c,bank(bn,sty>3.5?vec3(.66,.66,.72):sty>1.5&&sty<2.5?vec3(.78,.84,.90):vec3(.315,.555,.238),720.),E(pe-1.35,aw));
-  float sl3=face(w*vec2(.8,1.)+71.,3.4,0.,1.15);vec3 wc=tone(vec3(.150,.370,.500),vec3(.255,.520,.655),vec3(.400,.665,.780),sl3);
+  float sl3=fac(w*vec2(.8,1.)+71.,3.4,1.15);vec3 wc=tone(vec3(.150,.370,.500),vec3(.255,.520,.655),vec3(.400,.665,.780),sl3);
   if(sty>1.5&&sty<2.5)wc=mix(wc,vec3(.62,.83,.93),.72);wc*=mix(mix(.90,1.08,smoothstep(-1.,1.,q.y/r.y)),1.,ze);if(sty>3.5)wc=mix(vec3(.40,.40,.46)*(.55+.75*clamp(-dot(q/r,normalize(SUN.xy)),0.,1.))*(.8+.3*sl3),vec3(.012,.013,.03),smoothstep(0.,-4.5,pe));
   c=mix(c,wc,E(pe,aw*.8));}
  // the coast: sand or a rock edge, then the sea, paler in the shallows with a line of surf
- {vec3 sh=shore(w);if(sh.y<4.){float rock=1.-smoothstep(5.,7.,sh.z),fr=face(w*vec2(1.,.8)+31.,rock>.5?2.6:4.2,0.,rock>.5?2.4:.8);
+ {vec3 sh=shore(w);if(sh.y<4.){float rock=1.-smoothstep(5.,7.,sh.z),fr=fac(w*vec2(1.,.8)+31.,rock>.5?2.6:4.2,rock>.5?2.4:.8);
   vec3 sc=mix(tone(vec3(.72,.61,.43),vec3(.86,.77,.57),vec3(.95,.88,.69),fr),tone(vec3(.27,.27,.27),vec3(.47,.44,.39),vec3(.68,.62,.52),fr),rock);sc=mix(sc,sc*vec3(.80,.78,.76),(1.-rock)*smoothstep(4.5,3.,sh.x)); // wet sand
   c=mix(c,vec3(.315,.50,.225),E(sh.y-1.3,aw));c=mix(c,sc,E(sh.y,aw));
-  float sl4=face(w*vec2(.7,1.)+71.,5.,0.,1.5),dp=smoothstep(0.,-26.,sh.x);vec3 wc=tone(vec3(.150,.400,.520),vec3(.250,.560,.660),vec3(.420,.710,.790),sl4);wc=mix(wc,tone(vec3(.085,.265,.420),vec3(.130,.360,.530),vec3(.230,.480,.640),sl4),dp);
+  float sl4=fac(w*vec2(.7,1.)+71.,5.,1.5),dp=smoothstep(0.,-26.,sh.x);vec3 wc=tone(vec3(.150,.400,.520),vec3(.250,.560,.660),vec3(.420,.710,.790),sl4);wc=mix(wc,tone(vec3(.085,.265,.420),vec3(.130,.360,.530),vec3(.230,.480,.640),sl4),dp);
   c=mix(c,wc,E(sh.x,aw*.8));float wv=n2(w*.16+seed)*3.;c=mix(c,vec3(.93,.96,.95),max(E(abs(sh.x+.35)-.45,aw),.75*E(abs(sh.x+3.4+wv)-.30,aw))*clamp(1.5-px*.5,.25,1.));}}
  c=mix(c,sty>3.5?vec3(.34,.34,.37):vec3(.30,.46,.50),(1.-exp(-max(0.,d-70.)*.0021))*.62*(1.-ze)*(dom>0.&&length(w-vec2(0.,P)-gm)<dom+.8?.3:1.));c*=1.-.14*(1.-ze)*smoothstep(.45,1.,p.y/R.y);o=vec4(c,1);}`;
 let L3;
@@ -3130,7 +3128,7 @@ function moonShow(c,pr,tm,al){if(al<=0||cur.putt)return;c.save();c.globalAlpha*=
  {const l=tm*.3%1,x=gx+(cur.dome?cur.dome+5:20)*(cur.spires[2]&&cur.spires[2][0]<gx?1:-1)+3*Math.sin(tm*.15),y=P+gy+(cur.dome?-8:13),v=at(x,y);if(v&&v[2]>1.5&&v[2]<30){const m=v[2],u=4*l*(1-l)*2.2*m,X=v[0],Y=v[1]-u;c.fillStyle='rgba(0,0,8,.4)';c.beginPath();c.ellipse(X+m*.2,v[1],m*.6,m*.16,0,0,7);c.fill();const b=l>.05&&l<.9?.18:0;c.fillStyle='#cfd4dd';c.fillRect(X-m*.36,Y-m*.62,m*.28,m*(.62-b));c.fillRect(X+m*.08,Y-m*.62,m*.28,m*(.62-b));c.fillRect(X-m*.72,Y-m*(1.35+b*1.6),m*.3,m*.62);c.fillRect(X+m*.42,Y-m*(1.35+b*1.6),m*.3,m*.62);c.fillStyle='#f6f8fb';c.fillRect(X-m*.44,Y-m*1.4,m*.88,m*.85);c.beginPath();c.arc(X,Y-m*1.72,m*.42,0,7);c.fill();c.fillStyle='#e8a33a';c.beginPath();c.ellipse(X,Y-m*1.7,m*.29,m*.23,0,0,7);c.fill()}}
  c.restore()}
 // one fountain: a glow where it breaks through, streams of melt by kind (see JET_K), and drops
-function jetShow(c,pr,j,tm){const[x,y,h,kd=0]=j,z=teeBank(x,y),v=pr(x,y,z),t=pr(x,y,z+h);if(!v||!t)return;const m=v[2]*jetFat(j),H2=v[1]-t[1],[X,Y]=v,g=c.createRadialGradient(X,Y,1,X,Y,m*10);g.addColorStop(0,'rgba(255,190,80,.8)');g.addColorStop(.4,'rgba(255,110,30,.35)');g.addColorStop(1,'rgba(255,90,20,0)');c.save();c.translate(0,Y);c.scale(1,.42);c.translate(0,-Y);c.fillStyle=g;c.beginPath();c.arc(X,Y,m*10,0,7);c.fill();c.restore();
+function jetShow(c,pr,j,tm){const[x,y,h,kd=0]=j,z=teeBank(x,y),v=pr(x,y,z),t=pr(x,y,z+h);if(!v||!t||v[1]-t[1]<.5)return;const m=v[2]*jetFat(j),H2=v[1]-t[1],[X,Y]=v,g=c.createRadialGradient(X,Y,1,X,Y,m*10);g.addColorStop(0,'rgba(255,190,80,.8)');g.addColorStop(.4,'rgba(255,110,30,.35)');g.addColorStop(1,'rgba(255,90,20,0)');c.save();c.translate(0,Y);c.scale(1,.42);c.translate(0,-Y);c.fillStyle=g;c.beginPath();c.arc(X,Y,m*10,0,7);c.fill();c.restore();
  {const a=c.createRadialGradient(X,Y-H2*.45,1,X,Y-H2*.45,H2*.62);a.addColorStop(0,'rgba(255,120,40,.30)');a.addColorStop(1,'rgba(255,90,20,0)');c.fillStyle=a;c.fillRect(X-H2*.62,Y-H2*1.07,H2*1.24,H2*1.24)}
  const R=jetR(j)*v[2],sd=jetSeed(j),dir=sd%2<1?1:-1,beat=.5+.5*Math.sin(tm*1.7+sd),ball=(a,b,r,col)=>{c.fillStyle=col;c.beginPath();c.arc(a,b,Math.max(.6,r),0,7);c.fill()},
   streams=()=>jetStreams(kd,X,Y,R,H2,m,sd,tm,beat).forEach(q=>run(...q)),
@@ -3186,7 +3184,7 @@ function crag(c,X,Y,m,h,sd,wet,fog){const N=7,LV=[[0,1.28],[.24,1.02],[.58,.80],
  for(let k=0;k<4;k++)for(const i of A.map((a,i)=>i).sort((p,q)=>Math.sin((A[p]+A[(p+1)%N])/2)-Math.sin((A[q]+A[(q+1)%N])/2))){const j=(i+1)%N,mid=A[i]+((A[j]-A[i]+12.566)%6.283)/2;if(Math.sin(mid)<-.45)continue;const l=.44-.42*Math.cos(mid)+.10*Math.sin(mid),z=(LV[k][0]+LV[k+1][0])/2,[a,b,d,e]=[at[k][i],at[k][j],at[k+1][j],at[k+1][i]],w=(R(i,k+30)-.5)*.10;F([a,b,e],col(Math.max(0,Math.min(1,l+w)),z));F([b,d,e],col(Math.max(0,Math.min(1,l+w-.07)),z))}
  F(at[4],col(.98,1))}
 // a rock: one big crag with a small one beside it
-function spireShow(c,pr,al,tm=0){if(al<=0||!cur.spires||cur.putt)return;c.save();const dp=q=>vw(q[0],q[1])[1],MB=isAt('moon');for(const[x,y,r,h,kd]of(MB?cur.spires:[...cur.spires,...cur.jets.map(j=>[j[0],j[1],j,j[2],'jet']),...volSet()]).slice().sort((a,b)=>dp(b)-dp(a))){if(kd=='jet'){c.globalAlpha=al;jetShow(c,pr,r,tm);continue}const z=MB?moundAt(x,y):teeBank(x,y),v=pr(x,y,z),t=pr(x,y,z+h);if(!v||!t||v[2]<.8)continue;const m=v[2]*r,H2=v[1]-t[1];c.globalAlpha=al*(v[2]>26?.35:1);
+function spireShow(c,pr,al,tm=0){if(al<=0||!cur.spires||cur.putt)return;c.save();const dp=q=>vw(q[0],q[1])[1],MB=isAt('moon');for(const[x,y,r,h,kd]of(MB?cur.spires:[...cur.spires,...cur.jets.map(j=>[j[0],j[1],j,j[2],'jet']),...volSet()]).slice().sort((a,b)=>dp(b)-dp(a))){if(kd=='jet'){c.globalAlpha=al;jetShow(c,pr,r,tm);continue}const z=MB?moundAt(x,y):teeBank(x,y),v=pr(x,y,z),t=pr(x,y,z+h);if(!v||!t||v[2]<.8)continue;const m=v[2]*r,H2=v[1]-t[1];if(H2<.5)continue;/* zooming to the map can look down past it */c.globalAlpha=al*(v[2]>26?.35:1);
   if(MB){moonRock(c,v,m,H2,kd,x*7+y*3);continue}if(kd){const d=dp([x,y])+20;volThing(c,v,H2,kd,Math.abs(x*7.3+y*3.1)%1,tm,Math.max(0,Math.min(.5,(1-Math.exp(-Math.max(0,d-60)*.004))*.75)));continue}
   {const wet=lavaAt(x+r+2,y)||lavaAt(x-r-2,y),sd=x*7.3+y*3.1,ring=(R,z,col)=>{c.fillStyle=col;c.beginPath();for(let i=0;i<9;i++){const a=i/9*6.283+sd,k=1+.16*Math.sin(i*2.7+sd);c.lineTo(v[0]+Math.cos(a)*R*m*k,v[1]+(z+Math.sin(a)*R*.3*k)*m)}c.closePath();c.fill()};
    if(wet){ring(2.15,.12,'rgba(255,110,30,.35)');ring(1.85,.12,'rgba(255,190,80,.75)')}else ring(1.75,.12,'rgba(10,5,8,.4)');ring(1.62,.16,'#241a20');ring(1.45,-.02,'#5a474d')}
@@ -3506,7 +3504,7 @@ const turnTracks=new WeakMap(),trickTurn=(s,k)=>{const P=s.path;if(!P||P.length<
 const turned=s=>wide()&&Math.abs(s.aim||0)>45,along=(s,x,y)=>vw(x,y,-rad(s.aim)),ahead=(s,F)=>turned(s)?along(s,...F)[1]:F[1];
 const camAt=(s,k)=>{const lx=Math.abs(s.X!=null?turned(s)?along(s,s.X,s.Y)[0]:s.X:ball3(s,1)[0]),end=cur.urban?Math.max(-30,Math.min(s.Y!=null?s.Y:s.carry,pinXY(cur)[1])*.3-40):Math.max(-30,Math.min(s.carry,turned(s)?1e3:cur.pin)-Math.max(55,lx*3.4+12)),e=k<.15?0:Math.min(1,(k-.15)/.75),c0=camStart();return c0+(Math.max(end,c0)-c0)*(e*e*(3-2*e))};
 const camStart=()=>-30;
-let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;if(!flying&&!(cur.putt&&(phase=='swing'||phase=='ready'&&dry.B))&&!(full&&!zooming()&&zTo==zWant()&&((odd^=1)||(fsV=='x'&&fsT==1))))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart());requestAnimationFrame(f)};f()}
+let flying=0;function drawStill(){const cv=$('fc');if(!cv||!fcShot)return;let odd=0;const{s,still}=fcShot,f=()=>{if(!cv.isConnected||$('fc')!==cv)return;requestAnimationFrame(f);/* first, so one bad frame can't freeze the picture */if(!flying&&!(cur.putt&&(phase=='swing'||phase=='ready'&&dry.B))&&!(full&&!zooming()&&zTo==zWant()&&((odd^=1)||(fsV=='x'&&fsT==1))))renderFlight(cv,s,still?1:0,still?camAt(s,1):camStart())};f()}
 function flyBall(s,id='fc'){flying++;const T0=s.putt&&!matchMedia('(prefers-reduced-motion: reduce)').matches?Math.min(8000,s.path.length*30):matchMedia('(prefers-reduced-motion: reduce)').matches?0:s.path?Math.min(cur&&cur.urban?9000:6000,3000*s.path.length/121):3000,t0=performance.now(),
   // a short shot plays its flight quicker and its roll a little slower, so both look like real time. fl: how much of the path is flight
   MN=T0&&lowG()&&!s.putt&&!s.tree&&s.carry>0,q=s.putt||s.tree||!(s.carry>0)?1:airQ(s.carry),n=s.path?s.path.length:1,fl=s.path?Math.min(1,(s.nFlight||121)/n):1,
