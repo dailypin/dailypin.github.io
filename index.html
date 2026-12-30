@@ -252,7 +252,7 @@ body.full:is(.vb,.vw) :is(#top,#big,#sub,#fsi,#fsa){opacity:0;visibility:hidden;
 <nav id="nav" aria-label="Sections"></nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script>/* test copies with ?demo use made-up players instead of the real database (demo/mock-supabase.js) */if(/\.workers\.dev$|^localhost$|^127\./.test(location.hostname)&&!/[?&]nodemo\b/.test(location.search)&&(/[?&]demo\b/.test(location.search)||(()=>{try{return localStorage.getItem('dp_demo')=='1'}catch(e){}})()))document.write('<script src="demo/mock-supabase.js?v=6"><\/script><script src="demo/demo-swings.js?v=1" defer><\/script>')</script>
+<script>/* test copies with ?demo use made-up players instead of the real database (demo/mock-supabase.js) */if(/\.workers\.dev$|^localhost$|^127\./.test(location.hostname)&&!/[?&]nodemo\b/.test(location.search)&&(/[?&]demo\b/.test(location.search)||(()=>{try{return localStorage.getItem('dp_demo')=='1'}catch(e){}})()))document.write('<script src="demo/mock-supabase.js?v=7"><\/script><script src="demo/demo-swings.js?v=1" defer><\/script>')</script>
 <script>
 {
 // test copies (Cloudflare previews of branches, a local server) never touch the real leaderboard: no sign-in, nothing saved
@@ -3410,10 +3410,11 @@ async function loadMine(){if(!user){mine=null;return}const {data}=await (league?
    stroke = your own ball at your own pace. scramble = one team, everyone hits and the best ball counts. teams = 2 v 2 scramble.
    side: who a score belongs to: a player's id in stroke play, '1' or '2' for a team */
 let RDL=[],rdOK=false;
-const RDK={stroke:['Own ball','Everyone plays their own ball, at their own pace. Fewest shots wins.'],scramble:['Scramble','One team against the course. Everyone hits, then you all play from the best ball.'],teams:['2 v 2 scramble','Two teams. Everyone hits, then each team plays from its best ball.']};
+const RDK={stroke:['Own ball','Everyone plays their own ball, at their own pace. Fewest shots wins.'],scramble:['Scramble','One team against the course. Everyone hits, then you all play from the best ball.'],teams:['2 v 2 scramble','Two teams. Everyone hits, then each team plays from its best ball. The next hole opens when both teams are in.']};
 const rdMe=r=>r.players.find(p=>p.id==user.id)||{},rdSide=(r,p)=>r.kind=='stroke'?p.id:String(p.team),rdRow=(r,s,h)=>r.scores.find(x=>x.side==s&&x.hole==h),rdDone=(r,s)=>r.scores.filter(x=>x.side==s&&x.done).length,
  rdHit=r=>r.balls.some(b=>b.u==user.id),rdLen=n=>n==1?'1 hole':n+' holes',
- rdCan=r=>r.status=='active'&&rdMe(r).status=='in'&&rdDone(r,rdSide(r,rdMe(r)))<r.holes&&!rdHit(r),rdNeed=r=>r.status!='cancelled'&&r.status!='done'&&rdMe(r).status=='invited'||rdCan(r),
+ rdHold=r=>{if(r.kind!='teams'||r.status!='active'||rdMe(r).status!='in')return 0;const sd=rdSide(r,rdMe(r)),n=rdDone(r,sd);return n&&n<r.holes&&!rdRow(r,sd,n+1)&&r.players.some(p=>p.status=='in'&&rdSide(r,p)!=sd)&&!r.scores.some(x=>x.side!=sd&&x.hole==n&&x.done)?n:0}, // 2 v 2: the last hole, while the other team is still on it
+ rdCan=r=>r.status=='active'&&rdMe(r).status=='in'&&rdDone(r,rdSide(r,rdMe(r)))<r.holes&&!rdHit(r)&&!rdHold(r),rdNeed=r=>r.status!='cancelled'&&r.status!='done'&&rdMe(r).status=='invited'||rdCan(r),
  rdNames=(L,me)=>{const n=L.map(p=>p.id==user.id?me||'You':p.name);return n.length<2?n.join(''):n.slice(0,-1).join(', ')+' and '+n[n.length-1]},rdOthers=r=>r.players.filter(p=>p.id!=user.id&&/in|invited/.test(p.status)),
  rdPut=r=>{const i=RDL.findIndex(x=>x.id==r.id);if(i<0)RDL.push(r);else RDL[i]=r;RDL.sort((a,b)=>a.updated_at<b.updated_at?1:-1);return r};
 // a round you started that nobody has joined yet. Leaving would strand whoever says yes later, so you call it off instead
@@ -3470,8 +3471,9 @@ function rdShow(r,err,quiet){if(r.status=='cancelled'){RDL=RDL.filter(x=>x.id!=r
  else if(r.status=='open'){head=`Waiting for ${esc(rdNames(wait))}`;txt='It starts as soon as everyone has answered.'}
  else if(r.status=='done'){head=rdResult(r);txt=r.kind=='teams'&&my?`${A.map(s=>s.n).join(' to ')} over ${rdLen(r.holes)}`:r.kind=='scramble'&&my?`${my.n} shots over ${rdLen(r.holes)}`:'';acts='<button class="main" id="rag">Play again</button>'}
  else if(can){hot=1;if(r.kind=='stroke'){head=row?`Carry on with hole ${h}`:`Hole ${h}, par ${P[h-1]}`;txt=where&&!row?where:row?`${row.shots} shot${row.shots>1?'s':''} so far`:''}
-   else{const u=row&&row.turn?r.players.find(p=>p.id==(row.state||{}).u):null;head=u?`Playing from ${u.id==user.id?'your':esc(u.name)+'\'s'} ball`:`Hole ${h}, par ${P[h-1]}`;txt=u?`${row.state.l=='green'?FT(+row.dist):U(+row.dist)} to go, ${row.shots} shot${row.shots>1?'s':''} so far`:where||''}
+   else{const u=row&&row.turn?r.players.find(p=>p.id==(row.state||{}).u):null;head=u?`Playing from ${u.id==user.id?'your':esc(u.name)+'\'s'} ball`:`Hole ${h}, par ${P[h-1]}`;const ace=r.balls.find(b=>b.side==sd&&b.holed);txt=ace?`${esc((r.players.find(p=>p.id==ace.u)||{}).name||'A team-mate')} has holed it. Hit yours, then you all move on.`:u?`${row.state.l=='green'?FT(+row.dist):U(+row.dist)} to go, ${row.shots} shot${row.shots>1?'s':''} so far`:where||''}
    acts=`<button class="main" id="rgo">${row&&row.turn?r.kind=='stroke'?'Carry on':(row.state||{}).l=='green'?'Hit my putt':'Hit my shot':h>1?`Play hole ${h}`:'Tee off'}</button>`}
+ else if(rdHold(r)){const n=rdHold(r);head=`Waiting for ${esc(rdNames(r.players.filter(p=>p.status=='in'&&rdSide(r,p)!=sd)))}`;txt=`You're in with ${rdRow(r,sd,n).shots}. Hole ${n+1} opens when they've finished hole ${n} too.`}
  else if(r.kind!='stroke'&&my&&my.thru<r.holes){const L=team.filter(p=>!r.balls.some(b=>b.u==p.id));head=`Waiting for ${esc(rdNames(L))}`;txt='The team plays on once everyone has hit.'}
  else{head=my?`You're in with ${my.n}`:'You\'ve left this round';const L=r.players.filter(p=>p.status=='invited'||p.status=='in'&&rdDone(r,rdSide(r,p))<r.holes);txt=L.length?`Still to finish: ${esc(rdNames(L))}`:''}
  const bell=pushOK()&&Notification.permission=='default'||!pushOK()&&iPhoneTab(),live=r.status!='done',asks=live&&wait.length&&me.status=='in',board=r.kind!='scramble'&&A.length>1&&A.some(s=>s.thru),slow=live&&r.host==user.id?r.players.filter(p=>p.id!=user.id&&(p.status=='invited'||p.status=='in'&&p.idle&&(r.kind!='stroke'||rdDone(r,p.id)<r.holes))):[];
@@ -3507,7 +3509,7 @@ function rdFull(r,{A,P,hs,head,txt,acts,err,extras,leave,quiet}){const zSay=()=>
   mine=r.balls.find(b=>b.u==user.id&&b.hole==h),left=mine?mine:row&&row.turn?{dist:row.dist,l:(row.state||{}).l,holed:false}:null,W=fin(h)?rmWon(r,h,1):null,
   big=cur1?(left?rmLeft(left):U(V.c.pin)).replace(/ (yd|ft|m)$/,'<small>$1</small>'):`Hole ${h}`,
   sub=`${cur1?`Hole ${h} of ${r.holes}, par`:'Par'} ${P[h-1]}${where?' · '+where:''} · ${RDK[r.kind][0]}`,
-  tee=/^Hole \d/.test(head),oth=rdNames(r.players.filter(p=>p.id!=user.id&&/in|invited/.test(p.status))),msg=cur1||!W?tee?'You\'re on the tee':head:esc(W.head.replace(/ You\b/g,' you')),p=cur1||!W?(tee?oth?`With ${esc(oth)}`:'':txt):esc(W.S.map(o=>`${r.kind=='scramble'?'':o.n+' '}${o.shots}${r.kind=='scramble'?' shots':''}`).join(' · ')),
+  tee=/^Hole \d/.test(head),oth=rdNames(r.players.filter(p=>p.id!=user.id&&/in|invited/.test(p.status))),hold=rdHold(r)==h,msg=hold?head:cur1||!W?tee?'You\'re on the tee':head:esc(W.head.replace(/ You\b/g,' you')),p=hold?txt:cur1||!W?(tee?oth?`With ${esc(oth)}`:'':txt):esc(W.S.map(o=>`${r.kind=='scramble'?'':o.n+' '}${o.shots}${r.kind=='scramble'?' shots':''}`).join(' · ')),
   // the leaderboard: everyone in the round, or in a scramble, who's nearest with this shot
   duo=r.kind=='scramble',hit=u=>r.balls.find(b=>b.u==u),val=s=>s.thru?rdRel(s.p):'E',team=duo?A[0]:null,
   near=duo&&r.status=='active'&&team?team.L.map(p=>({p,b:hit(p.id)})).sort((a,b)=>!a.b-!b.b||(a.b?b.b.holed-a.b.holed||a.b.dist-b.b.dist:0)):[],
@@ -3538,7 +3540,7 @@ function rdFull(r,{A,P,hs,head,txt,acts,err,extras,leave,quiet}){const zSay=()=>
    Balls show as soon as they're hit, whether or not you've played. Nothing drags or pinches: the buttons fly between the views. rmAt.sel: the one player whose line shows from above.
    rmD: what's been read, per round and hole. rmAt: the hole showing, and out: zoomed out. rmOff: the database doesn't have it yet */
 const rmD=new Map(),RM_COL=['#ffd23f','#5ccbff','#ff8ac4','#ffffff'];let rmAt={},rmOff=false,rmZ=null;
-const rmCur=r=>{if(r.status!='active'||rdMe(r).status!='in')return 0;const sd=rdSide(r,rdMe(r)),h=rdDone(r,sd)+1;return h<=r.holes?h:0}, // the hole you're on
+const rmCur=r=>{if(r.status!='active'||rdMe(r).status!='in'||rdHold(r))return 0;const sd=rdSide(r,rdMe(r)),h=rdDone(r,sd)+1;return h<=r.holes?h:0}, // the hole you're on
  rmHoles=r=>{if(r.status=='open'||!/in|left/.test(rdMe(r).status||''))return[];const c=rmCur(r);return[...new Set(r.scores.map(x=>x.hole).concat(c||[]))].sort((a,b)=>a-b)},
  rmFirst=(r,L)=>rmCur(r)||rdDone(r,rdSide(r,rdMe(r)))||L[L.length-1],
  rmCol=(r,u)=>{const L=r.players.filter(p=>p.id!=user.id);return RM_COL[u==user.id?0:1+Math.max(0,L.findIndex(p=>p.id==u))%3]},
