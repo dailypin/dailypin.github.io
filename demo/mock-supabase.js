@@ -121,7 +121,8 @@
  const mkr=(id,holes,kind,host,players,status,mins=0)=>{const r={id,seed:id,holes,kind,host,status,players,scores:[],hits:[],t:Date.now(),updated_at:ago(mins),created_at:ago(mins)};RS.push(r);return r};
  mkr('demo-r1',3,'scramble','u2',[rpl('u2',1,'in'),rpl('u1'),rpl('u3',1,'in')],'open',6);
  {const r=mkr('demo-r2',3,'stroke','u4',[rpl('u4',1,'in'),rpl('u1',1,'in'),rpl('u2',1,'in'),rpl('u3',1,'in')],'done',1600);[['u4',[4,5,4]],['u1',[3,5,4]],['u2',[4,4,6]],['u3',[5,6,5]]].forEach(([u,l])=>l.forEach((n,i)=>r.scores.push({side:u,hole:i+1,shots:n,turn:n,done:true,dist:0,state:{g:5}})))}
- const rcheck=r=>{if(r.status=='open'){if(r.players.some(p=>p.status=='invited'))return;const L=r.players.filter(p=>p.status=='in');if(L.length<2){r.status='cancelled';return}if(r.kind=='teams'&&L.length<4){r.kind='scramble';r.players.forEach(p=>p.team=1)}r.status='active';return}
+ const wkw=b=>{const d=new Date();return new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-d.getUTCDay()-7*b)).toISOString().slice(0,10)};
+ const rcheck=r=>{if(r.week){if(rdn(r,'u1')==r.holes)r.status='done';return}if(r.status=='open'){if(r.players.some(p=>p.status=='invited'))return;const L=r.players.filter(p=>p.status=='in');if(L.length<2){r.status='cancelled';return}if(r.kind=='teams'&&L.length<4){r.kind='scramble';r.players.forEach(p=>p.team=1)}r.status='active';return}
   if(r.status!='active')return;for(const s of r.kind=='stroke'?[]:['1','2']){const x=r.scores.find(q=>q.side==s&&!q.done),L=rin(r,s);if(!x||!L.length)continue;const H=r.hits.filter(h=>h.side==s&&h.hole==x.hole&&h.turn==x.turn);if(!L.every(p=>H.some(h=>h.u==p.id))&&!H.some(h=>h.holed&&h.shots==x.shots+1))continue;const b=[...H].sort((a,c)=>c.holed-a.holed||a.shots-c.shots||a.dist-c.dist)[0];Object.assign(x,{shots:b.shots,turn:x.turn+1,done:b.done,dist:b.done?0:b.dist,state:{...b.state,u:b.u}})}
   const S=[...new Set(r.players.filter(p=>p.status=='in').map(p=>rside(r,p.id)))];if(!r.players.some(p=>p.status=='invited')&&S.every(s=>rdn(r,s)==r.holes)||r.kind=='teams'&&S.length<2)r.status='done';if(r.kind=='stroke'&&S.length<2&&!r.players.some(p=>p.status=='invited'))r.status='cancelled'};
  const rput=(r,u,h,turn,o)=>{const s=rside(r,u);let x=rsc(r,s,h);if(!x)r.scores.push(x={side:s,hole:h,shots:0,turn:0,done:false,dist:0,state:null});r.hits.push({side:s,hole:h,turn,u,...o});if(r.kind=='stroke')Object.assign(x,{shots:o.shots,turn:turn+1,done:o.done,dist:o.done?0:o.dist,state:o.state});r.updated_at=new Date().toISOString()};
@@ -136,13 +137,18 @@
  const rj=r=>{const{hits,t,...o}=r;return JSON.parse(JSON.stringify({...o,balls:r.kind=='stroke'?[]:hits.filter(h=>{const x=rsc(r,h.side,h.hole);return x&&!x.done&&x.turn==h.turn}).map(h=>({u:h.u,side:h.side,hole:h.hole,dist:h.dist,holed:h.holed,l:h.state.l}))}))};
  const rfind=id=>RS.find(r=>r.id==id&&r.players.some(p=>p.id=='u1')),rme=r=>r.players.find(p=>p.id=='u1');
  Object.assign(RPC,{
-  round_list:()=>{RS.forEach(rbot);return{data:RS.filter(r=>r.status!='cancelled'&&/in/.test(rme(r).status)).map(rj),error:null}},
+  round_list:()=>{RS.forEach(rbot);return{data:RS.filter(r=>!r.week&&r.status!='cancelled'&&/in/.test(rme(r).status)).map(rj),error:null}},
   round_get:a=>{const r=rfind(a.p_round);if(!r)return rno('That round isn\'t there any more.');rbot(r);return{data:rj(r),error:null}},
   round_create:a=>{const L=[];for(const n of a.p_names){const p=DB.profiles.find(x=>x.name==String(n).trim().toLowerCase());if(!p)return rno(`There's no player called ${n}.`);if(p.id=='u1')return rno('You\'re already in it.');L.push(p)}
    const r=mkr('demo-r'+nextId++,a.p_holes,a.p_kind,'u1',[rpl('u1',1,'in'),...L.map((p,i)=>rpl(p.id,a.p_kind=='teams'&&i?2:1))],a.p_kind=='stroke'?'active':'open');r.seed=uuid();r.gimme=a.p_gimme??2;return{data:rj(r),error:null}},
   round_respond:a=>{const r=rfind(a.p_round);if(r.host=='u1'&&!a.p_yes)r.status='cancelled';else rme(r).status=a.p_yes?'in':'out';r.t=Date.now();rcheck(r);return{data:rj(r),error:null}},
   round_hit:a=>{const r=rfind(a.p_round);if(!r||r.status!='active')return rno('This round is over.');const s=rside(r,'u1'),x=rsc(r,s,a.p_hole);if((x?x.turn:0)!=a.p_turn)return rno('That shot has already been taken.');
    rput(r,'u1',a.p_hole,a.p_turn,{shots:a.p_shots,done:a.p_done,holed:a.p_holed,dist:a.p_dist,state:a.p_state,shot:a.p_shot});r.t=Date.now();rcheck(r);return{data:rj(r),error:null}},
+  // the weekly nine: your go is a round with a week on it. Friends' cards are made up, and their replays are a copy of yours
+  weekly_get:a=>{const b=a.p_back||0,W=wkw(b),R=RS.find(r=>r.week==W&&r.host=='u1'),L=DB.profiles.filter(p=>p.id!='u1').slice(0,6).map((p,i)=>({id:p.id,round:'wk-'+p.id,name:p.name,avatar_v:p.avatar_v||null,s:Array.from({length:b||i<3?9:2+i},(_,h)=>[h+1,3+(h*7+i*5+b*3)%4])}));
+   const me=prof('u1');if(R&&rdn(R,'u1'))L.push({id:'u1',round:R.id,name:me.name,avatar_v:me.avatar_v||null,s:R.scores.filter(x=>x.done).map(x=>[x.hole,x.shots])});return{data:{week:W,seed:'week-'+W,holes:9,ends:new Date(Date.parse(W)+7*864e5).toISOString(),me:R?rj(R):null,board:L},error:null}},
+  weekly_start:()=>{const W=wkw(0);let r=RS.find(x=>x.week==W);if(!r){r=mkr('demo-w1',9,'stroke','u1',[rpl('u1',1,'in')],'active');Object.assign(r,{week:W,seed:'week-'+W,gimme:2})}return{data:rj(r),error:null}},
+  weekly_replay:a=>{const r=RS.find(x=>x.week);return{data:r?r.hits.filter(h=>h.hole==a.p_hole&&h.shot).map(h=>h.shot):[],error:null}},
   round_leave:a=>{const r=rfind(a.p_round);rme(r).status='left';rcheck(r);return{data:rj(r),error:null}},
   round_drop:a=>{const r=rfind(a.p_round);r.players.find(p=>p.id==a.p_user).status='left';rcheck(r);return{data:rj(r),error:null}},
   // the made-up friends have no real shots, so theirs are a copy of yours
