@@ -3,7 +3,8 @@
    leagues, comments and profile photos can be tried without touching the real database.
    Nothing is saved: reload and it starts again. The live site never loads this file. */
 (function(){
- const day=new Date().toISOString().slice(0,10), now=Date.now(), ago=m=>new Date(now-m*60e3).toISOString();
+ // on another day's hole (?day=) you haven't played yet, so you can take the shot
+ const today=new Date().toISOString().slice(0,10), day=(location.search.match(/[?&]day=(\d{4}-\d\d-\d\d)\b/)||[])[1]||today, now=Date.now(), ago=m=>new Date(now-m*60e3).toISOString();
  const L1='lg-sunday';
  const DB=window.__DB={
   profiles:[{id:'u1',name:'you',mulligans:1,tester:false,avatar_v:null},{id:'u2',name:'craig',avatar_v:1},{id:'u3',name:'sam',avatar_v:null},{id:'u4',name:'jess',avatar_v:1},...'adam_putts alfie amelia bigdave birdiebeth caddiecarl callum chip_charlie connor daisy eaglejoe ella fairwayfran george grace hacker_harry jacko jessica_w lewis longballlou megan mulligan_mo parfive_pete rory_b samwise sandy_sue the_shank tommo'.split(' ').map((name,i)=>({id:'x'+i,name,avatar_v:null}))],
@@ -23,6 +24,7 @@
  // made-up photos for craig and jess, so the demo shows faces as well as initials
  const face=(bg,skin)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${bg}"/><circle cx="32" cy="27" r="13" fill="${skin}"/><path d="M8 64c2-14 12-20 24-20s22 6 24 20z" fill="#fff"/><circle cx="27" cy="26" r="1.8"/><circle cx="37" cy="26" r="1.8"/><path d="M26 32q6 5 12 0" stroke="#000" stroke-width="2" fill="none"/></svg>`);
  window.DEMO_AV={u2:face('#3b82c4','#f1c27d'),u4:face('#c4573b','#8d5524')};
+ if(day!=today)DB.scores=DB.scores.filter(r=>r.user_id!='u1');
  let nextId=1000;
  const prof=id=>DB.profiles.find(p=>p.id==id)||null;
  const embed=(t,row,cols)=>{const r={...row};
