@@ -1,0 +1,26 @@
+# Plays the game in a browser on every pull request. The checks are in tests/check.js
+name: Checks
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { part: ['draw flow play', 'zoom days same'] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the version on main to compare with
+        run: git fetch --depth=1 origin ${{ github.base_ref }} && git show FETCH_HEAD:index.html > "$RUNNER_TEMP/base.html"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium-headless-shell
+        working-directory: tests
+      - run: node tests/check.js ${{ matrix.part }}
+        env: { BASE: "${{ runner.temp }}/base.html" }
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(matrix.part, 'flow')
+        with: { name: screenshots, path: tests/screenshots }
