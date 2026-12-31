@@ -118,7 +118,7 @@ button.opt{display:flex;flex-direction:row;align-items:center;justify-content:fl
 .mholes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.mholes button.on{background:#fff;color:#0d2a1a}
 /* the tabs along the bottom. body.tb = they're showing; they go away while you're playing a shot */
 #nav{display:none;position:fixed;z-index:4;left:0;right:0;bottom:0;background:#0b2417;border-top:1px solid rgba(255,255,255,.1);padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));justify-content:center}
-body.nd :is(#tn,#date,#chan,.dday){display:none}body.tb{--nav:calc(62px + env(safe-area-inset-bottom))}body.tb #nav{display:flex}body.tb.vw #nav{display:none}
+body.nd :is(#tn,#date,#chan,.dday){display:none}body.tb{--nav:calc(62px + env(safe-area-inset-bottom))}body.tb #nav{display:flex}body.tb.vw #nav{display:none}body.tb:not(.full){touch-action:pan-y pinch-zoom}
 body.tb:not(.full){padding-bottom:calc(var(--nav) + 24px)}body.tb #fsa{bottom:calc(var(--nav) + 10px)}body.tb #fsb{padding-bottom:var(--nav)}
 #nav button{flex:1 1 0;max-width:120px;min-width:0;min-height:62px;padding:0;border-radius:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#9dbdab;font:700 12px/1 Archivo,sans-serif;position:relative}
 #nav button[aria-current=page]{color:#fff}#nav button[aria-current=page]::before{content:'';position:absolute;top:0;width:32px;height:3px;border-radius:0 0 3px 3px;background:var(--gold)}
@@ -1805,6 +1805,16 @@ function navSync(){const on=/^(home|match|tab|swing|acct)$/.test(view)&&phase=='
  h=tabsOn().map(k=>`<button data-tb="${k}"${k==tabNow?' aria-current="page"':''}>${fsIco(NI[k][1])}${k=='rnd'&&!rdOK?'1v1':NI[k][0]}${k=='rnd'&&n?`<span class="bdg" aria-label="${n} need${n>1?'':'s'} you">${n}</span>`:''}</button>`).join('');if(navSync.h!=h){const f=document.activeElement&&document.activeElement.dataset.tb;e.innerHTML=navSync.h=h;const b=f&&e.querySelector(`[data-tb="${f}"]`);if(b)b.focus({preventScroll:true})}}
 async function goTab(k){if(flying||pending!=null||phase=='swing'||phase=='result'&&!practice&&online)return;clearTimeout(mtTimer);navSeq++;closeHow();calib=null;phase='idle';if(token&&!practice){token=null;if(online)await loadMine()}tabNow=tabsOn().includes(k)?k:'day';menu()}
 document.addEventListener('click',e=>{const b=e.target.closest('#nav [data-tb]');if(b)goTab(b.dataset.tb)});
+// swipe left for the next tab and right for the one before, on the main page of each tab but not the pages inside it. Up and down still scroll, and the screen's edges are the phone's own back and forward swipes
+const tabMain=()=>document.body.classList.contains('tb')&&!document.getElementById('pv')&&!$('how')&&(view=='home'?fsV=='r':view=='match'?/^(list|none)$/.test(mtPage.tag):view=='tab'&&!$('bk'));
+const tabBits=()=>(full?[$('fc'),$('msg')&&$('msg').parentNode,$('big')]:[$('big'),$('sub'),$('panel')]).filter(e=>e&&e.animate);
+async function tabSwipe(d){const L=tabsOn(),was=tabNow,to=L[L.indexOf(was)+d],still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(!to){if(!still)for(const e of tabBits())e.animate([{transform:'none'},{transform:`translateX(${-14*d}px)`},{transform:'none'}],{duration:220});return} // nothing further that way: a small nudge
+ await goTab(to);if(tabNow!=was&&!still)for(const e of tabBits())e.animate([{transform:`translateX(${60*d}px)`,opacity:.2},{transform:'none',opacity:1}],{duration:240,easing:'cubic-bezier(.2,.8,.3,1)'})}
+{let x0=null,y0=0;const sideways=t=>{for(let e=t;e&&e!=document.body;e=e.parentElement)if(e.scrollWidth>e.clientWidth+1&&/auto|scroll/.test(getComputedStyle(e).overflowX))return true;return false};
+ addEventListener('touchstart',e=>{x0=null;const t=e.touches[0];if(e.touches.length>1||t.clientX<22||t.clientX>innerWidth-22||!tabMain()||e.target.closest('input,select,textarea,#nav')||sideways(e.target))return;x0=t.clientX;y0=t.clientY},{passive:true});
+ addEventListener('touchcancel',()=>{x0=null},{passive:true});
+ addEventListener('touchend',e=>{if(x0==null)return;const q=e.changedTouches[0],d=q.clientX-x0;x0=null;if(Math.abs(d)<50||Math.abs(d)<1.5*Math.abs(q.clientY-y0)||!tabMain())return;tabSwipe(d<0?1:-1)},{passive:true})}
 /* ---------- the places behind the tabs ----------
    Practice is the driving range, with the pro hitting balls. Rounds is the clubhouse, across the 18th green. Settings is the pro shop.
    They're drawn by the same 3D engine as the holes (render3D, with cur.scene), on a canvas behind the page. Phones without the 3D hole keep the plain page */
